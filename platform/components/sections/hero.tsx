@@ -2,6 +2,8 @@ import PillBanner from "@/components/common/banner/pill-banner";
 import basicInfo from "@/data/basic.json";
 import WaitlistForm from "@/components/common/form/waitlist-form";
 import Link from "next/link";
+import IphoneMockup from "@/components/common/iphone/mockup";
+import CloudHeading from "@/components/common/cloud-heading";
 
 
 export default function HeroSection() {
@@ -22,6 +24,20 @@ export default function HeroSection() {
                     <Link href="#" className="mt-5 cursor-pointer text-[var(--blue-primary)] text-sm">
                         I have an invite code →
                     </Link>
+                </div>
+                {/* Iphone Mockup */}
+                <div className="w-full h-3/5 flex items-center justify-center relative">
+                    <IphoneMockup />
+                    <div className="absolute bottom-0 m-auto z-10 flex flex-col items-center justify-center">
+                        <CloudHeading>
+                            <h1>
+                                Your opportunities
+                            </h1>
+                            <h1 className="text-[var(--blue-primary)]">
+                                On your DM
+                            </h1>
+                        </CloudHeading>
+                    </div>
                 </div>
             </section>
         </>

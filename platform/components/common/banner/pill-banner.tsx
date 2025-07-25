@@ -17,7 +17,7 @@ export default function PillBanner(
 ) {
     return (
         <>
-            <button className={cn("bg-white rounded-full px-4 py-1 cursor-pointer border border-gray-200 flex items-center gap-3 hover:bg-gray-100 transition-colors", className)} onClick={onClick}>
+            <button className={cn("bg-white rounded-full px-4 py-1 cursor-pointer border border-gray-200 flex items-center gap-3 hover:bg-gray-100 transition-colors select-none", className)} onClick={onClick}>
                 <p className="text-sm text-gray-500">{title}</p>
                 <ArrowRightIcon className="w-4 h-4 text-gray-500 -rotate-45" />
             </button>
