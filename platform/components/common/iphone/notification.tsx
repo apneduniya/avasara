@@ -22,19 +22,19 @@ export default function IphoneNotification({ title, description, platform, times
                         alt={platform}
                         width={38}
                         height={38}
-                        className="rounded-[9999px]"
+                        className="rounded-[9999px] select-none"
                     />
                     <Image
                         src={platformLogoData.telegram}
                         alt="Telegram"
                         width={16}
                         height={16}
-                        className="w-4 h-4 object-cover rounded-full absolute bottom-0 right-0"
+                        className="w-4 h-4 object-cover rounded-full absolute bottom-0 right-0 select-none"
                     />
                 </div>
                 <div className="flex flex-col w-full h-full">
                     <div className="flex justify-between">
-                        <p className="text-sm font-semibold font-open-sans text-[#222222]">{truncateString(title, 20)}</p>
+                        <p className="text-sm font-semibold font-open-sans text-[#222222]">{truncateString(title, 28)}</p>
                         <p className="text-sm font-open-sans text-[#3F3F3F]">{relativeTimeString(timestamp)}</p>
                     </div>
                     <p className="text-sm font-open-sans text-[#3F3F3F]">{truncateString(description, 40)}</p>

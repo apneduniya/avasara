@@ -24,13 +24,13 @@ export default function IphoneMockup({ className }: { className?: string }) {
     }, []);
     return (
         <>
-            <div className={cn("w-full h-full flex items-center justify-center relative select-none", className)}>
+            <div className={cn("w-full h-full flex items-center justify-center relative", className)}>
                 <Image
                     src="/assets/hero/half-iphone-mockup.png"
                     alt="Iphone Mockup"
                     width={460}
                     height={491}
-                    className="absolute inset-0 m-auto z-0"
+                    className="absolute inset-0 m-auto z-0 select-none"
                 />
                 <div className="relative z-10 flex flex-col items-center gap-4 mt-4">
                     {opportunities.map((opportunity) => (
