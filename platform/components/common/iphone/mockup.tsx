@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import IphoneNotification from "./notification";
 import { cn } from "@/lib/utils";
+import platformLogoData from "@/data/platform-logo.json";
 
 
 export default function IphoneMockup({ className }: { className?: string }) {
@@ -38,7 +39,7 @@ export default function IphoneMockup({ className }: { className?: string }) {
                             key={opportunity.id}
                             title={opportunity.title}
                             description={opportunity.description}
-                            platform={opportunity.platform}
+                            platform={platformLogoData[opportunity.platform]}
                             timestamp={new Date(opportunity.created_at)}
                         />
                     ))}

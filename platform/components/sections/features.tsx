@@ -1,0 +1,37 @@
+import FeaturesCard from "../common/cards/features";
+import IphoneStackNotifications from "../common/iphone/stack-notifications";
+import { featuresData } from "../../data/features";
+import AvailablePlatformMarquee from "../common/marquee/available-platform-marquee";
+
+export default function FeaturesSection() {
+    return (
+        <>
+            <section id="features" className="w-full h-full grid grid-cols-4 gap-10">
+                {featuresData
+                    .map((feature) => (
+                        <FeaturesCard
+                            key={feature.id}
+                            className={feature.className}
+                            title={feature.title}
+                            titleColor={feature.titleColor}
+                            description={feature.description}
+                            descriptionColor={feature.descriptionColor}
+                        >
+                            {feature.id === "instant-alerts" && (
+                                <div className="w-full h-full flex items-center justify-center my-10 scale-125">
+                                    <IphoneStackNotifications />
+                                </div>
+                            )}
+                            {feature.id !== "instant-alerts" && (
+                                <div className="w-full h-full flex items-center justify-center my-10">
+                                    <AvailablePlatformMarquee />
+                                </div>
+                            )}
+                        </FeaturesCard>
+                    ))}
+            </section>
+        </>
+    );
+}
+
+

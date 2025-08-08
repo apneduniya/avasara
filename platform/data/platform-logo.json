@@ -1,4 +1,12 @@
 {
-    "x": "/assets/logo/platform/x.webp",
-    "telegram": "/assets/logo/platform/telegram.webp"
+    "x": {
+        "name": "twitter",
+        "logo": "/assets/logo/platform/x.webp",
+        "description": "A social media platform"
+    },
+    "telegram": {
+        "name": "telegram",
+        "logo": "/assets/logo/platform/telegram.webp",
+        "description": "Telegram is a cloud-based instant messaging and voice-over-IP service."
+    }
 }
