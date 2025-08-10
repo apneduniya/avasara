@@ -1,6 +1,6 @@
 import { availablePlatformsMarqueeData } from "@/data/features";
-import Marquee from "./marquee";
-import PlatformCard from "../cards/platform";
+import Marquee from "@/components/common/marquee/marquee";
+import PlatformCard from "@/components/common/cards/platform";
 
 
 export default function AvailablePlatformMarquee() {

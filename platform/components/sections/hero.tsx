@@ -21,7 +21,7 @@ export default function HeroSection() {
                         </p>
                     </div>
                     <WaitlistForm className="mt-9 w-full max-w-[700px]" />
-                    <Link href="#" className="mt-5 cursor-pointer text-[var(--blue-primary)] text-sm">
+                    <Link href="#" className="mt-5 cursor-pointer text-blue-primary text-sm">
                         I have an invite code →
                     </Link>
                 </div>
@@ -33,7 +33,7 @@ export default function HeroSection() {
                             <h1>
                                 Your opportunities
                             </h1>
-                            <h1 className="text-[var(--blue-primary)]">
+                            <h1 className="text-blue-primary">
                                 On your DM
                             </h1>
                         </CloudHeading>

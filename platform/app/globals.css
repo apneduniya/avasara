@@ -41,6 +41,13 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+
+  /* custom */
+  --color-blue-primary: var(--blue-primary);
+
+  --color-faq-general: var(--faq-general);
+  --color-faq-product: var(--faq-product);
+  --color-faq-account: var(--faq-account);
 }
 
 :root {
@@ -79,6 +86,11 @@
 
   /* custom */
   --blue-primary: #3474FF;
+
+  --faq-general: #F4533D;
+  --faq-product: #E09A00;
+  --faq-account: #CC019E;
+
   --truck-animation-primary: #275efe;
   --truck-animation-primary-light: #7699ff;
   --truck-animation-dark: #1c212e;
@@ -89,6 +101,7 @@
   --truck-animation-green: #16bf78;
   --truck-animation-sand: #dcb773;
   --truck-animation-sand-light: #edd9a9;
+  
 }
 
 .dark {

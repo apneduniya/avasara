@@ -1,7 +1,8 @@
-import FeaturesCard from "../common/cards/features";
-import IphoneStackNotifications from "../common/iphone/stack-notifications";
-import { featuresData } from "../../data/features";
-import AvailablePlatformMarquee from "../common/marquee/available-platform-marquee";
+import FeaturesCard from "@/components/common/cards/features";
+import IphoneStackNotifications from "@/components/common/iphone/stack-notifications";
+import { featuresData } from "@/data/features";
+import AvailablePlatformMarquee from "@/components/common/marquee/available-platform-marquee";
+
 
 export default function FeaturesSection() {
     return (

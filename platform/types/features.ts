@@ -1,5 +1,3 @@
-import { ReactNode } from "react";
-
 
 export interface IFeatureCard {
     id: string;
@@ -8,7 +6,6 @@ export interface IFeatureCard {
     titleColor: string;
     description: string;
     descriptionColor: string;
-    children?: ReactNode;
 }
 
 
