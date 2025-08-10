@@ -24,7 +24,7 @@ export default function IphoneStackNotifications({ className }: { className?: st
     }, []);
 
     return (
-        <div className={cn("w-[359px] relative flex items-center justify-center", className)}>
+        <div className={cn("w-[359px] relative flex items-center justify-center group", className)}>
             <IphoneNotification
                 className="bg-white/50 backdrop-blur-2xl relative w-[359px] z-30"
                 title={"ddddd"}
@@ -33,7 +33,7 @@ export default function IphoneStackNotifications({ className }: { className?: st
                 timestamp={latestOpportunity?.created_at ?? new Date()}
             />
             <IphoneNotification
-                className="bg-white/50 backdrop-blur-[37.55px] p-[8.45px] pr-[13.14px] rounded-[15.02px] absolute top-2 left-3 w-[337px] z-20"
+                className="bg-white/50 backdrop-blur-[37.55px] p-[8.45px] pr-[13.14px] rounded-[15.02px] absolute top-2 left-3 w-[337px] z-20 group-hover:top-0 group-hover:left-0 group-hover:w-[359px] transition-all duration-300"
 
                 title={"dddd"}
                 description={"ddddd"}
@@ -41,7 +41,7 @@ export default function IphoneStackNotifications({ className }: { className?: st
                 timestamp={latestOpportunity?.created_at ?? new Date()}
             />
             <IphoneNotification
-                className="bg-white/50 backdrop-blur-[34.65px] p-[7.8px] pr-[12.13] rounded-[13.86px] absolute top-4 left-6 w-[311px] z-10"
+                className="bg-white/50 backdrop-blur-[34.65px] p-[7.8px] pr-[12.13] rounded-[13.86px] absolute top-4 left-6 w-[311px] z-10 group-hover:top-0 group-hover:left-0 group-hover:w-[359px] transition-all duration-300"
 
                 title={"dddd"}
                 description={"ddddd"}
