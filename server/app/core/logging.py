@@ -3,7 +3,15 @@ import sys
 import os
 
 from app.config.settings import config
-from app.static.default import LOG_COLORS
+
+# Log colors
+LOG_COLORS = {
+    "DEBUG": "cyan",
+    "INFO": "green",
+    "WARNING": "yellow",
+    "ERROR": "red",
+    "CRITICAL": "red,bg_white",
+}
 
 
 # Try to import colorlog, fallback to regular logging if not available
