@@ -26,4 +26,5 @@ dependencies = [
     "tiktoken",
     "faiss-cpu",
     "anthropic>=0.64.0",
+    "colorlog>=6.9.0",
 ]

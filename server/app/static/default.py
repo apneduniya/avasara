@@ -13,4 +13,11 @@ DEFAULT_EMBEDDING_MODEL: str = "text-embedding-3-small"
 DEFAULT_EMBEDDING_CHUNK_SIZE: int = 300
 DEFAULT_EMBEDDING_TOP_K: int = 5
 
-
+# Log colors
+LOG_COLORS = {
+    "DEBUG": "cyan",
+    "INFO": "green",
+    "WARNING": "yellow",
+    "ERROR": "red",
+    "CRITICAL": "red,bg_white",
+}
