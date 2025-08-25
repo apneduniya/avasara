@@ -4,11 +4,12 @@ from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletion
 from google import genai
 from google.genai import types as genai_types
+from anthropic import Anthropic
 
 from app.core.logging import logger
 from app.types.llm import LLMModelType
 
-from app.static.llm import OpenAIModel, GeminiModel
+from app.static.llm import OpenAIModel, GeminiModel, AnthropicModel
 from app.models.llm import LLMResponse
 
 
@@ -43,7 +44,8 @@ class LLM(t.Generic[LLMModelType]):
 
         self.openai_client = None
         self.gemini_client = None
-        
+        self.anthropic_client = None
+
         self._validate_model()
         self.model._validate_env_var()
 
@@ -56,6 +58,8 @@ class LLM(t.Generic[LLMModelType]):
                 self.openai_client = AsyncOpenAI()
             case GeminiModel.GEMINI_1_5_PRO | GeminiModel.GEMINI_1_5_FLASH | GeminiModel.GEMINI_2_0_FLASH:
                 self.gemini_client = genai.Client()
+            case AnthropicModel.CLAUDE_3_5_SONNET | AnthropicModel.CLAUDE_3_7_SONNET:
+                self.anthropic_client = Anthropic()
             case _:
                 logger.debug(f"Unsupported model: {self.model}")
                 raise ValueError(f"Unsupported model: {self.model}")
@@ -81,6 +85,8 @@ class LLM(t.Generic[LLMModelType]):
                 return await self._openai_chat_completion(messages, *args, **kwargs)
             case GeminiModel.GEMINI_1_5_PRO | GeminiModel.GEMINI_1_5_FLASH | GeminiModel.GEMINI_2_0_FLASH:
                 return await self._gemini_chat_completion(messages, *args, **kwargs)
+            case AnthropicModel.CLAUDE_3_5_SONNET | AnthropicModel.CLAUDE_3_7_SONNET:
+                return await self._anthropic_chat_completion(messages, *args, **kwargs)
             case _:
                 logger.debug(f"Unsupported model: {self.model}")
                 raise ValueError(f"Unsupported model: {self.model}")
@@ -136,3 +142,23 @@ class LLM(t.Generic[LLMModelType]):
         except Exception as e:
             logger.error(f"Error in Gemini API call: {str(e)}")
             raise e
+        
+    async def _anthropic_chat_completion(self, messages: t.List[t.Dict[str, t.Any]], *args, **kwargs) -> LLMResponse:
+        """
+        Make a chat completion request to Anthropic API.
+        """
+        try:
+            logger.info("Making Anthropic API request")
+            response = await self.anthropic_client.messages.create(
+                model=self.model.value,
+                messages=messages,
+                *args,
+                **kwargs
+            )
+            
+            return LLMResponse(content=response.content[0].text)
+            
+        except Exception as e:
+            logger.error(f"Error in Anthropic API call: {str(e)}")
+            raise e
+

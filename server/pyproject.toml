@@ -1,0 +1,29 @@
+[project]
+name = "server"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "python-dotenv",
+    "fastapi",
+    "typing",
+    "apscheduler",
+    "fastapi-restful",
+    "python-multipart",
+    "httpx",
+    "uvicorn",
+    "langchain",
+    "composio-core",
+    "crewai",
+    "langchain-openai",
+    "composio-crewai",
+    "pydantic-settings",
+    "sqlalchemy",
+    "asyncpg",
+    "greenlet",
+    "typing-inspect",
+    "aio-pika",
+    "google-genai",
+    "tiktoken",
+    "faiss-cpu",
+    "anthropic>=0.64.0",
+]

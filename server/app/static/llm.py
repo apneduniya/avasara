@@ -21,6 +21,14 @@ class GeminiModel(LLMModelEnum):
     @property
     def env_var(self) -> str:
         return "GOOGLE_API_KEY"
+    
 
+class AnthropicModel(LLMModelEnum):
+    CLAUDE_3_5_SONNET = "claude-3.5-sonnet"
+    CLAUDE_3_7_SONNET = "claude-3.7-sonnet"
+
+    @property
+    def env_var(self) -> str:
+        return "ANTHROPIC_API_KEY"
 
 

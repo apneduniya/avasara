@@ -54,8 +54,9 @@ class Config(BaseSettings):
     ASYNC_DATABASE_URL: str = ""
 
     # Other Configurations
-    OPENAI_API_KEY: str
-    GOOGLE_API_KEY: str
+    OPENAI_API_KEY: str = ""
+    GOOGLE_API_KEY: str = ""
+    ANTHROPIC_API_KEY: str = ""
 
     def get_database_url(self) -> str:
         """
