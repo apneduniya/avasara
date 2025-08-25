@@ -8,6 +8,7 @@ from sqlalchemy.exc import NoResultFound
 from app.models.core.base import BaseOrm
 from app.models.core.pageable import PageRequestSchema
 from app.repository.core.session import get_db_session
+from app.core.logging import logger
 
 
 T = TypeVar('T', bound=BaseOrm)
@@ -50,6 +51,7 @@ class GenericRepository(BaseRepository[T]):
         :param model: The SQLAlchemy model class to be used by the repository.
         """
         self._model = model
+        logger.debug(f"Initialized GenericRepository for model: {model.__name__}")
 
     async def save(self, entity: T) -> T:
         """
@@ -58,13 +60,20 @@ class GenericRepository(BaseRepository[T]):
         :param entity: The entity to be saved.
         :return: The saved entity.
         """
-        async with get_db_session() as session:
-            session.add(entity)
-            # First flush to get the ID
-            await session.flush()
-            # Then commit to persist the changes
-            await session.commit()
-            return entity
+        logger.debug(f"Saving entity of type: {self._model.__name__}")
+        
+        try:
+            async with get_db_session() as session:
+                session.add(entity)
+                # First flush to get the ID
+                await session.flush()
+                # Then commit to persist the changes
+                await session.commit()
+                logger.debug(f"Successfully saved entity with ID: {entity.id}")
+                return entity
+        except Exception as e:
+            logger.error(f"Error saving entity of type {self._model.__name__}: {e}", exc_info=True)
+            raise
 
     async def delete(self, entity: T) -> None:
         """
@@ -109,12 +118,19 @@ class GenericRepository(BaseRepository[T]):
 
         :param entity_id: The ID of the entity to be deleted.
         """
-        async with get_db_session() as session:
-            await session.execute(
-                delete(self._model).filter_by(id=entity_id)
-            )
-            await session.flush()
-            await session.commit()
+        logger.debug(f"Deleting entity of type {self._model.__name__} with ID: {entity_id}")
+        
+        try:
+            async with get_db_session() as session:
+                await session.execute(
+                    delete(self._model).filter_by(id=entity_id)
+                )
+                await session.flush()
+                await session.commit()
+                logger.debug(f"Successfully deleted entity with ID: {entity_id}")
+        except Exception as e:
+            logger.error(f"Error deleting entity of type {self._model.__name__} with ID {entity_id}: {e}", exc_info=True)
+            raise
 
     async def get_by_ids(self, ids: List[int]) -> List[T]:
         """

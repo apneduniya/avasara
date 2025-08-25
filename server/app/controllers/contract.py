@@ -25,9 +25,16 @@ class ContractController:
         """
         Check if a user is registered in the system based on their username.
         """
+        logger.info(f"Checking user registration status for username: {username}")
+        
+        if not username or not username.strip():
+            logger.warning("Empty username provided for registration check")
+            raise HTTPException(status_code=400, detail="Username cannot be empty")
         
         try:
+            logger.debug(f"Calling smart contract service for username: {username}")
             registration_status = self.smart_contract_service.check_user_registration(username)
+            logger.info(f"Registration check completed for username: {username}, is_registered: {registration_status.is_registered}")
             
             return BackendAPIResponse(
                 success=True,
@@ -36,13 +43,13 @@ class ContractController:
             )
             
         except ValueError as e:
-            logger.error(f"Validation error checking user registration: {str(e)}")
+            logger.warning(f"Validation error checking user registration for {username}: {str(e)}")
             raise HTTPException(
                 status_code=400,
                 detail=str(e)
             )
         except Exception as e:
-            logger.error(f"Error checking user registration: {str(e)}")
+            logger.error(f"Unexpected error checking user registration for {username}: {str(e)}", exc_info=True)
             raise HTTPException(
                 status_code=500,
                 detail="An error occurred while checking user registration"

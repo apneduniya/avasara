@@ -31,10 +31,15 @@ class AgentController:
         """
         Ask a question to the agent.
         """
+        logger.info(f"Agent question request received for chat_id: {request.chat_id}")
+        logger.debug(f"Question content: {request.question[:100]}{'...' if len(request.question) > 100 else ''}")
+        
         try:
             # Get chat history
+            logger.debug(f"Retrieving chat history for chat_id: {request.chat_id}")
             chat_history = await self.chat_service.get_paged_chats_by_chat_id(request.chat_id, self.pageable)
             messages = generate_llm_message(chat_history.data)
+            logger.debug(f"Generated {len(messages)} messages from chat history")
 
             # Add system prompt to the messages
             prompt = SYSTEM_PROMPT.format(current_date_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
@@ -43,11 +48,19 @@ class AgentController:
             # Add user question to the messages
             question = request.question
             messages.append({"role": "user", "content": question})
+            logger.debug(f"Prepared {len(messages)} messages for LLM completion")
 
             # Get response from the LLM
+            logger.info("Requesting LLM completion")
             response = await self.llm.chat_completion(messages)
+            logger.info("LLM completion successful")
+            logger.debug(f"LLM response length: {len(response.content)} characters")
 
             # Save the response to the database
+            if not chat_history.data:
+                logger.warning(f"No chat history found for chat_id: {request.chat_id}")
+                raise ValueError("No chat history found")
+                
             chat = ChatSchema(
                 chat_id=request.chat_id,
                 user_id=config.BOT_ID,
@@ -57,8 +70,15 @@ class AgentController:
                 chat_type=chat_history.data[-1].chat_type,
                 media=None
             )
+            
+            logger.debug(f"Saving agent response to database for chat_id: {request.chat_id}")
             await self.chat_service.save_message(chat.to_orm())
+            logger.info(f"Agent question processed successfully for chat_id: {request.chat_id}")
+            
             return BackendAPIResponse(success=True, message="Question asked successfully", data=response.content)
+        except ValueError as e:
+            logger.warning(f"Validation error in ask_question for chat_id {request.chat_id}: {e}")
+            raise HTTPException(status_code=400, detail=str(e))
         except Exception as e:
-            logger.error(f"Error asking question: {e}")
+            logger.error(f"Unexpected error asking question for chat_id {request.chat_id}: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=str(e))

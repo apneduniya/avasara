@@ -1,6 +1,7 @@
 import typing as t
 
 from app.models.repository.chat import ChatSchema
+from app.core.logging import logger
 
 
 def generate_llm_message(chat_history: t.List[ChatSchema]) -> t.List[t.Dict[str, t.Any]]:
@@ -30,13 +31,33 @@ def generate_llm_message(chat_history: t.List[ChatSchema]) -> t.List[t.Dict[str,
             {"role": "assistant", "content": "Hi there!"}
         ]
     """
+    logger.debug(f"LLMMessage: Converting {len(chat_history)} chat messages to LLM format")
+    
+    if not chat_history:
+        logger.warning("LLMMessage: Empty chat history provided")
+        return []
+    
     messages = []
-    for chat in chat_history:
-        if chat.username == "avasara_bot":
-            messages.append({"role": "assistant", "content": chat.message_content})
-        else:
-            messages.append({"role": "user", "content": chat.message_content})
+    assistant_count = 0
+    user_count = 0
+    
+    try:
+        for i, chat in enumerate(chat_history):
+            if not chat.message_content or not chat.message_content.strip():
+                logger.warning(f"LLMMessage: Empty message content found at index {i}, skipping")
+                continue
+                
+            if chat.username == "avasara_bot":
+                messages.append({"role": "assistant", "content": chat.message_content})
+                assistant_count += 1
+            else:
+                messages.append({"role": "user", "content": chat.message_content})
+                user_count += 1
 
-    messages.reverse()
-    return messages
+        messages.reverse()
+        logger.debug(f"LLMMessage: Successfully converted {len(messages)} messages ({user_count} user, {assistant_count} assistant)")
+        return messages
+    except Exception as e:
+        logger.error(f"LLMMessage: Error converting chat history to LLM format: {e}", exc_info=True)
+        return []
 

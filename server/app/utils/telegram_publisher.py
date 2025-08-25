@@ -11,6 +11,7 @@ class TelegramPublisher:
     def __init__(self):
         self.rabbitmq = RabbitMQService()
         self.queue_name = "opportunity_notifications"
+        logger.debug("Initialized TelegramPublisher")
 
     async def send_notification(self, username: str, message: str) -> None:
         """Send a notification to Telegram via RabbitMQ
@@ -19,6 +20,17 @@ class TelegramPublisher:
             username (str): Telegram username to send the message to
             message (str): The message content to send
         """
+        logger.debug(f"TelegramPublisher: Preparing to send notification to username: {username}")
+        logger.debug(f"Message preview: {message[:100]}{'...' if len(message) > 100 else ''}")
+        
+        if not username or not username.strip():
+            logger.warning("TelegramPublisher: Empty username provided")
+            raise ValueError("Username cannot be empty")
+            
+        if not message or not message.strip():
+            logger.warning("TelegramPublisher: Empty message provided")
+            raise ValueError("Message cannot be empty")
+        
         try:
             data = OpportunityNotification(
                 username=username,
@@ -34,15 +46,21 @@ class TelegramPublisher:
             )
             
             await self.rabbitmq.publish(notification)
-            logger.info(f"Published Telegram notification for username: {username}")
+            logger.info(f"TelegramPublisher: Successfully published notification for username: {username}")
             
         except Exception as e:
-            logger.error(f"Error publishing Telegram notification: {str(e)}")
+            logger.error(f"TelegramPublisher: Error publishing notification for {username}: {str(e)}", exc_info=True)
             raise
 
     async def close(self) -> None:
         """Close RabbitMQ connections"""
-        await self.rabbitmq.close()
+        logger.debug("TelegramPublisher: Closing RabbitMQ connections")
+        try:
+            await self.rabbitmq.close()
+            logger.debug("TelegramPublisher: Successfully closed RabbitMQ connections")
+        except Exception as e:
+            logger.error(f"TelegramPublisher: Error closing RabbitMQ connections: {e}", exc_info=True)
+            raise
 
 
 # Example usage

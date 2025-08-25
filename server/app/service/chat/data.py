@@ -74,22 +74,33 @@ class ChatService:
             >>> saved_chat = await chat_service.save_message(new_chat)
             >>> print(f"Saved message ID: {saved_chat.id}")
         """
-        # Save the chat and get all its data while session is active
-        saved_chat = await self.chat_repo.save(chat)
+        from app.core.logging import logger
+        
+        logger.debug(f"ChatService: Saving message for chat_id: {chat.chat_id}, user_id: {chat.user_id}")
+        
+        try:
+            # Save the chat and get all its data while session is active
+            saved_chat = await self.chat_repo.save(chat)
+            logger.info(f"ChatService: Successfully saved message with ID: {saved_chat.id}")
 
-        # Convert to schema while session is still active
-        return ChatSchema(
-            id=saved_chat.id,
-            chat_id=saved_chat.chat_id,
-            user_id=saved_chat.user_id,
-            username=saved_chat.username,
-            message_id=saved_chat.message_id,
-            message_content=saved_chat.message_content,
-            created_at=saved_chat.created_at,
-            updated_at=saved_chat.updated_at,
-            chat_type=saved_chat.chat_type,
-            media=saved_chat.media
-        )
+            # Convert to schema while session is still active
+            schema = ChatSchema(
+                id=saved_chat.id,
+                chat_id=saved_chat.chat_id,
+                user_id=saved_chat.user_id,
+                username=saved_chat.username,
+                message_id=saved_chat.message_id,
+                message_content=saved_chat.message_content,
+                created_at=saved_chat.created_at,
+                updated_at=saved_chat.updated_at,
+                chat_type=saved_chat.chat_type,
+                media=saved_chat.media
+            )
+            logger.debug(f"ChatService: Converted saved chat to schema format")
+            return schema
+        except Exception as e:
+            logger.error(f"ChatService: Error saving message for chat_id {chat.chat_id}: {e}", exc_info=True)
+            raise
 
     async def get_message(self, chat_id: int) -> ChatOrm:
         """

@@ -21,17 +21,30 @@ class UsersController:
         """
         Get chat ID by username.
         """
+        logger.info(f"Fetching chat ID for telegram username: {telegram_username}")
+        
+        if not telegram_username or not telegram_username.strip():
+            logger.warning("Empty telegram username provided")
+            raise HTTPException(status_code=400, detail="Telegram username cannot be empty")
+        
         try:
             # Get chat id
+            logger.debug(f"Calling chat service to get chat ID for username: {telegram_username}")
             chat_id = await self.chat_service.get_chat_id_by_username(telegram_username)
+            
             if chat_id is None:
+                logger.warning(f"No chat ID found for telegram username: {telegram_username}")
                 raise HTTPException(status_code=404, detail="User not found")
             
+            logger.info(f"Successfully retrieved chat ID {chat_id} for username: {telegram_username}")
             return BackendAPIResponse(
                 success=True, 
                 message="Chat ID fetched successfully", 
                 data=chat_id
             )
+        except HTTPException:
+            # Re-raise HTTP exceptions without additional logging
+            raise
         except Exception as e:
-            logger.error(f"Error fetching chat ID: {e}")
+            logger.error(f"Unexpected error fetching chat ID for username {telegram_username}: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=str(e))

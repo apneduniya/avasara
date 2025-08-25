@@ -21,20 +21,31 @@ class ChatController:
         """
         Save a new chat message to the database.
         """
-        chat = ChatSchema(
-            chat_id=message.chat_id,
-            user_id=message.user_id,
-            username=message.username,
-            message_id=message.message_id,
-            message_content=message.message_content,
-            chat_type=message.chat_type,
-            media=message.media
-        )
-        chat_orm: ChatOrm = chat.to_orm() # from pydantic to sqlalchemy
+        logger.info(f"Received save message request for chat_id: {message.chat_id}, user_id: {message.user_id}")
+        logger.debug(f"Message details - username: {message.username}, message_id: {message.message_id}, chat_type: {message.chat_type}")
+        logger.debug(f"Message content preview: {message.message_content[:100]}{'...' if len(message.message_content) > 100 else ''}")
+        
+        try:
+            chat = ChatSchema(
+                chat_id=message.chat_id,
+                user_id=message.user_id,
+                username=message.username,
+                message_id=message.message_id,
+                message_content=message.message_content,
+                chat_type=message.chat_type,
+                media=message.media
+            )
+            chat_orm: ChatOrm = chat.to_orm() # from pydantic to sqlalchemy
+            logger.debug("Successfully converted chat schema to ORM")
 
-        data = await self.chat_service.save_message(chat_orm)
-        return BackendAPIResponse(
-            success=True,
-            message="Message saved successfully",
-            data=data
-        )
+            data = await self.chat_service.save_message(chat_orm)
+            logger.info(f"Message saved successfully with ID: {data.id} for chat_id: {message.chat_id}")
+            
+            return BackendAPIResponse(
+                success=True,
+                message="Message saved successfully",
+                data=data
+            )
+        except Exception as e:
+            logger.error(f"Error saving message for chat_id {message.chat_id}: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail=str(e))

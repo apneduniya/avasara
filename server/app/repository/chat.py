@@ -7,6 +7,7 @@ from app.models.repository.chat import ChatOrm
 from app.models.core.pageable import PageRequestSchema
 from app.repository.core.repository import GenericRepository
 from app.repository.core.session import get_db_session
+from app.core.logging import logger
 
 
 class ChatRepository(GenericRepository[ChatOrm]):
@@ -25,6 +26,7 @@ class ChatRepository(GenericRepository[ChatOrm]):
     """
     def __init__(self):
         super().__init__(ChatOrm)
+        logger.debug("Initialized ChatRepository")
 
     async def get_by_telegram_username(self, telegram_username: str) -> ChatOrm:
         """
@@ -53,6 +55,12 @@ class ChatRepository(GenericRepository[ChatOrm]):
             ...     # Handle new user registration
             ...     print("New user detected")
         """
+        logger.debug(f"Searching for chat by telegram username: {telegram_username}")
+        
+        if not telegram_username or not telegram_username.strip():
+            logger.warning("Empty telegram username provided to get_by_telegram_username")
+            return None
+            
         async with get_db_session() as session:
             try:
                 query = (
@@ -61,9 +69,20 @@ class ChatRepository(GenericRepository[ChatOrm]):
                     .order_by(ChatOrm.created_at.desc())
                 )
                 result = await session.execute(query)
-                return result.scalars().all()[0]
+                chats = result.scalars().all()
+                
+                if not chats:
+                    logger.debug(f"No chat found for telegram username: {telegram_username}")
+                    return None
+                    
+                logger.debug(f"Found {len(chats)} chats for username: {telegram_username}, returning most recent")
+                return chats[0]
             except NoResultFound:
+                logger.debug(f"NoResultFound exception for telegram username: {telegram_username}")
                 return None
+            except Exception as e:
+                logger.error(f"Unexpected error retrieving chat by telegram username {telegram_username}: {e}", exc_info=True)
+                raise
 
     async def get_by_chat_id(self, chat_id: int) -> ChatOrm:
         """
@@ -92,13 +111,30 @@ class ChatRepository(GenericRepository[ChatOrm]):
             ...     # Handle non-existent chat
             ...     print("Chat not found")
         """
+        logger.debug(f"Searching for chat by chat_id: {chat_id}")
+        
+        if not chat_id or chat_id <= 0:
+            logger.warning(f"Invalid chat_id provided: {chat_id}")
+            return None
+            
         async with get_db_session() as session:
             try:
                 query = select(ChatOrm).filter(ChatOrm.chat_id == chat_id)
                 result = await session.execute(query)
-                return result.scalar_one_or_none()
+                chat = result.scalar_one_or_none()
+                
+                if chat:
+                    logger.debug(f"Found chat for chat_id: {chat_id}")
+                else:
+                    logger.debug(f"No chat found for chat_id: {chat_id}")
+                    
+                return chat
             except NoResultFound:
+                logger.debug(f"NoResultFound exception for chat_id: {chat_id}")
                 return None
+            except Exception as e:
+                logger.error(f"Unexpected error retrieving chat by chat_id {chat_id}: {e}", exc_info=True)
+                raise
 
     async def get_paged_items(self, pageable: PageRequestSchema, filters: dict) -> tuple[list[ChatOrm], int]:
         """
@@ -127,5 +163,14 @@ class ChatRepository(GenericRepository[ChatOrm]):
             >>> chats, total = await chat_repo.get_paged_items(pageable, filters)
             >>> print(f"Found {total} chats, showing page {pageable.page}")
         """
-        return await super().get_paged_items(pageable, filters)
+        logger.debug(f"Getting paged chat items - page: {pageable.page}, size: {pageable.size}, filters: {filters}")
+        
+        try:
+            result = await super().get_paged_items(pageable, filters)
+            chats, total = result
+            logger.debug(f"Successfully retrieved {len(chats)} chats out of {total} total for page {pageable.page}")
+            return result
+        except Exception as e:
+            logger.error(f"Error getting paged chat items with filters {filters}: {e}", exc_info=True)
+            raise
 
