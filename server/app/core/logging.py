@@ -26,7 +26,7 @@ DEBUG_LOG_FORMAT = "%(asctime)s\t%(levelname)s\t(%(filename)s:%(lineno)d)\t%(mes
 
 # Colorful format for console output - only levelname gets color
 COLOR_LOG_FORMAT = "%(log_color)s%(levelname)s%(reset)s\t%(message)s"
-COLOR_DEBUG_FORMAT = "%(log_color)s%(levelname)s%(reset)s\t(%(filename)s:%(lineno)d)\t%(message)s"
+COLOR_DEBUG_FORMAT = "%(asctime)s\t%(log_color)s%(levelname)s%(reset)s\t(%(filename)s:%(lineno)d)\t%(message)s"
 
 # Create logger
 logger = logging.getLogger("server_logger")

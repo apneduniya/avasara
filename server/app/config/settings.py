@@ -58,6 +58,9 @@ class Config(BaseSettings):
     GOOGLE_API_KEY: str = ""
     ANTHROPIC_API_KEY: str = ""
 
+    # Scrape.do Configuration
+    SCRAPE_DO_TOKEN: str = ""
+
     def get_database_url(self) -> str:
         """
         Get the synchronous database connection URL.

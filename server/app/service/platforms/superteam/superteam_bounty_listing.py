@@ -4,7 +4,7 @@ import datetime
 
 from app.core.logging import logger
 
-from app.service.core.api import APIService
+from app.utils.scrape_do import ScrapeDoAPIService
 from app.service.core.resource_hub import ResourceHub
 from app.service.platforms.superteam.routes import SuperteamAPIRoutes
 from app.repository.opportunity import OpportunityRepository
@@ -20,9 +20,12 @@ class SuperteamBountyListingResourceHub(ResourceHub):
         """
         Initialize the resource hub with API service and default values
         """
-        self.api = APIService[SuperteamAPIRoutes](
+        self.api = ScrapeDoAPIService(
             service_name="superteam_bounty_listing",
-            base_url=SuperteamAPIRoutes.BASE
+            base_url=SuperteamAPIRoutes.BASE,
+            max_requests_per_minute=30,  # Reduced rate limit for Scrape.do
+            retry_attempts=2,  # Fewer retries to avoid 429 cascading
+            retry_backoff_factor=2.0,  # Longer backoff between retries
         )
         self.raw_resource_data = []
         self.opportunity_repository = OpportunityRepository()

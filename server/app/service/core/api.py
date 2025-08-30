@@ -2,7 +2,6 @@ import typing as t
 from enum import Enum
 import time
 import requests
-import logging
 from abc import ABC, abstractmethod
 
 from requests.adapters import HTTPAdapter
