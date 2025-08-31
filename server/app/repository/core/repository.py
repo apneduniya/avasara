@@ -1,9 +1,8 @@
 from abc import ABC, abstractmethod
-from typing import Generic, TypeVar, List, Optional, Any
+from typing import Generic, TypeVar, List, Optional
 
 from sqlalchemy import select, delete, func
 from sqlalchemy.orm import joinedload, selectinload
-from sqlalchemy.exc import NoResultFound
 
 from app.models.core.base import BaseOrm
 from app.models.core.pageable import PageRequestSchema
@@ -73,6 +72,26 @@ class GenericRepository(BaseRepository[T]):
                 return entity
         except Exception as e:
             logger.error(f"Error saving entity of type {self._model.__name__}: {e}", exc_info=True)
+            raise
+
+    async def save_multiple(self, entities: List[T]) -> List[T]:
+        """
+        Save a list of entities to the database.
+
+        :param entities: The list of entities to be saved.
+        """
+        logger.debug(f"Saving {len(entities)} entities of type {self._model.__name__}")
+        
+        try:
+            async with get_db_session() as session:
+                session.add_all(entities)
+                await session.flush()
+                await session.commit()
+                logger.debug(f"Successfully saved {len(entities)} entities of type {self._model.__name__}")
+                return entities
+        
+        except Exception as e:
+            logger.error(f"Error saving entities of type {self._model.__name__}: {e}", exc_info=True)
             raise
 
     async def delete(self, entity: T) -> None:

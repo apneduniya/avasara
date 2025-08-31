@@ -1,9 +1,7 @@
-import typing as t
+from typing import List
 
-from sqlalchemy import or_, select
-from sqlalchemy.exc import NoResultFound
+from sqlalchemy import select
 
-from app.models.core.pageable import PageRequestSchema
 from app.models.repository.opportunity import OpportunityOrm
 from app.repository.core.repository import GenericRepository
 from app.repository.core.session import get_db_session
@@ -24,6 +22,12 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
     def __init__(self):
         super().__init__(OpportunityOrm)
         logger.debug("Initialized OpportunityRepository")
+
+    async def save_multiple(self, entities: List[OpportunityOrm]) -> List[OpportunityOrm]:
+        """
+        Save a list of entities to the database.
+        """
+        return await super().save_multiple(entities)
 
     async def get_by_platform_name(self, platform_name: str) -> OpportunityOrm:
         """

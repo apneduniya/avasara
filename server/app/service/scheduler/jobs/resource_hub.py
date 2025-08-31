@@ -14,6 +14,7 @@ from app.utils.telegram_publisher import TelegramPublisher
 opportunity_matcher = OpportunityMatcher()
 opportunity_service = OpportunityService()
 
+
 async def create_resource_hub_background_job(resource_hub_class: t.Type[ResourceHub]):
     """
     Background job for resource hub schedulers that fetches and processes opportunities
@@ -38,12 +39,12 @@ async def create_resource_hub_background_job(resource_hub_class: t.Type[Resource
         
         logger.info(f"Generated {len(opportunities)} opportunities")
 
+        # Save opportunities to database
+        await opportunity_service.save_multiple(opportunities)
+
         # Process each opportunity
         for opportunity in opportunities:
             try:
-                # Save opportunity to database
-                await opportunity_service.save(opportunity)
-
                 # Match opportunity with capable users
                 capable_users = opportunity_matcher.match_opportunity_with_users(opportunity)
 

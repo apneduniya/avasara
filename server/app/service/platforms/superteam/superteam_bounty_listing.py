@@ -17,9 +17,6 @@ class SuperteamBountyListingResourceHub(ResourceHub):
     """
     
     def __init__(self):
-        """
-        Initialize the resource hub with API service and default values
-        """
         self.api = ScrapeDoAPIService(
             service_name="superteam_bounty_listing",
             base_url=SuperteamAPIRoutes.BASE,
@@ -35,19 +32,9 @@ class SuperteamBountyListingResourceHub(ResourceHub):
 
     @property
     def interval_time(self) -> int:
-        """Get the interval time for fetching resources (in seconds)"""
         return 60 * 60 * 24  # 24 hours
 
     def fetch(self) -> t.List[t.Dict]:
-        """
-        Fetch bounty listings from Superteam API
-        
-        Returns:
-            List[Dict]: Raw bounty listing data
-            
-        Raises:
-            ApiError: If the API request fails
-        """
         try:
             logger.info("Fetching Superteam bounty listings")
             data = self.api.get(SuperteamAPIRoutes.SUPERTEAM_BOUNTY_LISTINGS)
@@ -63,9 +50,6 @@ class SuperteamBountyListingResourceHub(ResourceHub):
             raise
 
     async def remove_existing_opportunities(self) -> t.List[t.Dict]:
-        """
-        Check and remove existing opportunities (which has already been fetched and saved in the database before) from the list.
-        """
         count = 0
         
         for item in self.raw_resource_data:
@@ -133,6 +117,7 @@ if __name__ == "__main__":
             opportunity_service = OpportunityService()
             superteam_bounty_listing = SuperteamBountyListingResourceHub()
 
+            # Fetch and remove existing opportunities
             superteam_bounty_listing.fetch()
             await superteam_bounty_listing.remove_existing_opportunities()
             
@@ -142,9 +127,8 @@ if __name__ == "__main__":
                 print("\nNo opportunities found\n")
                 return
             
-            for opportunity in opportunities:
-                await opportunity_service.save(opportunity)
-                print(f"\nSaved opportunity: {opportunity.title}")
+            # Save opportunities to database
+            await opportunity_service.save_multiple(opportunities)
 
             opportunities_dict = [opp.model_dump() for opp in opportunities] 
             print(f"\n\nFetched {len(opportunities)} opportunities:")

@@ -1,7 +1,5 @@
-import typing as t
-import asyncio
+from typing import List
 
-from app.models.repository.opportunity import OpportunityOrm
 from app.models.opportunity import Opportunity as OpportunitySchema
 from app.models.core.pageable import PageRequestSchema, PageResponseSchema
 from app.repository.opportunity import OpportunityRepository
@@ -35,6 +33,19 @@ class OpportunityService:
             logger.info(f"OpportunityService: Successfully saved opportunity '{opportunity.title}'")
         except Exception as e:
             logger.error(f"OpportunityService: Error saving opportunity '{opportunity.title}': {e}", exc_info=True)
+            raise
+
+    async def save_multiple(self, opportunities: List[OpportunitySchema]):
+        """
+        Save a list of opportunities to the database.
+        """
+        logger.info(f"OpportunityService: Saving {len(opportunities)} opportunities")
+        logger.debug(f"OpportunityService: Opportunities: {opportunities}")
+        try:
+            await self.opportunity_repository.save_multiple(opportunities)
+            logger.info(f"OpportunityService: Successfully saved {len(opportunities)} opportunities")
+        except Exception as e:
+            logger.error(f"OpportunityService: Error saving {len(opportunities)} opportunities: {e}", exc_info=True)
             raise
     
     async def get_paged_opportunities(self, pageable: PageRequestSchema) -> PageResponseSchema[OpportunitySchema]:

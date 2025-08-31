@@ -18,6 +18,9 @@ class BaseResourceHub(ABC):
         
         Returns:
             List[Dict]: Raw opportunity data
+
+        Raises:
+            ApiError: If the API request fails
         """
         pass
 
@@ -32,7 +35,7 @@ class BaseResourceHub(ABC):
     @abstractmethod
     def resource_data(self) -> t.List:
         """
-        Get the processed resource data
+        Get processed resource data with additional metadata, if necessary.
         
         Returns:
             List: Processed resource data
