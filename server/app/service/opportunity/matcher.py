@@ -1,9 +1,9 @@
-import typing as t
+from typing import List
 
 from app.core.logging import logger
-from app.service.contract.get_data import SmartContractAPI
+from app.service.users.data import UsersService
 from app.static.key_skills import AVAILABLE_KEY_SKILLS
-from app.types.contract import UserProfile
+from app.schemas.users import UserProfile
 from app.schemas.opportunity import OpportunitySchema
 
 
@@ -13,10 +13,10 @@ class OpportunityMatcher:
     """
     
     def __init__(self):
-        self.smart_contract_api = SmartContractAPI()
+        self.users_service = UsersService()
         logger.info("Initialized OpportunityMatcher")
 
-    def match_opportunity_with_users_by_key_skills(self, opportunity: OpportunitySchema) -> t.List[UserProfile]:
+    def match_opportunity_with_users_by_key_skills(self, opportunity: OpportunitySchema) -> List[UserProfile]:
         """
         Match an opportunity with capable users based on key skills
         
@@ -42,7 +42,7 @@ class OpportunityMatcher:
         # Get users for each key skill
         for key_skill in opportunity.key_skills:
             try:
-                users = self.smart_contract_api.get_users_by_skill(key_skill)
+                users = self.users_service.get_users_by_skill(key_skill)
                 capable_users.extend(users)
                 logger.debug(f"Found {len(users)} users for key skill '{key_skill}'")
             except Exception as e:

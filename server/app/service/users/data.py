@@ -1,6 +1,6 @@
 from typing import List
 
-from app.types.contract import UserProfile
+from app.schemas.users import UserProfile, DevelopersProfile
 
 
 class UsersService:
@@ -15,6 +15,25 @@ class UsersService:
         """
         Get users by skill.
         """
-        return await self.smart_contract_service.get_users_by_skill(skill)
+        # TODO: Implement
+        return [
+            UserProfile(
+                full_name="Adarsh Gupta",
+                email="thatsmeadarshgupta@gmail.com",
+                location="India",
+                professional_status="freelancer",
+                years_of_experience=3,
+                primary_skill=skill,
+                secondary_skills=["artificial_intelligence", "blockchain", "ui_ux_design"],
+                language="English",
+                linkedin_url="https://linkedin.com/in/thatsmeadarsh",
+                twitter_url="https://twitter.com/thatsmeadarshgupta",
+                portfolio_link="https://alice.dev",
+                additional_information=DevelopersProfile(
+                    github_url="https://github.com/thatsmeadarsh"
+                ),
+                status="active"
+            )
+        ]
 
 
