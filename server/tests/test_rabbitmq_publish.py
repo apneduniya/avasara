@@ -3,7 +3,7 @@ import os
 from datetime import datetime
 
 from app.service.core.rabbitmq import RabbitMQService
-from app.models.rabbitmq import RabbitMQMessage
+from app.schemas.rabbitmq import RabbitMQMessage
 
 
 async def test_publish_message():

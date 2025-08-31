@@ -10,7 +10,7 @@ from app.core.logging import logger
 from app.types.llm import LLMModelType
 
 from app.static.llm import OpenAIModel, GeminiModel, AnthropicModel
-from app.models.llm import LLMResponse
+from app.schemas.llm import LLMResponse
 
 
 

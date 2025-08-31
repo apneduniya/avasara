@@ -7,7 +7,7 @@ from app.core.logging import logger
 from app.models.core.pageable import PageRequestSchema, PageResponseSchema
 from app.service.opportunity.data import OpportunityService
 from app.types.base import BackendAPIResponse
-from app.models.opportunity import Opportunity as OpportunitySchema
+from app.schemas.opportunity import OpportunitySchema
 
 
 opportunity_router = APIRouter()

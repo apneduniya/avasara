@@ -46,7 +46,7 @@ async def create_resource_hub_background_job(resource_hub_class: t.Type[Resource
         for opportunity in opportunities:
             try:
                 # Match opportunity with capable users
-                capable_users = opportunity_matcher.match_opportunity_with_users(opportunity)
+                capable_users = opportunity_matcher.match_opportunity_with_users_by_key_skills(opportunity)
 
                 if config.ENVIRONMENT == "development":
                     print("-"*100)

@@ -4,7 +4,7 @@ from app.core.logging import logger
 from app.service.contract.get_data import SmartContractAPI
 from app.static.key_skills import AVAILABLE_KEY_SKILLS
 from app.types.contract import UserProfile
-from app.models.opportunity import Opportunity
+from app.schemas.opportunity import OpportunitySchema
 
 
 class OpportunityMatcher:
@@ -16,17 +16,17 @@ class OpportunityMatcher:
         self.smart_contract_api = SmartContractAPI()
         logger.info("Initialized OpportunityMatcher")
 
-    def match_opportunity_with_users(self, opportunity: Opportunity) -> t.List[UserProfile]:
+    def match_opportunity_with_users_by_key_skills(self, opportunity: OpportunitySchema) -> t.List[UserProfile]:
         """
         Match an opportunity with capable users based on key skills
         
         Args:
-            opportunity (Opportunity): The opportunity to match
+            opportunity (OpportunitySchema): The opportunity to match
             
         Returns:
             List[UserProfile]: List of capable users
         """
-        logger.info(f"Matching opportunity '{opportunity.title}' with users")
+        logger.info(f"Matching opportunity '{opportunity.title}' with users by key skills")
         capable_users = []
         
         # Validate and normalize key skills
@@ -49,5 +49,5 @@ class OpportunityMatcher:
                 logger.error(f"Error fetching users for key skill '{key_skill}': {e}")
                 continue
 
-        logger.info(f"Found {len(capable_users)} capable users for opportunity '{opportunity.title}'")
+        logger.info(f"Found {len(capable_users)} capable users for opportunity '{opportunity.title}' by key skills")
         return capable_users 

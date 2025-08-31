@@ -6,7 +6,7 @@ from aio_pika import connect_robust, Message, Exchange, Channel, Connection
 from aio_pika.pool import Pool
 
 from app.core.logging import logger
-from app.models.rabbitmq import RabbitMQConfig, RabbitMQMessage
+from app.schemas.rabbitmq import RabbitMQConfig, RabbitMQMessage
 
 
 class RabbitMQService:

@@ -6,7 +6,7 @@ from app.models.core.base import BaseSchema
 from app.models.repository.opportunity import OpportunityOrm
 
 
-class Opportunity(BaseSchema):
+class OpportunitySchema(BaseSchema):
     __orm__ = OpportunityOrm
     
     title: str

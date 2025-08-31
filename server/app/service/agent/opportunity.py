@@ -2,7 +2,7 @@ import typing as t
 import json
 
 from app.static.prompts.opportunity import SYSTEM_PROMPT, PROMPT
-from app.models.opportunity import Opportunity
+from app.schemas.opportunity import OpportunitySchema
 from app.helpers.verify.verify_opportunity_data import verify_and_format_opportunity_fields
 from app.static.key_skills import AVAILABLE_KEY_SKILLS
 from app.core.logging import logger
@@ -12,7 +12,7 @@ from app.static.default import DEFAULT_LLM_MODEL
 from app.helpers.json import default_encoder
 
 
-async def process_opportunity(opportunities: t.List[t.Dict]) -> t.Optional[t.List[Opportunity]]:
+async def process_opportunity(opportunities: t.List[t.Dict]) -> t.Optional[t.List[OpportunitySchema]]:
     """
     Process opportunities asynchronously and processes them through the LLM.
 
@@ -70,10 +70,10 @@ async def process_opportunity(opportunities: t.List[t.Dict]) -> t.Optional[t.Lis
                 raise ValueError("Response must be a list or dictionary")
 
             # Verify fields and format each opportunity
-            processed_opportunities: t.List[Opportunity] = []
+            processed_opportunities: t.List[OpportunitySchema] = []
             for opp in opportunities_list:
                 try:
-                    opportunity: t.Optional[Opportunity] = verify_and_format_opportunity_fields(opp)
+                    opportunity: t.Optional[OpportunitySchema] = verify_and_format_opportunity_fields(opp)
                     if opportunity:
                         processed_opportunities.append(opportunity)
                 except Exception as e:
@@ -94,7 +94,7 @@ async def process_opportunity(opportunities: t.List[t.Dict]) -> t.Optional[t.Lis
         raise e
 
 
-async def process_opportunity_by_chunk(opportunities: t.List[t.Dict], chunk_size: int = 5) -> t.Optional[t.List[Opportunity]]:
+async def process_opportunity_by_chunk(opportunities: t.List[t.Dict], chunk_size: int = 5) -> t.Optional[t.List[OpportunitySchema]]:
     """
     Process opportunities in chunks
 
@@ -105,7 +105,7 @@ async def process_opportunity_by_chunk(opportunities: t.List[t.Dict], chunk_size
     Returns:
         List[Opportunity]: Processed opportunities as Opportunity model instances
     """
-    results: t.List[Opportunity] = []
+    results: t.List[OpportunitySchema] = []
     total_chunks = (len(opportunities) + chunk_size - 1) // chunk_size
     logger.info(f"Processing {len(opportunities)} opportunities in {total_chunks} chunks of size {chunk_size}")
 

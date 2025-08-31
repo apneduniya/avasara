@@ -2,7 +2,7 @@ import typing as t
 from abc import ABC, abstractmethod
 
 from app.core.logging import logger
-from app.models.opportunity import Opportunity
+from app.schemas.opportunity import OpportunitySchema
 from app.service.agent.opportunity import process_opportunity_by_chunk
 
 
@@ -60,12 +60,12 @@ class ResourceHub(BaseResourceHub):
     """
     
     @t.final
-    async def generate_opportunity(self) -> t.Optional[t.List[Opportunity]]:
+    async def generate_opportunity(self) -> t.Optional[t.List[OpportunitySchema]]:
         """
-        Convert fetched data into Opportunity objects
+        Convert fetched data into OpportunitySchema objects
         
         Returns:
-            List[Opportunity]: Processed opportunities
+            List[OpportunitySchema]: Processed opportunities
         """
         if not self.resource_data:
             logger.warning("No resource data available to generate opportunities")

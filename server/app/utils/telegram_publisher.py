@@ -2,7 +2,7 @@ import asyncio
 
 from app.service.core.rabbitmq import RabbitMQService, RabbitMQMessage
 from app.core.logging import logger
-from app.models.rabbitmq import OpportunityNotification
+from app.schemas.rabbitmq import OpportunityNotification
 
 
 class TelegramPublisher:

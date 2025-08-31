@@ -1,6 +1,6 @@
 from typing import List
 
-from app.models.opportunity import Opportunity as OpportunitySchema
+from app.schemas.opportunity import OpportunitySchema
 from app.models.core.pageable import PageRequestSchema, PageResponseSchema
 from app.repository.opportunity import OpportunityRepository
 from app.core.logging import logger

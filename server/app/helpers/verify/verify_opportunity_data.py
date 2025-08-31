@@ -1,12 +1,12 @@
 import typing as t
 import datetime
 
-from app.models.opportunity import Opportunity
+from app.schemas.opportunity import OpportunitySchema
 from app.helpers.constants import OPPORTUNITY_TYPES
 from app.core.logging import logger
 
 
-def verify_and_format_opportunity_fields(data: t.Dict) -> Opportunity | None:
+def verify_and_format_opportunity_fields(data: t.Dict) -> OpportunitySchema | None:
     """
     It verifies and formats the opportunity fields to match the required schema.
 
@@ -41,7 +41,7 @@ def verify_and_format_opportunity_fields(data: t.Dict) -> Opportunity | None:
             logger.warning(f"VerifyOpportunity: key_skills must be a list, got {type(key_skills)} for opportunity: {data.get('title')}")
             return None
 
-        schema = Opportunity(
+        schema = OpportunitySchema(
             title=data["title"],
             description=data["description"],
             platform_name=data["platform_name"],

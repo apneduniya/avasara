@@ -1,9 +1,9 @@
 
 
-from app.models.opportunity import Opportunity
+from app.schemas.opportunity import OpportunitySchema
 
 
-def format_opportunity(opportunity: Opportunity):
+def format_opportunity(opportunity: OpportunitySchema):
     """
     Format an opportunity into a Telegram message
     """
