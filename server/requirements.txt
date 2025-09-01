@@ -17,6 +17,7 @@ asyncpg
 greenlet
 typing_inspect
 aio_pika
+alembic
 google-genai
 tiktoken
 faiss-cpu

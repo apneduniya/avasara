@@ -42,7 +42,8 @@ class OpportunityService:
         logger.info(f"OpportunityService: Saving {len(opportunities)} opportunities")
         logger.debug(f"OpportunityService: Opportunities: {opportunities}")
         try:
-            await self.opportunity_repository.save_multiple(opportunities)
+            orm_opportunities = [opportunity.to_orm() for opportunity in opportunities]
+            await self.opportunity_repository.save_multiple(orm_opportunities)
             logger.info(f"OpportunityService: Successfully saved {len(opportunities)} opportunities")
         except Exception as e:
             logger.error(f"OpportunityService: Error saving {len(opportunities)} opportunities: {e}", exc_info=True)

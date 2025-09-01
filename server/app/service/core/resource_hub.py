@@ -60,12 +60,12 @@ class ResourceHub(BaseResourceHub):
     """
     
     @t.final
-    async def generate_opportunity(self, chunk_size: int = 5) -> t.Optional[t.List[OpportunitySchema]]:
+    async def generate_opportunity(self, chunk_size: int = 15) -> t.Optional[t.List[OpportunitySchema]]:
         """
         Convert fetched data into OpportunitySchema objects
 
         Args:
-            chunk_size (int): Chunk size for processing opportunities. Defaults to 5.
+            chunk_size (int): Chunk size for processing opportunities. Defaults to 15.
         
         Returns:
             List[OpportunitySchema]: Processed opportunities

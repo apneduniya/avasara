@@ -4,7 +4,7 @@ from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletion
 from google import genai
 from google.genai import types as genai_types
-from anthropic import Anthropic
+from anthropic import AsyncAnthropic
 
 from app.core.logging import logger
 from app.types.llm import LLMModelType
@@ -59,7 +59,7 @@ class LLM(t.Generic[LLMModelType]):
             case GeminiModel.GEMINI_1_5_PRO | GeminiModel.GEMINI_1_5_FLASH | GeminiModel.GEMINI_2_0_FLASH:
                 self.gemini_client = genai.Client()
             case AnthropicModel.CLAUDE_3_5_SONNET | AnthropicModel.CLAUDE_3_7_SONNET:
-                self.anthropic_client = Anthropic()
+                self.anthropic_client = AsyncAnthropic()
             case _:
                 logger.debug(f"Unsupported model: {self.model}")
                 raise ValueError(f"Unsupported model: {self.model}")
@@ -149,14 +149,57 @@ class LLM(t.Generic[LLMModelType]):
         """
         try:
             logger.info("Making Anthropic API request")
-            response = await self.anthropic_client.messages.create(
-                model=self.model.value,
-                messages=messages,
-                *args,
-                **kwargs
-            )
             
-            return LLMResponse(content=response.content[0].text)
+            # Filter out unsupported parameters for Anthropic API
+            # Supported parameters: max_tokens, temperature, top_p, top_k, stop_sequences, stream
+            supported_params = {
+                'max_tokens', 'temperature', 'top_p', 'top_k', 'stop_sequences', 'stream'
+            }
+            
+            # Filter kwargs to only include supported parameters
+            filtered_kwargs = {k: v for k, v in kwargs.items() if k in supported_params}
+            
+            # Ensure max_tokens is set if not provided
+            if 'max_tokens' not in filtered_kwargs:
+                filtered_kwargs['max_tokens'] = 4096  # Set a reasonable default
+            
+            # Convert OpenAI-style messages to Anthropic format
+            # Anthropic expects: system (top-level), messages (user/assistant only)
+            anthropic_messages = []
+            system_content = None
+            
+            for message in messages:
+                if message['role'] == 'system':
+                    system_content = message['content']
+                elif message['role'] in ['user', 'assistant']:
+                    anthropic_messages.append(message)
+                else:
+                    # Skip unsupported roles
+                    continue
+            
+            # Prepare the API call parameters
+            api_params = {
+                'model': self.model.value,
+                'messages': anthropic_messages,
+                **filtered_kwargs
+            }
+            
+            # Add system parameter if present
+            if system_content:
+                api_params['system'] = system_content
+                
+            response = await self.anthropic_client.messages.create(**api_params, stream=False)
+            
+            # Extract the text content and clean it up
+            content = response.content[0].text
+            
+            # Remove markdown code block formatting if present
+            if content.startswith('```json\n') and content.endswith('\n```'):
+                content = content[8:-4]  # Remove ```json\n and \n```
+            elif content.startswith('```') and content.endswith('```'):
+                content = content[3:-3]  # Remove ``` and ```
+            
+            return LLMResponse(content=content)
             
         except Exception as e:
             logger.error(f"Error in Anthropic API call: {str(e)}")

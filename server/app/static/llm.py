@@ -21,8 +21,8 @@ class GeminiModel(LLMModelEnum):
     
 
 class AnthropicModel(LLMModelEnum):
-    CLAUDE_3_5_SONNET = "claude-3.5-sonnet"
-    CLAUDE_3_7_SONNET = "claude-3.7-sonnet"
+    CLAUDE_3_5_SONNET = "claude-3-5-sonnet-20241022"
+    CLAUDE_3_7_SONNET = "claude-3-haiku-20240307"
 
     @property
     def env_var(self) -> str:

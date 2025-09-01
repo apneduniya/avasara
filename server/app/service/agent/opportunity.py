@@ -1,5 +1,6 @@
 import typing as t
 import json
+import asyncio
 
 from app.static.prompts.opportunity import SYSTEM_PROMPT, PROMPT
 from app.schemas.opportunity import OpportunitySchema
@@ -17,7 +18,7 @@ class OpportunityProcessor:
     Service class for processing opportunities.
     """
     
-    def __init__(self, model: t.Optional[str] = None, chunk_size: int = 5):
+    def __init__(self, model: t.Optional[str] = None, chunk_size: int = 15):
         """
         Initialize the OpportunityAgentService.
         
@@ -54,7 +55,7 @@ class OpportunityProcessor:
         try:
             logger.info(f"Processing {len(opportunities)} opportunities through {self.model} LLM")
             
-            # Make the API call
+            # Make the API call with optimized parameters for speed
             response = await self.llm.chat_completion(
                 messages=[
                     {
@@ -63,14 +64,11 @@ class OpportunityProcessor:
                     },
                     {
                         "role": "user",
-                        "content": PROMPT.format(opportunities=json.dumps(opportunities, indent=2, default=default_encoder))
+                        "content": PROMPT.format(opportunities=json.dumps(opportunities, default=default_encoder))
                     }
                 ],
-                temperature=0.2,
-                frequency_penalty=0.1,
-                response_format={
-                    "type": "json_object",
-                }
+                temperature=0.1,  # Lower temperature for faster, more consistent responses
+                max_tokens=2048,  # Limit tokens for faster processing
             )
 
             # Parse and validate the JSON response
@@ -169,7 +167,7 @@ class OpportunityProcessor:
 
     async def process_opportunities_by_chunk(self, opportunities: t.List[t.Dict]) -> t.Optional[t.List[OpportunitySchema]]:
         """
-        Process opportunities in chunks for large datasets.
+        Process opportunities in chunks for large datasets using parallel processing.
 
         Args:
             opportunities (List[Dict]): List of opportunity dictionaries containing details like title,
@@ -188,40 +186,40 @@ class OpportunityProcessor:
         if self.chunk_size < 1:
             raise ValueError("Chunk size must be at least 1")
             
-        results: t.List[OpportunitySchema] = []
-
         # Calculate the total number of chunks needed to process all opportunities.
-        # The formula works as follows:
-        # - len(opportunities): total number of items to process.
-        # - self.chunk_size: how many items go in each chunk.
-        # - Adding (self.chunk_size - 1) before integer division ensures that
-        #   if there is a remainder (i.e., the last chunk is not full), it still counts as a full chunk.
-        #   For example, if you have 11 items and a chunk size of 5:
-        #   (11 + 5 - 1) // 5 = (15) // 5 = 3, so you get 3 chunks (5, 5, and 1 item).
         total_chunks = (len(opportunities) + self.chunk_size - 1) // self.chunk_size
 
-        logger.info(f"Processing {len(opportunities)} opportunities in {total_chunks} chunks of size {self.chunk_size}")
+        logger.info(f"Processing {len(opportunities)} opportunities in {total_chunks} chunks of size {self.chunk_size} using parallel processing")
 
+        # Create tasks for all chunks to process them in parallel
+        tasks = []
         for i in range(0, len(opportunities), self.chunk_size):
             chunk = opportunities[i:i + self.chunk_size]
             chunk_number = i // self.chunk_size + 1
+            logger.debug(f"Creating task for chunk {chunk_number}/{total_chunks}")
+            tasks.append(self.process_opportunities(chunk))
+
+        # Process all chunks in parallel using asyncio.gather
+        try:
+            chunk_results = await asyncio.gather(*tasks, return_exceptions=True)
             
-            try:
-                logger.debug(f"Processing chunk {chunk_number}/{total_chunks}")
-                chunk_result = await self.process_opportunities(chunk)
-                
-                if chunk_result:
+            # Collect results and handle any exceptions
+            results: t.List[OpportunitySchema] = []
+            for i, chunk_result in enumerate(chunk_results):
+                if isinstance(chunk_result, Exception):
+                    logger.error(f"Error processing chunk {i + 1}: {chunk_result}")
+                    continue
+                elif chunk_result:
                     results.extend(chunk_result)
-                    
-            except Exception as e:
-                logger.error(f"Error processing chunk {chunk_number}: {e}")
-                # Continue processing other chunks instead of failing completely
-                continue
 
-        if not results:
-            logger.warning("No opportunities found after processing all chunks")
-            return None
+            if not results:
+                logger.warning("No opportunities found after processing all chunks")
+                return None
 
-        logger.info(f"Completed processing all chunks. Total processed opportunities: {len(results)}")
-        return results
+            logger.info(f"Completed processing all chunks in parallel. Total processed opportunities: {len(results)}")
+            return results
+            
+        except Exception as e:
+            logger.error(f"Error in parallel processing: {e}")
+            raise
 

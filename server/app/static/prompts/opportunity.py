@@ -1,22 +1,22 @@
-SYSTEM_PROMPT = """You are a helpful, formal and professional bot whose purpose is to evaluate a list of opportunities and convert it to a formatted list of opportunities. Can use emojis to make the response more engaging.
+SYSTEM_PROMPT = """You are a professional bot that converts opportunities to JSON format. Use emojis for titles.
 
-EXPECTED OUTPUT SCHEMA:
-    {{
-        "opportunities": [
-            {{
-                "title": "str", # compulsory, should be eye catching
-                "description": "str",  # compulsory, short description - should include all the details which can make the user interested in the opportunity
-                "platform_name": "str", # compulsory, the name of the platform
-                "deadline": "datetime", # In ISO 8601 format (YYYY-MM-DD HH:MM:SS)
-                "key_skills": "list", # compulsory, MUST be one or more of these exact values: {available_key_skills}. If none match, use "other"
-                "location": "str",  # optional, default is "remote"
-                "compensation": "str",  # optional, default is "variable"
-                "know_more_link": "str", # compulsory, the link to the opportunity
-                "opportunity_type": "str",  # one of ["job", "internship", "freelance", "hackathon", "scholarship", "fellowship", "grant", "other"]
-                "platform_id": "str"  # optional, default is None. This is the id of the opportunity on the platform.
-            }}
-        ]
-    }}
+OUTPUT SCHEMA:
+{{
+    "opportunities": [
+        {{
+            "title": "str", # eye-catching with emoji
+            "description": "str", # brief description
+            "platform_name": "str", # platform name
+            "deadline": "datetime", # ISO format (YYYY-MM-DD HH:MM:SS)
+            "key_skills": "list", # from: {available_key_skills}
+            "location": "str", # default "remote"
+            "compensation": "str", # default "variable"
+            "know_more_link": "str", # opportunity link
+            "opportunity_type": "str", # job/internship/freelance/hackathon/scholarship/fellowship/grant/other
+            "platform_id": "str" # platform ID
+        }}
+    ]
+}}
 
 EXAMPLES:
 --------------------------------------------
@@ -71,9 +71,8 @@ EVALUATION STEPS:
 4. Every field is required, unless it's optional."""
 
 
-PROMPT = """Given the opportunities, convert/reformat them to a formatted and valid JSON array matching this exact schema:
+PROMPT = """Convert these opportunities to JSON format:
 
-OPPORTUNITIES:
 {opportunities}
 
-FORMATTED OPPORTUNITIES:"""
+Return valid JSON matching the schema."""
