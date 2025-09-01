@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 
 from app.core.logging import logger
 from app.schemas.opportunity import OpportunitySchema
-from app.service.agent.opportunity import process_opportunity_by_chunk
+from app.service.agent.opportunity import OpportunityProcessor
 
 
 class BaseResourceHub(ABC):
@@ -60,9 +60,12 @@ class ResourceHub(BaseResourceHub):
     """
     
     @t.final
-    async def generate_opportunity(self) -> t.Optional[t.List[OpportunitySchema]]:
+    async def generate_opportunity(self, chunk_size: int = 5) -> t.Optional[t.List[OpportunitySchema]]:
         """
         Convert fetched data into OpportunitySchema objects
+
+        Args:
+            chunk_size (int): Chunk size for processing opportunities. Defaults to 5.
         
         Returns:
             List[OpportunitySchema]: Processed opportunities
@@ -73,7 +76,10 @@ class ResourceHub(BaseResourceHub):
         
         try:
             logger.info(f"Generating opportunities from {len(self.resource_data)} resources")
-            opportunity_data = await process_opportunity_by_chunk(self.resource_data)
+
+            opportunity_processor = OpportunityProcessor(chunk_size=chunk_size)
+            opportunity_data = await opportunity_processor.process_opportunities_by_chunk(self.resource_data)
+
             if opportunity_data is None:
                 logger.warning("No opportunities found after processing all chunks")
                 return None

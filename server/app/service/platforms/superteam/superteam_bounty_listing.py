@@ -88,7 +88,7 @@ class SuperteamBountyListingResourceHub(ResourceHub):
                 item.pop("slug", None)
                 
                 # Ensure required fields exist
-                item.setdefault("title", "Untitled Bounty")
+                item.setdefault("title", item["title"])
                 item.setdefault("description", "")
                 item.setdefault("reward", 0)
                 item.setdefault("status", "active")

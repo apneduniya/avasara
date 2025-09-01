@@ -12,116 +12,216 @@ from app.static.default import DEFAULT_LLM_MODEL
 from app.helpers.json import default_encoder
 
 
-async def process_opportunity(opportunities: t.List[t.Dict]) -> t.Optional[t.List[OpportunitySchema]]:
+class OpportunityProcessor:
     """
-    Process opportunities asynchronously and processes them through the LLM.
-
-    Args:
-        opportunities (List[Dict]): List of opportunity dictionaries containing details like title,
-            reward amount, deadline etc.
-
-    Returns:
-        List[Opportunity]: Processed opportunities as Opportunity model instances
+    Service class for processing opportunities.
     """
-    try:
-        logger.info(f"Processing {len(opportunities)} opportunities through {DEFAULT_LLM_MODEL} LLM")
+    
+    def __init__(self, model: t.Optional[str] = None, chunk_size: int = 5):
+        """
+        Initialize the OpportunityAgentService.
         
-        # Initialize LLM client
-        llm = LLM(model=DEFAULT_LLM_MODEL)
-        
-        # Make the API call
-        response = await llm.chat_completion(
-            messages=[
-                {
-                    "role": "system",
-                    "content": SYSTEM_PROMPT.format(available_key_skills=AVAILABLE_KEY_SKILLS)
-                },
-                {
-                    "role": "user",
-                    "content": PROMPT.format(opportunities=json.dumps(opportunities, indent=2, default=default_encoder))
-                }
-            ],
-            temperature=0.2,
-            frequency_penalty=0.1,
-            response_format={
-                "type": "json_object",
-            }
-        )
+        Args:
+            model (Optional[str]): LLM model to use. Defaults to DEFAULT_LLM_MODEL.
+            chunk_size (int): Default chunk size for batch processing. Defaults to 5.
+        """
+        self.model = model or DEFAULT_LLM_MODEL
+        self.chunk_size = chunk_size
+        self.llm = LLM(model=self.model)
 
-        # Parse the JSON response
+        logger.info(f"Initialized OpportunityAgentService with model: {self.model}")
+
+    async def process_opportunities(self, opportunities: t.List[t.Dict]) -> t.Optional[t.List[OpportunitySchema]]:
+        """
+        Process opportunities asynchronously through the LLM.
+
+        Args:
+            opportunities (List[Dict]): List of opportunity dictionaries containing details like title,
+                reward amount, deadline etc.
+
+        Returns:
+            Optional[List[OpportunitySchema]]: Processed opportunities as OpportunitySchema instances
+            
+        Raises:
+            json.JSONDecodeError: If LLM response cannot be parsed as JSON
+            KeyError: If required keys are missing from opportunities
+            ValueError: If LLM response format is invalid
+        """
+        if not opportunities:
+            logger.warning("No opportunities provided for processing")
+            return None
+            
         try:
-            opportunities_list = []
+            logger.info(f"Processing {len(opportunities)} opportunities through {self.model} LLM")
+            
+            # Make the API call
+            response = await self.llm.chat_completion(
+                messages=[
+                    {
+                        "role": "system",
+                        "content": SYSTEM_PROMPT.format(available_key_skills=AVAILABLE_KEY_SKILLS)
+                    },
+                    {
+                        "role": "user",
+                        "content": PROMPT.format(opportunities=json.dumps(opportunities, indent=2, default=default_encoder))
+                    }
+                ],
+                temperature=0.2,
+                frequency_penalty=0.1,
+                response_format={
+                    "type": "json_object",
+                }
+            )
 
-            json_response = json.loads(response.content)
-            logger.debug(f"Received response from LLM: {json_response}")
-
-            # Ensure we have a list of opportunities
-            # if the response is a dictionary, we need to convert it to a list
-            if isinstance(json_response, dict):
-                if json_response.get("opportunities"):
-                    opportunities_list = json_response["opportunities"]
-                else:
-                    logger.error(f"Invalid response format from LLM: {type(json_response)}")
-                    raise ValueError("Response must be a dictionary with 'opportunities' key")
-            elif isinstance(json_response, list):
-                opportunities_list = json_response
-            else:
-                logger.error(f"Invalid response format from LLM: {type(json_response)}")
-                raise ValueError("Response must be a list or dictionary")
-
-            # Verify fields and format each opportunity
-            processed_opportunities: t.List[OpportunitySchema] = []
-            for opp in opportunities_list:
-                try:
-                    opportunity: t.Optional[OpportunitySchema] = verify_and_format_opportunity_fields(opp)
-                    if opportunity:
-                        processed_opportunities.append(opportunity)
-                except Exception as e:
-                    logger.error(f"Error processing opportunity: {e}")
-                    continue
-
-            logger.info(f"Successfully processed {len(processed_opportunities)} opportunities")
-            return processed_opportunities
+            # Parse and validate the JSON response
+            return self._parse_llm_response(response.content)
 
         except json.JSONDecodeError as e:
             logger.error(f"Error decoding JSON response from LLM: {e}")
-            raise json.JSONDecodeError(f"Error decoding JSON response: {e}")
-    except KeyError as e:
-        logger.error(f"Missing key in opportunities: {e}")
-        raise KeyError(f"Missing key in opportunities: {e}")
-    except Exception as e:
-        logger.error(f"Unexpected error processing opportunities: {e}")
-        raise e
-
-
-async def process_opportunity_by_chunk(opportunities: t.List[t.Dict], chunk_size: int = 5) -> t.Optional[t.List[OpportunitySchema]]:
-    """
-    Process opportunities in chunks
-
-    Args:
-        opportunities (List[Dict]): List of opportunity dictionaries containing details like title,
-            reward amount, deadline etc.
-
-    Returns:
-        List[Opportunity]: Processed opportunities as Opportunity model instances
-    """
-    results: t.List[OpportunitySchema] = []
-    total_chunks = (len(opportunities) + chunk_size - 1) // chunk_size
-    logger.info(f"Processing {len(opportunities)} opportunities in {total_chunks} chunks of size {chunk_size}")
-
-    for i in range(0, len(opportunities), chunk_size):
-        chunk = opportunities[i:i + chunk_size]
-        try:
-            logger.debug(f"Processing chunk {i//chunk_size + 1}/{total_chunks}")
-            chunk_result = await process_opportunity(chunk)
-            results.extend(chunk_result if isinstance(
-                chunk_result, list) else [chunk_result])
+            raise
+        except KeyError as e:
+            logger.error(f"Missing key in opportunities: {e}")
+            raise
         except Exception as e:
-            logger.error(f"Error processing chunk {i//chunk_size + 1}: {e}")
+            logger.error(f"Unexpected error processing opportunities: {e}")
+            raise
 
-    if len(results) == 0:
-        logger.warning("No opportunities found after processing all chunks")
-        return None
+    def _parse_llm_response(self, response_content: str) -> t.Optional[t.List[OpportunitySchema]]:
+        """
+        Parse and validate LLM response content.
+        
+        Args:
+            response_content (str): Raw response content from LLM
+            
+        Returns:
+            Optional[List[OpportunitySchema]]: Parsed and validated opportunities
+            
+        Raises:
+            json.JSONDecodeError: If response cannot be parsed as JSON
+            ValueError: If response format is invalid
+        """
+        try:
+            json_response = json.loads(response_content)
+            logger.debug(f"Received response from LLM: {json_response}")
 
-    logger.info(f"Completed processing all chunks. Total processed opportunities: {len(results)}")
-    return results
+            # Extract opportunities list from response
+            opportunities_list = self._extract_opportunities_list(json_response)
+            
+            # Process each opportunity
+            return self._process_opportunities_list(opportunities_list)
+            
+        except json.JSONDecodeError as e:
+            logger.error(f"Error decoding JSON response from LLM: {e}")
+            raise
+            
+    def _extract_opportunities_list(self, json_response: t.Union[dict, list]) -> list:
+        """
+        Extract opportunities list from JSON response.
+        
+        Args:
+            json_response: Parsed JSON response from LLM
+            
+        Returns:
+            list: List of opportunity dictionaries
+            
+        Raises:
+            ValueError: If response format is invalid
+        """
+        if isinstance(json_response, dict):
+            if json_response.get("opportunities"):
+                return json_response["opportunities"]
+            else:
+                logger.error(f"Invalid response format from LLM: {type(json_response)}")
+                raise ValueError("Response must be a dictionary with 'opportunities' key")
+        elif isinstance(json_response, list):
+            return json_response
+        else:
+            logger.error(f"Invalid response format from LLM: {type(json_response)}")
+            raise ValueError("Response must be a list or dictionary")
+            
+    def _process_opportunities_list(self, opportunities_list: list) -> t.Optional[t.List[OpportunitySchema]]:
+        """
+        Process and validate list of opportunity dictionaries.
+        
+        Args:
+            opportunities_list: List of opportunity dictionaries
+            
+        Returns:
+            Optional[List[OpportunitySchema]]: Validated opportunity schemas
+        """
+        processed_opportunities: t.List[OpportunitySchema] = []
+        
+        for opp in opportunities_list:
+            try:
+                opportunity: t.Optional[OpportunitySchema] = verify_and_format_opportunity_fields(opp)
+                if opportunity:
+                    processed_opportunities.append(opportunity)
+            except Exception as e:
+                logger.error(f"Error processing opportunity: {e}")
+                continue
+
+        if not processed_opportunities:
+            logger.warning("No valid opportunities found after processing")
+            return None
+            
+        logger.info(f"Successfully processed {len(processed_opportunities)} opportunities")
+        return processed_opportunities
+
+    async def process_opportunities_by_chunk(self, opportunities: t.List[t.Dict]) -> t.Optional[t.List[OpportunitySchema]]:
+        """
+        Process opportunities in chunks for large datasets.
+
+        Args:
+            opportunities (List[Dict]): List of opportunity dictionaries containing details like title,
+                reward amount, deadline etc.
+
+        Returns:
+            Optional[List[OpportunitySchema]]: Processed opportunities as OpportunitySchema instances
+            
+        Raises:
+            ValueError: If chunk_size is less than 1
+        """
+        if not opportunities:
+            logger.warning("No opportunities provided for chunk processing")
+            return None
+        
+        if self.chunk_size < 1:
+            raise ValueError("Chunk size must be at least 1")
+            
+        results: t.List[OpportunitySchema] = []
+
+        # Calculate the total number of chunks needed to process all opportunities.
+        # The formula works as follows:
+        # - len(opportunities): total number of items to process.
+        # - self.chunk_size: how many items go in each chunk.
+        # - Adding (self.chunk_size - 1) before integer division ensures that
+        #   if there is a remainder (i.e., the last chunk is not full), it still counts as a full chunk.
+        #   For example, if you have 11 items and a chunk size of 5:
+        #   (11 + 5 - 1) // 5 = (15) // 5 = 3, so you get 3 chunks (5, 5, and 1 item).
+        total_chunks = (len(opportunities) + self.chunk_size - 1) // self.chunk_size
+
+        logger.info(f"Processing {len(opportunities)} opportunities in {total_chunks} chunks of size {self.chunk_size}")
+
+        for i in range(0, len(opportunities), self.chunk_size):
+            chunk = opportunities[i:i + self.chunk_size]
+            chunk_number = i // self.chunk_size + 1
+            
+            try:
+                logger.debug(f"Processing chunk {chunk_number}/{total_chunks}")
+                chunk_result = await self.process_opportunities(chunk)
+                
+                if chunk_result:
+                    results.extend(chunk_result)
+                    
+            except Exception as e:
+                logger.error(f"Error processing chunk {chunk_number}: {e}")
+                # Continue processing other chunks instead of failing completely
+                continue
+
+        if not results:
+            logger.warning("No opportunities found after processing all chunks")
+            return None
+
+        logger.info(f"Completed processing all chunks. Total processed opportunities: {len(results)}")
+        return results
+
