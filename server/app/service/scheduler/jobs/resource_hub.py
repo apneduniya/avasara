@@ -54,7 +54,7 @@ async def create_resource_hub_background_job(resource_hub_class: t.Type[Resource
                     print("Opportunity Key Skills: ", opportunity.key_skills)
                     print(" - " * 20)
                     for user in capable_users:
-                        print("Capable User: ", user.telegramUsername)
+                        print("Capable User: ", user.opportunity_delivery_channel.telegram_username)
                         print(" - " * 20)
                     print("-"*100)
                 
@@ -64,11 +64,11 @@ async def create_resource_hub_background_job(resource_hub_class: t.Type[Resource
 
                     try:
                         await publisher.send_notification(
-                            username=user.telegramUsername,
+                            username=user.opportunity_delivery_channel.telegram_username,
                             message=format_opportunity(opportunity)
                         )
                     except Exception as e:
-                        logger.error(f"Error sending notification to {user.telegramUsername}: {e}")
+                        logger.error(f"Error sending notification to {user.opportunity_delivery_channel.telegram_username}: {e}")
 
                     finally:
                         await publisher.close()

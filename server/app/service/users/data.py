@@ -1,6 +1,6 @@
 from typing import List
 
-from app.schemas.users import UserProfile, DevelopersProfile
+from app.schemas.users import UserProfile, DevelopersProfile, OpportunityDeliveryChannel
 
 
 class UsersService:
@@ -15,7 +15,7 @@ class UsersService:
         """
         Get users by skill.
         """
-        # TODO: Implement
+        # TODO: Implement this using database
         return [
             UserProfile(
                 full_name="Adarsh Gupta",
@@ -31,6 +31,9 @@ class UsersService:
                 portfolio_link="https://alice.dev",
                 additional_information=DevelopersProfile(
                     github_url="https://github.com/thatsmeadarsh"
+                ),
+                opportunity_delivery_channel=OpportunityDeliveryChannel(
+                    telegram_username="thatsmeadarshgupta"
                 ),
                 status="active"
             )

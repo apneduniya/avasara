@@ -1,8 +1,15 @@
 from typing import Optional, List, Literal
 from pydantic import BaseModel
 
-# Additional informations for specific users
 
+class OpportunityDeliveryChannel(BaseModel):
+    """
+    Opportunity delivery channel. This is the channel through which the user will receive notifications about opportunities.
+    """
+    telegram_username: Optional[str] = None
+    is_mail: Optional[bool] = False
+
+# Additional informations for specific users
 class DevelopersProfile(BaseModel):
     """
     Developer profile data
@@ -25,15 +32,6 @@ class VideoEditorsProfile(BaseModel):
     """
     # Links
     youtube_url: Optional[str] = None
-
-class CommunityManagersProfile(BaseModel):
-    """
-    Community manager profile data
-    """
-    # Links
-    twitter_url: Optional[str] = None
-    telegram_url: Optional[str] = None
-    discord_url: Optional[str] = None
 
 
 class UserProfile(BaseModel):
@@ -60,7 +58,10 @@ class UserProfile(BaseModel):
     portfolio_link: Optional[str] = None
 
     # Additional informations for specific users
-    additional_information: Optional[DevelopersProfile | DesignersProfile | VideoEditorsProfile | CommunityManagersProfile] = None
+    additional_information: Optional[DevelopersProfile | DesignersProfile | VideoEditorsProfile] = None
+
+    # Opportunity delivery channel
+    opportunity_delivery_channel: Optional[OpportunityDeliveryChannel] = None
 
     # Activity status
     status: Optional[Literal["active", "inactive"]] = "inactive"
