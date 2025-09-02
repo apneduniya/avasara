@@ -1,5 +1,6 @@
 import LogoWithText from "@/components/common/logo/logo-with-text";
 import basicInfo from "@/data/basic.json";
+import footerLinks from "@/data/footer-links.json";
 import Link from "next/link";
 
 export default function Footer() {
@@ -21,30 +22,16 @@ export default function Footer() {
           <div>
             <h3 className="font-semibold text-gray-900 mb-4">Quick Links</h3>
             <ul className="space-y-2">
-              <li>
-                <Link
-                  href="#hero"
-                  className="text-gray-600 hover:text-blue-primary text-sm transition-colors"
-                >
-                  Home
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="#features"
-                  className="text-gray-600 hover:text-blue-primary text-sm transition-colors"
-                >
-                  Features
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="#faqs"
-                  className="text-gray-600 hover:text-blue-primary text-sm transition-colors"
-                >
-                  FAQs
-                </Link>
-              </li>
+              {footerLinks.quickLinks.map((link, index) => (
+                <li key={index}>
+                  <Link
+                    href={link.href}
+                    className="text-gray-600 hover:text-blue-primary text-sm transition-colors"
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -52,26 +39,18 @@ export default function Footer() {
           <div>
             <h3 className="font-semibold text-gray-900 mb-4">Connect</h3>
             <ul className="space-y-2">
-              <li>
-                <Link
-                  href="#"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-gray-600 hover:text-blue-primary text-sm transition-colors"
-                >
-                  Contact Us
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="https://x.com/thatsmeadarsh"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-gray-600 hover:text-blue-primary text-sm transition-colors"
-                >
-                  X
-                </Link>
-              </li>
+              {footerLinks.connectLinks.map((link, index) => (
+                <li key={index}>
+                  <Link
+                    href={link.href}
+                    target={link.target}
+                    rel={link.rel}
+                    className="text-gray-600 hover:text-blue-primary text-sm transition-colors"
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
         </div>
