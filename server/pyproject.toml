@@ -29,6 +29,7 @@ dependencies = [
     "colorlog>=6.9.0",
     "alembic>=1.13.0",
     "psycopg2-binary>=2.9.10",
+    "sentry-sdk[fastapi]>=2.35.0",
 ]
 
 [dependency-groups]

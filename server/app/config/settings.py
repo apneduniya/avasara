@@ -1,4 +1,4 @@
-import typing as t
+from typing import List
 
 from pydantic_settings import BaseSettings
 from pydantic import field_validator
@@ -14,6 +14,12 @@ class Config(BaseSettings):
     PROJECT_NAME: str = "Avasara"
     PROJECT_VERSION: str = "1.0.0"
     PROJECT_DESCRIPTION: str = "AI-powered real-time opportunity aggregator that gathers opportunities from various platforms and matches them to users based on their skills and profiles."
+
+    # Backend Configuration
+    ORIGINS: List[str] = ["*"]
+    ALLOWED_METHODS: List[str] = ["*"]
+    ALLOWED_HEADERS: List[str] = ["*"]
+    ALLOWED_CREDENTIALS: bool = True
 
     # RabbitMQ Configuration
     RABBITMQ_HOST: str = "localhost"
@@ -35,6 +41,10 @@ class Config(BaseSettings):
     ENVIRONMENT: str = "development"
     LOGS_DIR: str = "logs"
 
+    # Sentry Configuration
+    SENTRY_ENABLED: bool = False
+    SENTRY_DSN: str = ""
+
     # NOTIFICATION: Telegram Configuration
     TELEGRAM_BOT_TOKEN: str
 
@@ -53,7 +63,7 @@ class Config(BaseSettings):
     DATABASE_URL: str = ""
     ASYNC_DATABASE_URL: str = ""
 
-    # Other Configurations
+    # LLM Configurations
     OPENAI_API_KEY: str = ""
     GOOGLE_API_KEY: str = ""
     ANTHROPIC_API_KEY: str = ""

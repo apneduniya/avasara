@@ -6,6 +6,8 @@ from httpx import HTTPError
 from pydantic import ValidationError
 from starlette.exceptions import HTTPException
 
+import sentry_sdk
+
 from app.config import exception_config as exh
 from app.config.settings import config
 from app.core.logging import logger
@@ -19,7 +21,26 @@ from app.controllers.users import users_router
 from app.controllers.opportunity import opportunity_router
 
 
-ORIGINS = ["*"]
+if config.SENTRY_ENABLED:
+    logger.info("Initializing Sentry...")
+    sentry_sdk.init(
+        dsn=config.SENTRY_DSN,
+        # Add data like request headers and IP for users,
+        # see https://docs.sentry.io/platforms/python/data-management/data-collected/ for more info
+        send_default_pii=True,
+        # Enable sending logs to Sentry
+        enable_logs=True,
+        # Set traces_sample_rate to 1.0 to capture 100%
+        # of transactions for tracing.
+        traces_sample_rate=1.0,
+        # Set profile_session_sample_rate to 1.0 to profile 100%
+        # of profile sessions.
+        profile_session_sample_rate=1.0,
+        # Set profile_lifecycle to "trace" to automatically
+        # run the profiler on when there is an active transaction
+        profile_lifecycle="trace",
+        environment=config.ENVIRONMENT,
+    )
 
 
 @asynccontextmanager
@@ -66,14 +87,15 @@ def create_application() -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=ORIGINS,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_origins=config.ORIGINS,
+        allow_credentials=config.ALLOWED_CREDENTIALS,
+        allow_methods=config.ALLOWED_METHODS,
+        allow_headers=config.ALLOWED_HEADERS,
     )
 
     logger.info("Adding exception handlers...")
-    #  I N C L U D E   E X C E P T I O N S  H A N D L E R S
+
+    #  I N C L U D E   E X C E P T I O N   H A N D L E R S
 
     app.add_exception_handler(RequestValidationError, exh.req_validation_handler)
     app.add_exception_handler(ValidationError, exh.validation_handler)
@@ -83,11 +105,17 @@ def create_application() -> FastAPI:
     app.add_exception_handler(HTTPException, exh.http_exception_handler)
 
     logger.info("Including routers...")
-    # Include routers
+
+    #  I N C L U D E   R O U T E S 
+
     app.include_router(opportunity_router, prefix="/opportunities", tags=["opportunities"])
     app.include_router(chat_router, prefix="/chat", tags=["chat"])
     app.include_router(agent_router, prefix="/agent", tags=["agent"])
     app.include_router(users_router, prefix="/users", tags=["users"])
+
+    @app.get("/sentry-debug")
+    async def trigger_error():
+        division_by_zero = 1 / 0
 
     logger.info("Application setup complete")
     return app
