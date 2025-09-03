@@ -6,5 +6,12 @@ OPPORTUNITY_TYPES = {
     "hackathon": "hackathon",
     "scholarship": "scholarship",
     "fellowship": "fellowship",
-    "grant": "grant"
+    "grant": "grant",
+    "contest": "freelance",
+    "challenge": "freelance",
+    "task": "freelance",
+    "work": "job",
+    "position": "job",
+    "role": "job",
+    "assignment": "freelance"
 }

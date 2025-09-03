@@ -31,6 +31,12 @@ def verify_and_format_opportunity_fields(data: t.Dict) -> OpportunitySchema | No
         # Validate and parse deadline
         try:
             deadline = datetime.datetime.fromisoformat(data["deadline"])
+            # Ensure deadline is timezone-aware (UTC)
+            if deadline.tzinfo is None:
+                deadline = deadline.replace(tzinfo=datetime.timezone.utc)
+            else:
+                # Convert to UTC if it has timezone info
+                deadline = deadline.astimezone(datetime.timezone.utc)
         except (ValueError, TypeError) as e:
             logger.warning(f"VerifyOpportunity: Invalid deadline format '{data['deadline']}' for opportunity: {data.get('title')}")
             return None
@@ -41,13 +47,24 @@ def verify_and_format_opportunity_fields(data: t.Dict) -> OpportunitySchema | No
             logger.warning(f"VerifyOpportunity: key_skills must be a list, got {type(key_skills)} for opportunity: {data.get('title')}")
             return None
 
+        # Map opportunity_type using constants if needed
+        opportunity_type = data["opportunity_type"]
+        if opportunity_type in OPPORTUNITY_TYPES:
+            opportunity_type = OPPORTUNITY_TYPES[opportunity_type]
+        
+        # Validate opportunity_type is in allowed values
+        allowed_types = ["job", "internship", "freelance", "hackathon", "scholarship", "fellowship", "grant", "other"]
+        if opportunity_type not in allowed_types:
+            logger.warning(f"VerifyOpportunity: Invalid opportunity_type '{opportunity_type}' for opportunity: {data.get('title')}. Using 'other' as fallback.")
+            opportunity_type = "other"
+
         schema = OpportunitySchema(
             title=data["title"],
             description=data["description"],
             platform_name=data["platform_name"],
             deadline=deadline,
             key_skills=key_skills,
-            opportunity_type=data["opportunity_type"],
+            opportunity_type=opportunity_type,
             know_more_link=data["know_more_link"],
             location=data.get("location", "remote"),
             compensation=data.get("compensation", "variable"),

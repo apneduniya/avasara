@@ -20,7 +20,7 @@ class OpportunityOrm(BaseOrm):
     title = Column(String, nullable=False)
     description = Column(Text, nullable=False)
     platform_name = Column(String, nullable=False)
-    deadline = Column(DateTime, nullable=False)
+    deadline = Column(DateTime(timezone=True), nullable=False)
     key_skills = Column(Text, nullable=True)  # Store as comma-separated string
     opportunity_type = Column(String, nullable=False)
     location = Column(String, nullable=True, default="remote")
