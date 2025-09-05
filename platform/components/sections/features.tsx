@@ -7,7 +7,7 @@ import AvailablePlatformMarquee from "@/components/common/marquee/available-plat
 export default function FeaturesSection() {
     return (
         <>
-            <section id="features" className="w-full h-full grid grid-cols-4 gap-10 md:px-40 px-8">
+            <section id="features" className="w-full h-full grid xl:grid-cols-2 grid-cols-1 gap-10 md:px-32 px-8">
                 {featuresData
                     .map((feature) => (
                         <FeaturesCard

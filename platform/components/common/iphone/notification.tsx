@@ -38,7 +38,7 @@ export default function IphoneNotification({ title, description, platform, times
                         className="md:w-4 md:h-4 w-3 h-3 object-cover rounded-full absolute bottom-0 right-0 select-none"
                     />
                 </div>
-                <div className="flex flex-col w-full h-full">
+                <div className="flex flex-col w-9/10 h-full">
                     <div className="flex justify-between">
                         <p className={cn("md:text-sm text-xs font-semibold font-open-sans text-[#222222]", titleClassName)}>{truncateString(title, 28)}</p>
                         <p className={cn("md:text-sm text-xs font-open-sans text-[#3F3F3F]", timestampClassName)}>{relativeTimeString(timestamp)}</p>
