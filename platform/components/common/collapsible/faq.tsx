@@ -34,7 +34,7 @@ export default function FaqCollapsible({ question, answer, color }: IFaqCollapsi
                     aria-controls={`faq-answer-${question}`}
                 >
                     <PlusIcon height={24} width={24} color={color} className={cn("transition-transform duration-300", isOpen && "rotate-45")} />
-                    <h2 className="text-lg font-medium">{question}</h2>
+                    <h2 className="md:text-lg text-base font-medium text-left">{question}</h2>
                 </button>
                 <div
                     id={`faq-answer-${question}`}
@@ -45,7 +45,7 @@ export default function FaqCollapsible({ question, answer, color }: IFaqCollapsi
                             : "max-h-0 opacity-0"
                     )}
                 >
-                    <p className="transition-opacity duration-300 text-gray-500" dangerouslySetInnerHTML={{ __html: answer }}></p>
+                    <p className="transition-opacity duration-300 text-gray-500 text-sm md:text-base" dangerouslySetInnerHTML={{ __html: answer }}></p>
                 </div>
             </div>
         </>
