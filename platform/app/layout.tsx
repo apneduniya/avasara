@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
-import Navbar from "@/components/layout/navbar";
 import { fontClassName } from "@/components/fonts";
 
 
@@ -21,7 +20,6 @@ export default function RootLayout({
       <body
         className={fontClassName}
       >
-        <Navbar />
         {children}
       </body>
     </html>

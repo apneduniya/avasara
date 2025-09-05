@@ -3,7 +3,6 @@
 import { faqsCategoriesType, faqsData } from "@/data/faqs";
 import FaqCollapsible from "@/components/common/collapsible/faq";
 import { useState } from "react";
-import { cn } from "@/lib/utils";
 
 
 export default function FaqsSection() {
@@ -13,7 +12,7 @@ export default function FaqsSection() {
 
     return (
         <>
-            <section id="faq" className="w-full h-full min-h-[50dvh] max-w-[1024px] mx-auto flex gap-16">
+            <section id="faqs" className="w-full h-full min-h-[50dvh] max-w-[1024px] mx-auto flex gap-16">
                 <div className="max-w-82 flex flex-col gap-16">
                     <h1 className="flex flex-col font-black text-5xl">Frequently asked questions</h1>
                     <div className="flex flex-col gap-4">

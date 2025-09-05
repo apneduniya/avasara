@@ -1,0 +1,30 @@
+{
+    "quickLinks": [
+        {
+            "label": "Home",
+            "href": "#hero"
+        },
+        {
+            "label": "Features",
+            "href": "#features"
+        },
+        {
+            "label": "FAQs",
+            "href": "#faqs"
+        }
+    ],
+    "connectLinks": [
+        {
+            "label": "Contact Us",
+            "href": "#",
+            "target": "_blank",
+            "rel": "noopener noreferrer"
+        },
+        {
+            "label": "X",
+            "href": "https://x.com/thatsmeadarsh",
+            "target": "_blank",
+            "rel": "noopener noreferrer"
+        }
+    ]
+}

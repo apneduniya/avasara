@@ -5,7 +5,7 @@ import LogoWithText from "@/components/common/logo/logo-with-text";
 export default function Navbar() {
     return (
         <>
-            <nav className="pr-8 flex justify-between items-center">
+            <nav className="p-8 flex justify-between items-center">
                 <LogoWithText className="w-52" />
             </nav>
         </>
