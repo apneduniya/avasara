@@ -8,13 +8,13 @@ export default function Footer() {
 
     return (
         <footer className="w-full bg-gray-50 border-t border-gray-200 xl:mt-0 mt-16">
-            <div className="max-w-7xl mx-auto px-6 py-12">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+            <div className="max-w-7xl mx-auto px-12 py-12">
+                <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
                     {/* Logo and Description */}
-                    <div className="col-span-1 md:col-span-2">
+                    <div className="col-span-1 lg:col-span-2">
                         <LogoWithText className="h-24 w-auto mb-4" />
                         <p className="text-gray-600 text-sm leading-relaxed max-w-md">
-                            {basicInfo.description}
+                            {basicInfo.footerDescription}
                         </p>
                     </div>
 
@@ -56,7 +56,7 @@ export default function Footer() {
                 </div>
 
                 {/* Bottom Bar */}
-                <div className="border-t border-gray-200 mt-8 pt-8 flex flex-col md:flex-row justify-between items-center">
+                <div className="border-t border-gray-200 mt-8 pt-8 flex flex-col lg:flex-row justify-between items-center">
                     <p className="text-gray-500 text-sm">
                         © {currentYear} {basicInfo.name}. All rights reserved.
                     </p>
