@@ -9,7 +9,7 @@ export default function Home() {
     return (
         <>
             <Navbar />
-            <div className="flex flex-col gap-32 w-full h-full px-40">
+            <div className="flex flex-col gap-32 w-full h-full">
                 <HeroSection />
                 <FeaturesSection />
                 <FaqsSection />

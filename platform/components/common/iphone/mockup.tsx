@@ -31,7 +31,7 @@ export default function IphoneMockup({ className }: { className?: string }) {
                     alt="Iphone Mockup"
                     width={460}
                     height={491}
-                    className="absolute inset-0 m-auto z-0 select-none"
+                    className="absolute inset-0 m-auto z-0 select-none md:w-[460px] w-[409px] md:h-[491px] h-[440px]"
                 />
                 <div className="relative z-10 flex flex-col items-center gap-4 mt-4">
                     {opportunities.map((opportunity) => (

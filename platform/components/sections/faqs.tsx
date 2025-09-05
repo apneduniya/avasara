@@ -12,7 +12,7 @@ export default function FaqsSection() {
 
     return (
         <>
-            <section id="faqs" className="w-full h-full min-h-[50dvh] max-w-[1024px] mx-auto flex gap-16">
+            <section id="faqs" className="w-full h-full min-h-[50dvh] max-w-[1024px] mx-auto flex gap-16 md:px-40 px-8">
                 <div className="max-w-82 flex flex-col gap-16">
                     <h1 className="flex flex-col font-black text-5xl">Frequently asked questions</h1>
                     <div className="flex flex-col gap-4">
