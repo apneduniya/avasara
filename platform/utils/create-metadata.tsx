@@ -36,7 +36,7 @@ export function constructMetaData({
             images: [ogImage || `${basicInfo.website}/og-image.png`],
         },
         authors: authors || basicInfo.authors,
-        creator: creator || basicInfo.authors.name,  
+        creator: creator || basicInfo.authors.name,
         publisher: publisher || basicInfo.authors.name,
         twitter: {
             card: "summary_large_image",
