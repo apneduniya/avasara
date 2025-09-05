@@ -101,7 +101,7 @@
   --truck-animation-green: #16bf78;
   --truck-animation-sand: #dcb773;
   --truck-animation-sand-light: #edd9a9;
-  
+
 }
 
 .dark {
@@ -195,6 +195,4 @@ html::-webkit-scrollbar-thumb {
   background: var(--sb-thumb-color);
   border-radius: 10px;
 }
-
-
 

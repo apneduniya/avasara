@@ -1,9 +1,11 @@
 import PillBanner from "@/components/common/banner/pill-banner";
 import basicInfo from "@/data/basic.json";
 import WaitlistForm from "@/components/common/form/waitlist-form";
-import Link from "next/link";
 import IphoneMockup from "@/components/common/iphone/mockup";
 import CloudHeading from "@/components/common/cloud-heading";
+
+import { InviteCodeDialogContent } from "@/components/common/dialog/invite-code";
+import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 
 
 export default function HeroSection() {
@@ -21,9 +23,14 @@ export default function HeroSection() {
                         </p>
                     </div>
                     <WaitlistForm className="mt-9 w-full max-w-[700px]" />
-                    <Link href="#" className="mt-5 cursor-pointer text-blue-primary text-sm">
-                        I have an invite code →
-                    </Link>
+                    <Dialog>
+                        <DialogTrigger asChild>
+                            <span className="mt-5 cursor-pointer text-blue-primary text-sm">
+                                I have an invite code →
+                            </span> 
+                        </DialogTrigger>
+                        <InviteCodeDialogContent />
+                    </Dialog>
                 </div>
                 {/* Iphone Mockup */}
                 <div className="w-full h-3/5 flex items-center justify-center relative">
