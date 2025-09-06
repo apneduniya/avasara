@@ -12,7 +12,7 @@ export default function FaqsSection() {
 
     return (
         <>
-            <section id="faqs" className="w-full h-full min-h-[50dvh] mx-auto flex xl:flex-row flex-col gap-16 md:px-40 px-8">
+            <section id="faqs" className="w-full h-full min-h-[50dvh] mx-auto flex xl:flex-row flex-col justify-center gap-16 md:px-40 px-8">
                 <div className="xl:max-w-82 flex flex-col gap-16">
                     <h1 className="flex flex-col font-black text-4xl sm:text-5xl">Frequently asked questions</h1>
                     <div className="flex flex-wrap xl:flex-col gap-4">
@@ -33,7 +33,7 @@ export default function FaqsSection() {
                         ))}
                     </div>
                 </div>
-                <div className="flex flex-col w-full">
+                <div className="flex flex-col w-full max-w-xl">
                     {questions?.map((question) => (
                         <FaqCollapsible key={question.question} question={question.question} answer={question.answer} color={activeColor} />
                     ))}
