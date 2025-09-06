@@ -17,7 +17,7 @@ export function InviteCodeDialogContent() {
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>Enter Your Invite Code</DialogTitle>
-                    <DialogDescription>
+                    <DialogDescription className="text-left">
                         Access to Avasara is <strong>invite-only </strong>right now. If you have a code, drop it below to unlock your dashboard. <br />
                         Don&apos;t have one yet?
                         <Link href={basicInfo.socials.twitter} target="_blank" rel="noopener noreferrer" className="cursor-pointer text-blue-primary">

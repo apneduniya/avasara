@@ -19,7 +19,7 @@ export default function FeaturesSection() {
                             descriptionColor={feature.descriptionColor}
                         >
                             {feature.id === "instant-alerts" && (
-                                <div className="w-full h-full flex items-center justify-center my-10 scale-125">
+                                <div className="w-full h-full flex items-center justify-center my-10 sm:scale-125">
                                     <IphoneStackNotifications />
                                 </div>
                             )}

@@ -11,8 +11,8 @@ import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 export default function HeroSection() {
     return (
         <>
-            <section id="hero" className="h-[105dvh] w-full mt-8 md:mt-0">
-                <div className="w-full h-2/5 flex flex-col items-center justify-end md:px-40 sm:px-32 px-8">
+            <section id="hero" className="sm:h-[105dvh] w-full mt-8 md:mt-0">
+                <div className="w-full sm:h-2/5 flex flex-col items-center justify-end md:px-40 sm:px-32 px-8">
                     <PillBanner title="Closed beta is live - we're rolling it out now!" />
                     <div className="max-w-2xl mt-5 flex flex-col items-center justify-center gap-7">
                         <h1 className="text-4xl md:text-5xl lg:text-6xl text-center font-black">
@@ -33,7 +33,7 @@ export default function HeroSection() {
                     </Dialog>
                 </div>
                 {/* Iphone Mockup */}
-                <div className="w-full h-3/5 flex items-center justify-center relative overflow-hidden">
+                <div className="w-full h-[550px] sm:h-3/5 flex items-center justify-center relative overflow-hidden">
                     <IphoneMockup />
                     <div className="absolute bottom-0 m-auto z-10 flex flex-col items-center justify-center">
                         <CloudHeading>

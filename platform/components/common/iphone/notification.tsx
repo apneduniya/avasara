@@ -21,7 +21,7 @@ interface IphoneNotificationProps {
 export default function IphoneNotification({ title, description, platform, timestamp, className, titleClassName, descriptionClassName, timestampClassName }: IphoneNotificationProps) {
     return (
         <>
-            <div className={cn("md:w-[411px] w-[360px] rounded-2xl h-fit flex gap-2 p-2 pr-3 bg-white/80 backdrop-blur-xl", className)}>
+            <div className={cn("md:w-[411px] w-[340px] rounded-2xl h-fit flex gap-2 p-2 pr-3 bg-white/80 backdrop-blur-xl", className)}>
                 <div className="md:w-[38px] w-[30px] md:h-[38px] h-[30px] flex items-center justify-center relative z-10">
                     <Image
                         src={platform.logo}
@@ -40,7 +40,7 @@ export default function IphoneNotification({ title, description, platform, times
                 </div>
                 <div className="flex flex-col w-9/10 h-full">
                     <div className="flex justify-between">
-                        <p className={cn("md:text-sm text-xs font-semibold font-open-sans text-[#222222]", titleClassName)}>{truncateString(title, 28)}</p>
+                        <p className={cn("md:text-sm text-xs font-semibold font-open-sans text-[#222222]", titleClassName)}>{truncateString(title, 26)}</p>
                         <p className={cn("md:text-sm text-xs font-open-sans text-[#3F3F3F]", timestampClassName)}>{relativeTimeString(timestamp)}</p>
                     </div>
                     <p className={cn("md:text-sm text-xs font-open-sans text-[#3F3F3F]", descriptionClassName)}>{truncateString(description, 38)}</p>

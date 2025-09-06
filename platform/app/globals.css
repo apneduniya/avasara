@@ -48,6 +48,9 @@
   --color-faq-general: var(--faq-general);
   --color-faq-product: var(--faq-product);
   --color-faq-account: var(--faq-account);
+
+  --breakpoint-xs: 30rem; /* 480px */
+  --breakpoint-xxs: 23.4375rem; /* 375px */
 }
 
 :root {
