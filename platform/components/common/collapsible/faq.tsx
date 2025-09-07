@@ -20,7 +20,7 @@ export default function FaqCollapsible({ question, answer, color }: IFaqCollapsi
             <div
                 className={cn(
                     "flex flex-col gap-2 p-4 rounded-lg",
-                    isOpen && `border border-dashed bg-[${color}]/4`
+                    isOpen && `border border-dashed bg-[${color}]/4 my-1`
                 )}
                 style={{
                     borderColor: color,
