@@ -1,6 +1,6 @@
 "use client";
 
-// import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
@@ -13,8 +13,7 @@ import PrimaryButton from "../buttons/primary";
 
 
 export default function InviteCodeForm({ className = "" }: { className?: string }) {
-    // const [isFormSubmitted, setIsFormSubmitted] = useState(false);
-
+    const router = useRouter();
     const {
         register,
         handleSubmit,
@@ -30,6 +29,15 @@ export default function InviteCodeForm({ className = "" }: { className?: string 
             // setIsFormSubmitted(true);
 
             console.log("inviteCode", data.inviteCode);
+
+            // hard code the invite code to "123456"
+            if (data.inviteCode !== "123456") {
+                setError("inviteCode", { message: "Invalid invite code" });
+                return;
+            }
+
+            // redirect to the register page with the invite code
+            router.push(`/register?invite_code=${data.inviteCode}`);
 
         } catch (error) {
             console.error(error);
