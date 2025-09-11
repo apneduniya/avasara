@@ -7,16 +7,16 @@ from app.service.chat.data import ChatService
 from app.types.base import BackendAPIResponse
 
 
-users_router = APIRouter()
+users_profile_router = APIRouter()
 
 
-@cbv(users_router)
-class UsersController:
+@cbv(users_profile_router)
+class UsersProfileController:
     def __init__(self):
         self.chat_service = ChatService()
         self.pageable = PageRequestSchema(page=1, size=10, sort='created_at', direction='DESC')
 
-    @users_router.get("/get-chat-id-by-username", response_model=BackendAPIResponse[int])
+    @users_profile_router.get("/get-chat-id-by-username", response_model=BackendAPIResponse[int])
     async def get_chat_id_by_username(self, telegram_username: str = Query(..., description="Telegram username")):
         """
         Get chat ID by username.

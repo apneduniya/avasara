@@ -3,7 +3,7 @@ from typing import List
 from app.schemas.users import UserProfile, DevelopersProfile, OpportunityDeliveryChannel
 
 
-class UsersService:
+class UsersProfileService:
     """
     Service for managing users data.
     """

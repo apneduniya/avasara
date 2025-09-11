@@ -33,7 +33,6 @@ class VideoEditorsProfile(BaseModel):
     # Links
     youtube_url: Optional[str] = None
 
-
 class UserProfile(BaseModel):
     """
     Complete user profile data
