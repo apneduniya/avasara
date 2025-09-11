@@ -8,5 +8,10 @@
         "name": "telegram",
         "logo": "/assets/logo/platform/telegram.webp",
         "description": "Telegram is a cloud-based instant messaging and voice-over-IP service."
+    },
+    "email": {
+        "name": "email",
+        "logo": "/assets/logo/platform/mail.webp",
+        "description": "Email is a digital communication method."
     }
 }

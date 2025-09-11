@@ -18,7 +18,7 @@ export function constructMetaData({
     publisher?: string;
 } = {}): Metadata {
     return {
-        title: title || `${basicInfo.name} | ${basicInfo.title}`,
+        title: title || `${basicInfo.name} - ${basicInfo.title}`,
         description: description || basicInfo.description,
         metadataBase: new URL(basicInfo.website),
         icons: {

@@ -1,0 +1,157 @@
+/* Base styles for all dot pulse variants */
+.dotPulse,
+.dotPulseLeftToRight,
+.dotPulseRightToLeft,
+.dotPulseCenterOut,
+.dotPulseCenterIn {
+  position: relative;
+  width: 28px;
+  height: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dotPulse::before,
+.dotPulse::after,
+.dotPulseLeftToRight::before,
+.dotPulseLeftToRight::after,
+.dotPulseRightToLeft::before,
+.dotPulseRightToLeft::after,
+.dotPulseCenterOut::before,
+.dotPulseCenterOut::after,
+.dotPulseCenterIn::before,
+.dotPulseCenterIn::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: white;
+  animation: dot-pulse-scale 1.4s infinite ease-in-out both;
+}
+
+.dotPulse .dot,
+.dotPulseLeftToRight .dot,
+.dotPulseRightToLeft .dot,
+.dotPulseCenterOut .dot,
+.dotPulseCenterIn .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: white;
+  animation: dot-pulse-scale 1.4s infinite ease-in-out both;
+}
+
+/* Left to right order (default) */
+.dotPulse::before,
+.dotPulseLeftToRight::before {
+  animation-delay: -0.32s;
+}
+
+.dotPulse::after,
+.dotPulseLeftToRight::after {
+  animation-delay: 0s;
+}
+
+.dotPulse .dot,
+.dotPulseLeftToRight .dot {
+  animation-delay: -0.16s;
+}
+
+/* Right to left order */
+.dotPulseRightToLeft::before {
+  animation-delay: -0.16s;
+}
+
+.dotPulseRightToLeft::after {
+  animation-delay: -0.32s;
+}
+
+.dotPulseRightToLeft .dot {
+  animation-delay: 0s;
+}
+
+/* Center out order */
+.dotPulseCenterOut::before {
+  animation-delay: -0.16s;
+}
+
+.dotPulseCenterOut::after {
+  animation-delay: -0.16s;
+}
+
+.dotPulseCenterOut .dot {
+  animation-delay: -0.32s;
+}
+
+/* Center in order */
+.dotPulseCenterIn::before {
+  animation-delay: 0s;
+}
+
+.dotPulseCenterIn::after {
+  animation-delay: 0s;
+}
+
+.dotPulseCenterIn .dot {
+  animation-delay: -0.16s;
+}
+
+@keyframes dot-pulse-scale {
+  0%, 80%, 100% {
+    transform: scale(0);
+    opacity: 0.5;
+  }
+  40% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* Variants for different colors */
+.dotPulseDark {
+  composes: dotPulse;
+}
+
+.dotPulseDark::before,
+.dotPulseDark::after,
+.dotPulseDark .dot {
+  background-color: #1a1a1a;
+}
+
+.dotPulseBlue {
+  composes: dotPulse;
+}
+
+.dotPulseBlue::before,
+.dotPulseBlue::after,
+.dotPulseBlue .dot {
+  background-color: #3474FF;
+}
+
+/* Size variants */
+.dotPulseSmall {
+  composes: dotPulse;
+  width: 20px;
+  height: 6px;
+}
+
+.dotPulseSmall::before,
+.dotPulseSmall::after,
+.dotPulseSmall .dot {
+  width: 6px;
+  height: 6px;
+}
+
+.dotPulseLarge {
+  composes: dotPulse;
+  width: 36px;
+  height: 10px;
+}
+
+.dotPulseLarge::before,
+.dotPulseLarge::after,
+.dotPulseLarge .dot {
+  width: 10px;
+  height: 10px;
+}

@@ -36,8 +36,8 @@ export default function InviteCodeForm({ className = "" }: { className?: string 
                 return;
             }
 
-            // redirect to the register page with the invite code
-            router.push(`/register?invite_code=${data.inviteCode}`);
+            // redirect to the auth page with the invite code
+            router.push(`/auth?invite_code=${data.inviteCode}`);
 
         } catch (error) {
             console.error(error);
