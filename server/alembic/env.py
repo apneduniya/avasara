@@ -15,6 +15,38 @@ from app.models.core.base import BaseOrm
 # Import all models to ensure they are registered with the metadata
 from app.models.repository.opportunity import OpportunityOrm
 from app.models.repository.chat import ChatOrm
+from app.models.repository.users_profile import UserProfileOrm
+import sqlalchemy as sa
+
+# Provide a lightweight stub for external Better Auth table so Alembic can resolve FKs
+# This does NOT create or manage the table; it just allows autogenerate to sort dependencies.
+sa.Table(
+    'user',
+    BaseOrm.metadata,
+    sa.Column('id', sa.String(), primary_key=True),
+    extend_existing=True,
+)
+
+# Exclude external auth-managed tables from autogenerate diffs
+EXTERNAL_AUTH_TABLES = {"user", "account", "session", "verification"}
+
+
+def _include_object(object, name, type_, reflected, compare_to):
+    try:
+        if type_ == "table" and name in EXTERNAL_AUTH_TABLES:
+            return False
+        if type_ == "column":
+            table_name = getattr(getattr(object, 'table', None), 'name', None)
+            if table_name in EXTERNAL_AUTH_TABLES:
+                return False
+        # For indexes/constraints
+        table = getattr(object, 'table', None)
+        table_name = getattr(table, 'name', None)
+        if table_name in EXTERNAL_AUTH_TABLES:
+            return False
+    except Exception:
+        pass
+    return True
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -55,6 +87,7 @@ def run_migrations_offline() -> None:
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
         compare_server_default=True,
+        include_object=_include_object,
     )
 
     with context.begin_transaction():
@@ -80,6 +113,7 @@ def run_migrations_online() -> None:
             target_metadata=target_metadata,
             compare_type=True,
             compare_server_default=True,
+            include_object=_include_object,
         )
 
         with context.begin_transaction():

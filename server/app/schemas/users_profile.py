@@ -1,4 +1,4 @@
-from typing import Optional, List, Literal
+from typing import List, Literal, Optional
 from pydantic import BaseModel
 
 
@@ -42,14 +42,13 @@ class UserProfile(BaseModel):
     email: str
 
     # Professional summary
-    location: str
+    location: Optional[str] = None
     professional_status: Literal["student", "employed", "freelancer", "intern", "indie hacker", "other"]
-    years_of_experience: int
+    years_of_experience: Optional[int] = None
 
     # Skills
-    primary_skill: str
-    secondary_skills: Optional[List[str]] = None
-    language: str  # main working language
+    key_skills: List[str]
+    language: Optional[str] = None  # main working language
 
     # Optional links for verification/context
     linkedin_url: Optional[str] = None
