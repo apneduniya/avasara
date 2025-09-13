@@ -1,5 +1,5 @@
 import { ApiResponse } from "@/types/api";
-import { createApiResponse } from "@/utils/create-api-response";
+import { buildApiResponse } from "@/utils/build-api-response";
 import platformLogoData from "@/data/platform-logo.json";
 
 
@@ -51,6 +51,6 @@ export class OpportunitiesService {
             },
         ];
 
-        return createApiResponse({ success: true, data: mockData });
+        return buildApiResponse({ success: true, data: mockData });
     }
 }

@@ -1,3 +1,5 @@
+import { BackendApiEndpoint } from "@/data/backend-api-endpoints";
+import { Method } from "axios";
 
 
 export type ApiResponse<T = null> = {
@@ -6,3 +8,11 @@ export type ApiResponse<T = null> = {
     data?: T;
     error?: string;
 }
+
+
+export interface IApiCallParams {
+    method: Method;
+    endpoint: string | BackendApiEndpoint;
+    data: object;
+}
+

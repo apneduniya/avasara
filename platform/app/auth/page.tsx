@@ -63,7 +63,7 @@ export default function AuthPage() {
                                     emailVerified={session?.user?.emailVerified ?? false}
                                     className="w-full max-w-96 mt-4"
                                 />
-                                <OnboardingForm className="w-full max-w-2xl mt-4" />
+                                <OnboardingForm className="w-full max-w-2xl mt-4" user_id={session?.user?.id ?? ""} full_name={session?.user?.name ?? ""} email={session?.user?.email ?? ""} />
                             </div>
                         ) : ( /* User has valid invite code but needs to complete SSO login */
                             <div className="w-full flex flex-col gap-8 items-center justify-center">

@@ -17,7 +17,7 @@ from app.service.platforms.superteam.superteam_bounty_listing import SuperteamBo
 
 from app.controllers.chat import chat_router
 from app.controllers.agent import agent_router
-from app.controllers.users import users_router
+from app.controllers.users_profile import users_profile_router
 from app.controllers.opportunity import opportunity_router
 
 
@@ -111,11 +111,7 @@ def create_application() -> FastAPI:
     app.include_router(opportunity_router, prefix="/opportunities", tags=["opportunities"])
     app.include_router(chat_router, prefix="/chat", tags=["chat"])
     app.include_router(agent_router, prefix="/agent", tags=["agent"])
-    app.include_router(users_router, prefix="/users", tags=["users"])
-
-    @app.get("/sentry-debug")
-    async def trigger_error():
-        division_by_zero = 1 / 0
+    app.include_router(users_profile_router, prefix="/users", tags=["users"])
 
     logger.info("Application setup complete")
     return app

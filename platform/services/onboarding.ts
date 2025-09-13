@@ -1,33 +1,39 @@
 import { ApiResponse } from "@/types/api";
-import { createApiResponse } from "@/utils/create-api-response";
-import { IOnboardingSchema } from "@/schema/onboarding";
+import { buildApiResponse } from "@/utils/build-api-response";
+import { BackendApiEndpoint } from "@/data/backend-api-endpoints";
+import { callBackendApi } from "@/utils/backend-api";
+import { ProfessionalStatus, KeySkill } from "@/types/default";
 
+
+interface IBackendOnboardingData {
+    user_id: string;
+    full_name: string;
+    email: string;
+    professional_status: ProfessionalStatus;
+    key_skills: KeySkill[];
+    delivery_channel: {
+        is_telegram: boolean;
+        is_mail: boolean;
+        telegram_username: string;
+    };
+}
 
 export class OnboardingService {
-    async submitOnboarding(data: IOnboardingSchema): Promise<ApiResponse> {
+    async submitOnboarding(data: IBackendOnboardingData): Promise<ApiResponse> {
         try {
-            // const response = await fetch("/api/onboarding", {
-            //     method: "POST",
-            //     headers: {
-            //         "Content-Type": "application/json",
-            //     },
-            //     body: JSON.stringify(data),
-            // });
+            const response = await callBackendApi({ method: "POST", endpoint: BackendApiEndpoint.USERS_ONBOARDING, data });
 
-            // const result: ApiResponse = await response.json();
+            if (!response.success) {
+                return buildApiResponse({ success: false, error: response.error || "Failed to submit onboarding" });
+            }
 
-            // if (!response.ok) {
-            //     return createApiResponse({ success: false, error: result.error || "Failed to submit onboarding" });
-            // }
+            return buildApiResponse({ success: true, message: "Onboarding completed successfully" });
 
-            console.log("data", data);
-
-            return createApiResponse({ success: true, message: "Onboarding completed successfully" });
         } catch (error) {
-            console.error("Onboarding submission error:", error);
-            return createApiResponse({ 
+            console.error("Onboarding service error:", error);
+            return buildApiResponse({ 
                 success: false, 
-                error: "Network error. Please try again." 
+                error: error instanceof Error ? error.message : "Network error. Please try again." 
             });
         }
     }

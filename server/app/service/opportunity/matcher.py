@@ -1,9 +1,9 @@
 from typing import List
 
 from app.core.logging import logger
-from app.service.users.data import UsersService
+from app.service.users.profile import UsersProfileService
 from app.static.key_skills import AVAILABLE_KEY_SKILLS
-from app.schemas.users import UserProfile
+from app.schemas.users_profile import UserProfileSchema
 from app.schemas.opportunity import OpportunitySchema
 
 
@@ -13,10 +13,10 @@ class OpportunityMatcher:
     """
     
     def __init__(self):
-        self.users_service = UsersService()
+        self.users_profile_service = UsersProfileService()
         logger.info("Initialized OpportunityMatcher")
 
-    def match_opportunity_with_users_by_key_skills(self, opportunity: OpportunitySchema) -> List[UserProfile]:
+    def match_opportunity_with_users_by_key_skills(self, opportunity: OpportunitySchema) -> List[UserProfileSchema]:
         """
         Match an opportunity with capable users based on key skills
         
@@ -24,7 +24,7 @@ class OpportunityMatcher:
             opportunity (OpportunitySchema): The opportunity to match
             
         Returns:
-            List[UserProfile]: List of capable users
+            List[UserProfileSchema]: List of capable users
         """
         logger.info(f"Matching opportunity '{opportunity.title}' with users by key skills")
         capable_users = []
@@ -42,7 +42,7 @@ class OpportunityMatcher:
         # Get users for each key skill
         for key_skill in opportunity.key_skills:
             try:
-                users = self.users_service.get_users_by_skill(key_skill)
+                users = self.users_profile_service.get_users_by_skill(key_skill)
                 capable_users.extend(users)
                 logger.debug(f"Found {len(users)} users for key skill '{key_skill}'")
             except Exception as e:

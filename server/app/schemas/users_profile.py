@@ -1,13 +1,18 @@
-from typing import List, Literal, Optional
+from typing import List, Literal, Optional, Mapping, Any
 from pydantic import BaseModel
+from app.models.core.base import BaseSchema
+
+from app.models.repository.users_profile import UserProfileOrm
+from app.static import key_skills
 
 
 class OpportunityDeliveryChannel(BaseModel):
     """
     Opportunity delivery channel. This is the channel through which the user will receive notifications about opportunities.
     """
-    telegram_username: Optional[str] = None
+    is_telegram: Optional[bool] = False
     is_mail: Optional[bool] = False
+    telegram_username: Optional[str] = None
 
 # Additional informations for specific users
 class DevelopersProfile(BaseModel):
@@ -33,10 +38,15 @@ class VideoEditorsProfile(BaseModel):
     # Links
     youtube_url: Optional[str] = None
 
-class UserProfile(BaseModel):
+class UserProfileSchema(BaseSchema):
     """
     Complete user profile data
     """
+    __orm__ = UserProfileOrm
+    
+    # Link to Better Auth user
+    user_id: str
+
     # Basic identity
     full_name: str
     email: str
@@ -62,5 +72,84 @@ class UserProfile(BaseModel):
     opportunity_delivery_channel: Optional[OpportunityDeliveryChannel] = None
 
     # Activity status
-    status: Optional[Literal["active", "inactive"]] = "inactive"
+    status: Optional[Literal["active", "inactive"]] = "active"
+
+    def to_orm(self):
+        orm = self.__orm__()
+
+        # one-to-one foreign key
+        orm.user_id = self.user_id
+
+        # identity
+        orm.full_name = self.full_name
+        orm.email = self.email
+
+        # professional
+        orm.location = self.location
+        orm.professional_status = self.professional_status
+        orm.years_of_experience = self.years_of_experience
+
+        # skills (store as CSV in DB)
+        orm.key_skills = ",".join(self.key_skills or [])
+        orm.language = self.language
+
+        # links
+        orm.linkedin_url = self.linkedin_url
+        orm.twitter_url = self.twitter_url
+        orm.portfolio_link = self.portfolio_link
+
+        # JSON blobs
+        def to_dict(value: Any) -> Optional[dict]:
+            if value is None:
+                return None
+            if isinstance(value, BaseModel):
+                return value.model_dump()
+            if isinstance(value, Mapping):
+                return dict(value)
+            return None
+
+        orm.additional_information = to_dict(self.additional_information)
+        orm.opportunity_delivery_channel = to_dict(self.opportunity_delivery_channel)
+
+        orm.status = self.status or "inactive"
+
+        return orm
+
+    @classmethod
+    def from_orm_entity(cls, orm: UserProfileOrm) -> "UserProfileSchema":
+        # Parse CSV -> list
+        skills = (orm.key_skills or "").split(",") if orm.key_skills else []
+
+        return cls(
+            id=orm.id,
+            created_at=orm.created_at,
+            updated_at=orm.updated_at,
+            user_id=orm.user_id,
+            full_name=orm.full_name,
+            email=orm.email,
+            location=orm.location,
+            professional_status=orm.professional_status,
+            years_of_experience=orm.years_of_experience,
+            key_skills=[s for s in (skill.strip() for skill in skills) if s],
+            language=orm.language,
+            linkedin_url=orm.linkedin_url,
+            twitter_url=orm.twitter_url,
+            portfolio_link=orm.portfolio_link,
+            additional_information=orm.additional_information,
+            opportunity_delivery_channel=orm.opportunity_delivery_channel,
+            status=orm.status or "inactive",
+        )
+
+
+class RequestUserOnboarding(BaseModel):
+    """
+    Request user onboarding
+    """
+    user_id: str
+    full_name: str
+    email: str
+    professional_status: Literal["student", "employed", "freelancer", "intern", "indie hacker", "other"]
+    key_skills: List[str]
+    delivery_channel: OpportunityDeliveryChannel
+
 

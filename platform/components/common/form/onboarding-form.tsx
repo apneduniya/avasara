@@ -9,7 +9,6 @@ import SelectableOption from "@/components/common/form/option/selectable-option"
 import { AVAILABLE_DELIVERY_CHANNELS, AVAILABLE_KEY_SKILLS, PROFESSIONAL_STATUS } from "@/data/default";
 import { ProfessionalStatus, KeySkill, DeliveryChannel } from "@/types/default";
 import { OnboardingService } from "@/services/onboarding";
-import StatusSection from "@/components/sections/status";
 import PrimaryButton from "@/components/common/buttons/primary";
 import { cn } from "@/lib/utils";
 import MicroCopy from "../micro-copy";
@@ -17,7 +16,14 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 
 
-export default function OnboardingForm({ className = "" }: { className?: string }) {
+interface OnboardingFormProps {
+    user_id: string;
+    full_name: string;
+    email: string;
+    className?: string;
+}
+
+export default function OnboardingForm({ user_id, full_name, email, className = "" }: OnboardingFormProps) {
     const router = useRouter();
 
     const [selectedRole, setSelectedRole] = useState<ProfessionalStatus | "">("");
@@ -93,15 +99,25 @@ export default function OnboardingForm({ className = "" }: { className?: string 
             setSubmitError(null);
             setTouchedFields({ role: true, keySkills: true, deliveryChannels: true });
 
-            const response = await onboardingService.submitOnboarding(data);
+            const response = await onboardingService.submitOnboarding({
+                user_id: user_id,
+                full_name: full_name,
+                email: email,
+                professional_status: data.role,
+                key_skills: data.keySkills,
+                delivery_channel: {
+                    is_telegram: data.deliveryChannels.includes("Telegram"),
+                    is_mail: data.deliveryChannels.includes("Email"),
+                    telegram_username: "",
+                },
+            });
 
             if (!response.success) {
-                setSubmitError(response.error || "Failed to submit onboarding");
+                setSubmitError(response.error!);
                 return;
             }
 
-            console.log("Onboarding completed successfully:", data);
-            // router.push("/auth");
+            router.push("/auth");
         } catch (error) {
             console.error("Onboarding submission error:", error);
             setSubmitError("Something went wrong. Please try again.");

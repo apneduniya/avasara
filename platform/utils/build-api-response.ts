@@ -8,16 +8,16 @@ import { ApiResponse } from "@/types/api";
  * @param message - A message to return
  * @param error - An error message to return
  */
-export function createApiResponse<T>({success, data, message, error}: {success: boolean, data?: T, message?: string, error?: string}): ApiResponse<T> {
+export function buildApiResponse<T>({success, data, message, error}: {success: boolean, data?: T, message?: string, error?: string}): ApiResponse<T> {
     const response: ApiResponse<T> = { success };
 
-    if (data) {
+    if (data !== undefined) {
         response.data = data;
     }
-    if (error) {
+    if (error !== undefined) {
         response.error = error;
     }
-    if (message) {
+    if (message !== undefined) {
         response.message = message;
     }
 

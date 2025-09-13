@@ -1,5 +1,5 @@
 import { ApiResponse } from "@/types/api";
-import { createApiResponse } from "@/utils/create-api-response";
+import { buildApiResponse } from "@/utils/build-api-response";
 
 
 export class WaitlistService {
@@ -13,7 +13,7 @@ export class WaitlistService {
         // const data: ApiResponse = await response.json();
 
         // if (!response.ok) {
-        //     return createApiResponse({ success: false, error: data.error });
+        //     return buildApiResponse({ success: false, error: data.error });
         // }
         console.log("email", email);
 
@@ -22,7 +22,7 @@ export class WaitlistService {
             message: "User added to waitlist",
         };
 
-        return createApiResponse({ success: mockData.success, message: mockData.message });
+        return buildApiResponse({ success: mockData.success, message: mockData.message });
     }
 }
 

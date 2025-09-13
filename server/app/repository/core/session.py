@@ -4,6 +4,16 @@ from sqlalchemy import AsyncAdaptedQueuePool
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine, AsyncSession
 
 from app.config.settings import config
+from app.models.core.base import BaseOrm
+import sqlalchemy as sa
+
+# Add stub for external Better Auth table so SQLAlchemy can resolve FKs at runtime
+sa.Table(
+    'user',
+    BaseOrm.metadata,
+    sa.Column('id', sa.String(), primary_key=True),
+    extend_existing=True,
+)
 
 
 async_url = config.get_async_database_url()

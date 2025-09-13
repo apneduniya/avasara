@@ -3,8 +3,10 @@ from fastapi_restful.cbv import cbv
 
 from app.core.logging import logger
 from app.models.core.pageable import PageRequestSchema
+from app.schemas.users_profile import UserProfileSchema, RequestUserOnboarding
 from app.service.chat.data import ChatService
 from app.types.base import BackendAPIResponse
+from app.service.users.profile import UsersProfileService, UserProfileAlreadyExistsError
 
 
 users_profile_router = APIRouter()
@@ -15,6 +17,7 @@ class UsersProfileController:
     def __init__(self):
         self.chat_service = ChatService()
         self.pageable = PageRequestSchema(page=1, size=10, sort='created_at', direction='DESC')
+        self.users_profile_service = UsersProfileService()
 
     @users_profile_router.get("/get-chat-id-by-username", response_model=BackendAPIResponse[int])
     async def get_chat_id_by_username(self, telegram_username: str = Query(..., description="Telegram username")):
@@ -47,4 +50,29 @@ class UsersProfileController:
             raise
         except Exception as e:
             logger.error(f"Unexpected error fetching chat ID for username {telegram_username}: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail=str(e))
+
+    @users_profile_router.post('/onboarding', response_model=BackendAPIResponse, status_code=201)
+    async def user_onboarding(self, user_data: RequestUserOnboarding):
+        """
+        User onboarding
+        """
+        logger.info(f"Received user onboarding request for user_id: {user_data.email}")
+        logger.debug(f"User data: {user_data}")
+        
+        try:
+            data = UserProfileSchema(
+                full_name=user_data.full_name,
+                user_id=user_data.user_id,
+                email=user_data.email,
+                key_skills=user_data.key_skills,
+                professional_status=user_data.professional_status,
+                opportunity_delivery_channel=user_data.delivery_channel
+            )
+            await self.users_profile_service.create_user_profile(data)
+            return BackendAPIResponse(success=True, message="User onboarding successful")
+        except UserProfileAlreadyExistsError:
+            raise HTTPException(status_code=400, detail="User profile already exists")
+        except Exception as e:
+            logger.error(f"Error onboarding user: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=str(e))

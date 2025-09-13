@@ -8,10 +8,10 @@ from app.repository.core.session import get_db_session
 from app.core.logging import logger
 
 
-class UserProfileRepository(GenericRepository[UserProfileOrm]):
+class UsersProfileRepository(GenericRepository[UserProfileOrm]):
     def __init__(self):
         super().__init__(UserProfileOrm)
-        logger.debug("Initialized UserProfileRepository")
+        logger.debug("Initialized UsersProfileRepository")
 
     async def get_by_email(self, email: str) -> Optional[UserProfileOrm]:
         if not email or not email.strip():
