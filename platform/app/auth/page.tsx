@@ -40,7 +40,7 @@ function AuthPageContent() {
         
         const timeoutId = setTimeout(() => {
             router.push("/dashboard");
-        }, 5000);
+        }, 1000);
 
         return () => clearTimeout(timeoutId);
     }, [isOnboardingCompleted, router]);

@@ -41,8 +41,8 @@ export function useAuth() {
         queryFn: async () => {
             if (!userId) throw new Error('User not authenticated');
             const response = await usersService.getUserProfile(userId);
-            if (!response.success) throw new Error(response.error);
-            return response.data;
+            // If backend doesn't have a profile yet (404 or similar), return null instead of throwing
+            return response.success ? response.data : null;
         },
         enabled: !!userId,
         staleTime: 5 * 60 * 1000, // 5 minutes
@@ -50,30 +50,30 @@ export function useAuth() {
     });
 
     // Merge session data with profile data
-    const user: UserProfile | null = userId && profileData ? {
-        // From better-auth session (these take precedence)
-        id: session.user.id,
-        name: session.user.name,
-        email: session.user.email,
-        image: session.user.image,
-        emailVerified: session.user.emailVerified,
-        createdAt: session.user.createdAt,
-        updatedAt: session.user.updatedAt,
-        // From backend profile (excluding conflicting fields)
-        user_id: profileData.user_id,
-        full_name: profileData.full_name,
-        location: profileData.location,
-        professional_status: profileData.professional_status,
-        years_of_experience: profileData.years_of_experience,
-        key_skills: profileData.key_skills,
-        language: profileData.language,
-        linkedin_url: profileData.linkedin_url,
-        twitter_url: profileData.twitter_url,
-        portfolio_link: profileData.portfolio_link,
-        additional_information: profileData.additional_information,
-        opportunity_delivery_channel: profileData.opportunity_delivery_channel,
-        status: profileData.status,
-        onboarding_status: profileData.onboarding_status,
+    const user: UserProfile | null = userId ? {
+        // Always include session fields so UI can show basic identity even without backend profile
+        id: session!.user!.id,
+        name: session!.user!.name,
+        email: session!.user!.email,
+        image: session!.user!.image,
+        emailVerified: session!.user!.emailVerified,
+        createdAt: session!.user!.createdAt,
+        updatedAt: session!.user!.updatedAt,
+        // If profile exists, merge it; else provide sensible defaults
+        user_id: profileData?.user_id ?? userId,
+        full_name: profileData?.full_name ?? (session!.user!.name || ""),
+        location: profileData?.location ?? "",
+        professional_status: profileData?.professional_status ?? 'other',
+        years_of_experience: profileData?.years_of_experience ?? undefined,
+        key_skills: profileData?.key_skills ?? [],
+        language: profileData?.language ?? undefined,
+        linkedin_url: profileData?.linkedin_url ?? "",
+        twitter_url: profileData?.twitter_url ?? "",
+        portfolio_link: profileData?.portfolio_link ?? "",
+        additional_information: profileData?.additional_information ?? "",
+        opportunity_delivery_channel: profileData?.opportunity_delivery_channel ?? { is_telegram: false, is_mail: false },
+        status: profileData?.status ?? 'active',
+        onboarding_status: profileData?.onboarding_status ?? false,
     } : null;
 
     // Update profile mutation

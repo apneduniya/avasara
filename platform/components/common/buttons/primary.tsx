@@ -1,13 +1,15 @@
 import { cn } from "@/lib/utils";
 import DotPulse from "./dot-pulse";
+import type { MouseEventHandler, ReactNode } from "react";
 
 
 interface PrimaryButtonProps {
     className?: string;
-    children: React.ReactNode;
+    children: ReactNode;
     type?: "button" | "submit" | "reset";
     loading?: boolean;
     disabled?: boolean;
+    onClick?: MouseEventHandler<HTMLButtonElement>;
 }
 
 export default function PrimaryButton({ 
@@ -16,6 +18,7 @@ export default function PrimaryButton({
     type = "button",
     loading = false,
     disabled = false,
+    onClick,
 }: PrimaryButtonProps) {
     return (
         <button 
@@ -28,6 +31,7 @@ export default function PrimaryButton({
             )}
             type={type}
             disabled={disabled || loading}
+            onClick={onClick}
         >
             {
                 loading ? (

@@ -1,10 +1,11 @@
 "use client";
 
 import { useAuth } from "@/hooks/use-auth";
+import PrimaryButton from "@/components/common/buttons/primary";
 
 
 export default function DashboardPage() {
-    const { user, userId } = useAuth();
+    const { user, userId, logout } = useAuth();
 
     return (
         <>
@@ -26,6 +27,8 @@ export default function DashboardPage() {
             <p>User Opportunity Delivery Channel Mail: <span className="text-blue-primary">{user?.opportunity_delivery_channel.is_mail ? "Yes" : "No"}</span></p>
             <p>User Status: <span className="text-blue-primary">{user?.status}</span></p>
             <p>User Onboarding Status: <span className="text-blue-primary">{String(user?.onboarding_status)}</span></p>
+
+            <PrimaryButton onClick={logout} className="mt-4">Logout</PrimaryButton>
         </>
     );
 }

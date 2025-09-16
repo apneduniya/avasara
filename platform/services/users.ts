@@ -29,7 +29,6 @@ export class UsersService {
             });
 
         } catch (error) {
-            console.error("Users service error:", error);
             return buildApiResponse({ 
                 success: false, 
                 error: error instanceof Error ? error.message : "Network error. Please try again." 
