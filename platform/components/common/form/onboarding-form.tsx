@@ -14,6 +14,8 @@ import { cn } from "@/lib/utils";
 import MicroCopy from "../micro-copy";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { authKeys } from "@/hooks/use-auth";
 
 
 interface OnboardingFormProps {
@@ -25,6 +27,7 @@ interface OnboardingFormProps {
 
 export default function OnboardingForm({ user_id, full_name, email, className = "" }: OnboardingFormProps) {
     const router = useRouter();
+    const queryClient = useQueryClient();
 
     const [selectedRole, setSelectedRole] = useState<ProfessionalStatus | "">("");
     const [selectedSkills, setSelectedSkills] = useState<KeySkill[]>([]);
@@ -99,11 +102,28 @@ export default function OnboardingForm({ user_id, full_name, email, className = 
             setSubmitError(null);
             setTouchedFields({ role: true, keySkills: true, deliveryChannels: true });
 
+            const mapRoleToBackend = (role: ProfessionalStatus): 'student' | 'professional' | 'freelancer' | 'entrepreneur' | 'other' => {
+                switch (role) {
+                    case 'student':
+                        return 'student';
+                    case 'employed':
+                        return 'professional';
+                    case 'freelancer':
+                        return 'freelancer';
+                    case 'intern':
+                        return 'student';
+                    case 'indie_hacker':
+                        return 'entrepreneur';
+                    default:
+                        return 'other';
+                }
+            };
+
             const response = await onboardingService.submitOnboarding({
                 user_id: user_id,
                 full_name: full_name,
                 email: email,
-                professional_status: data.role,
+                professional_status: mapRoleToBackend(data.role) as unknown as ProfessionalStatus,
                 key_skills: data.keySkills,
                 delivery_channel: {
                     is_telegram: data.deliveryChannels.includes("Telegram"),
@@ -116,6 +136,9 @@ export default function OnboardingForm({ user_id, full_name, email, className = 
                 setSubmitError(response.error!);
                 return;
             }
+
+            // Invalidate the cached profile so it refetches with fresh data
+            await queryClient.invalidateQueries({ queryKey: authKeys.profile(user_id) });
 
             router.push("/auth");
         } catch (error) {

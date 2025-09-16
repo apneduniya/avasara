@@ -30,7 +30,8 @@ export async function callBackendApi<T>(params: IApiCallParams): Promise<ApiResp
     return apiClient({
         method: params.method,
         url: params.endpoint,
-        data: params.data,
+        ...(params.data !== undefined ? { data: params.data } : {}),
+        ...(params.params !== undefined ? { params: params.params } : {}),
     })
         .then((res: AxiosResponse) => {
             if (res.data === undefined || res.data === null) {

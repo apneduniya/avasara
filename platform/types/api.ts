@@ -13,6 +13,7 @@ export type ApiResponse<T = null> = {
 export interface IApiCallParams {
     method: Method;
     endpoint: string | BackendApiEndpoint;
-    data: object;
+    data?: object;
+    params?: Record<string, string | number | boolean | string[] | number[] | boolean[]>;
 }
 

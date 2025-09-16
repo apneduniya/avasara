@@ -74,6 +74,9 @@ class UserProfileSchema(BaseSchema):
     # Activity status
     status: Optional[Literal["active", "inactive"]] = "active"
 
+    # Other custom fields which gets added in run time and not in the database
+    onboarding_status: Optional[bool] = False
+
     def to_orm(self):
         orm = self.__orm__()
 

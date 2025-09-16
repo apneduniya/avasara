@@ -6,7 +6,7 @@ from app.models.core.pageable import PageRequestSchema
 from app.schemas.users_profile import UserProfileSchema, RequestUserOnboarding
 from app.service.chat.data import ChatService
 from app.types.base import BackendAPIResponse
-from app.service.users.profile import UsersProfileService, UserProfileAlreadyExistsError
+from app.service.users.profile import UsersProfileService, UserProfileAlreadyExistsError, UserProfileNotFoundError
 
 
 users_profile_router = APIRouter()
@@ -72,7 +72,37 @@ class UsersProfileController:
             await self.users_profile_service.create_user_profile(data)
             return BackendAPIResponse(success=True, message="User onboarding successful")
         except UserProfileAlreadyExistsError:
+            logger.warning(f"User profile already exists for user_id: {user_data.user_id}")
             raise HTTPException(status_code=400, detail="User profile already exists")
         except Exception as e:
             logger.error(f"Error onboarding user: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail=str(e))
+
+    @users_profile_router.get('/onboarding-status', response_model=BackendAPIResponse[bool], status_code=200)
+    async def has_onboarding_completed(self, user_id: str = Query(..., description="User ID")):
+        """
+        Check if the user has completed onboarding.
+        """
+        logger.info(f"Checking if user has completed onboarding for user_id: {user_id}")
+        logger.debug(f"User ID: {user_id}")
+
+        data = await self.users_profile_service.onboarding_status(user_id)
+        return BackendAPIResponse(success=True, message="User onboarding completed", data=data)
+
+    @users_profile_router.get('/profile', response_model=BackendAPIResponse[UserProfileSchema], status_code=200)
+    async def get_user_profile(self, user_id: str = Query(..., description="User ID")):
+        """
+        Get user profile.
+        """
+        logger.info(f"Getting user profile for user_id: {user_id}")
+        logger.debug(f"User ID: {user_id}")
+        
+        try:
+            data = await self.users_profile_service.get_user_profile(user_id)
+            return BackendAPIResponse(success=True, message="User profile fetched successfully", data=data)
+        except UserProfileNotFoundError:
+            logger.warning(f"User profile not found for user_id: {user_id}")
+            raise HTTPException(status_code=404, detail="User profile not found")
+        except Exception as e:
+            logger.error(f"Error getting user profile: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=str(e))

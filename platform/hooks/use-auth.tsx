@@ -1,0 +1,132 @@
+'use client';
+
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { authClient } from "@/lib/auth-client";
+import { UsersService } from "@/services/users";
+import { UserProfile, BackendUserProfile } from "@/types/users";
+
+
+// Query keys for consistent caching
+export const authKeys = {
+    all: ['auth'] as const,
+    session: () => [...authKeys.all, 'session'] as const,
+    profile: (userId: string) => [...authKeys.all, 'profile', userId] as const,
+};
+
+
+const usersService = new UsersService();
+
+
+/**
+ * Unified auth hook that combines better-auth session with backend user profile
+ * @returns object containing auth data, profile data, loading states, and helper methods
+ */
+export function useAuth() {
+    const queryClient = useQueryClient();
+    
+    // Get session from better-auth
+    const { data: session, isPending: isSessionPending, error: sessionError } = authClient.useSession();
+    
+    const userId = session?.user?.id;
+    const isAuthenticated = !!userId;
+
+    // Get user profile from backend (only if authenticated)
+    const {
+        data: profileData,
+        isLoading: isProfileLoading,
+        error: profileError,
+        refetch: refetchProfile,
+    } = useQuery({
+        queryKey: authKeys.profile(userId!),
+        queryFn: async () => {
+            if (!userId) throw new Error('User not authenticated');
+            const response = await usersService.getUserProfile(userId);
+            if (!response.success) throw new Error(response.error);
+            return response.data;
+        },
+        enabled: !!userId,
+        staleTime: 5 * 60 * 1000, // 5 minutes
+        retry: 1,
+    });
+
+    // Merge session data with profile data
+    const user: UserProfile | null = userId && profileData ? {
+        // From better-auth session (these take precedence)
+        id: session.user.id,
+        name: session.user.name,
+        email: session.user.email,
+        image: session.user.image,
+        emailVerified: session.user.emailVerified,
+        createdAt: session.user.createdAt,
+        updatedAt: session.user.updatedAt,
+        // From backend profile (excluding conflicting fields)
+        user_id: profileData.user_id,
+        full_name: profileData.full_name,
+        location: profileData.location,
+        professional_status: profileData.professional_status,
+        years_of_experience: profileData.years_of_experience,
+        key_skills: profileData.key_skills,
+        language: profileData.language,
+        linkedin_url: profileData.linkedin_url,
+        twitter_url: profileData.twitter_url,
+        portfolio_link: profileData.portfolio_link,
+        additional_information: profileData.additional_information,
+        opportunity_delivery_channel: profileData.opportunity_delivery_channel,
+        status: profileData.status,
+        onboarding_status: profileData.onboarding_status,
+    } : null;
+
+    // Update profile mutation
+    const updateProfileMutation = useMutation({
+        mutationFn: async (data: Partial<BackendUserProfile>) => {
+            if (!userId) throw new Error('User not authenticated');
+            const response = await usersService.updateUserProfile(userId, data);
+            if (!response.success) throw new Error(response.error);
+            return response.data;
+        },
+        onSuccess: (updatedProfile) => {
+            // Update the profile cache
+            queryClient.setQueryData(authKeys.profile(userId!), updatedProfile);
+        },
+    });
+
+    return {
+        // Authentication state
+        isAuthenticated,
+        userId,
+        session,
+        
+        // User data (merged session + profile)
+        user,
+        
+        // Loading states
+        isLoading: isSessionPending || isProfileLoading,
+        isSessionLoading: isSessionPending,
+        isProfileLoading,
+        
+        // Error states
+        error: sessionError || profileError,
+        sessionError,
+        profileError,
+        
+        // Profile data
+        profile: profileData,
+        
+        // Helper methods
+        isEmailVerified: user?.emailVerified || false,
+        isOnboardingCompleted: user?.onboarding_status || false,
+        getUserName: () => user?.name || '',
+        getUserEmail: () => user?.email || '',
+        getUserImage: () => user?.image || '',
+        
+        // Actions
+        updateProfile: updateProfileMutation.mutate,
+        updateProfileAsync: updateProfileMutation.mutateAsync,
+        isUpdatingProfile: updateProfileMutation.isPending,
+        refetchProfile,
+        
+        // Logout
+        logout: () => authClient.signOut(),
+    };
+}
+

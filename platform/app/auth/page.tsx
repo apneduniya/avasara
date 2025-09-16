@@ -1,7 +1,7 @@
 'use client';
 
-import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { Alert, AlertTitle } from "@/components/ui/alert";
@@ -10,27 +10,36 @@ import basicInfo from "@/data/basic.json";
 import Image from "next/image";
 import GoogleSSO from "@/components/auth/google-sso";
 import MicroCopy from "@/components/common/micro-copy";
-import { authClient } from "@/lib/auth-client";
+import { useAuth } from "@/hooks/use-auth";
 import Loading from "@/components/common/loading";
 import ProfileBox from "@/components/common/profile/box";
 import OnboardingForm from "@/components/common/form/onboarding-form";
 
 
 export default function AuthPage() {
-    const { data: session, isPending } = authClient.useSession();
+    const { user, userId, isAuthenticated, isLoading, isOnboardingCompleted } = useAuth();
+    const router = useRouter();
     const searchParams = useSearchParams();
     const inviteCode = searchParams.get("invite_code");
 
     const [showSuccessAlert, setShowSuccessAlert] = useState(true);
     const isInviteCodeValid = inviteCode === "123456";
-    const showOnboarding = !!session;
-    const hasCompletedOnboarding: boolean = false;
+    const showOnboarding = isAuthenticated;
 
-    if (isPending) {
-        return <Loading description="Verifying authentication" />;
-    }
+    // Redirect to dashboard after onboarding is completed
+    useEffect(() => {
+        if (!isOnboardingCompleted) return;
+        
+        const timeoutId = setTimeout(() => {
+            router.push("/dashboard");
+        }, 5000);
 
-    if ((!showOnboarding && !hasCompletedOnboarding) && (!inviteCode || inviteCode.length === 0 || !isInviteCodeValid)) {
+        return () => clearTimeout(timeoutId);
+    }, [isOnboardingCompleted, router]);
+
+    if (isLoading) return <Loading description="Verifying authentication" />;
+
+    if ((!showOnboarding && !isOnboardingCompleted) && (!inviteCode || inviteCode.length === 0 || !isInviteCodeValid)) {
         return (
             <StatusSection title="Invalid Invite Code" success={false}>
                 <p>Invite code is invalid or expired</p>
@@ -39,10 +48,11 @@ export default function AuthPage() {
         );
     }
 
-    if (hasCompletedOnboarding) {
+    if (isOnboardingCompleted) {
         return (
             <StatusSection title="Onboarding Completed" success={true}>
                 <p>You have completed the onboarding process</p>
+                <p>Redirecting you to the dashboard. Or you can click <Link href="/dashboard" className="text-blue-primary">here</Link>.</p>
             </StatusSection>
         );
     }
@@ -57,13 +67,18 @@ export default function AuthPage() {
                                 <h1 className="font-extrabold text-6xl">Almost there!</h1>
                                 <p className="text-gray-500">Just 3 quick questions to personalize your opportunity feed</p>
                                 <ProfileBox
-                                    image={session?.user?.image ?? ""}
-                                    name={session?.user?.name ?? ""}
-                                    email={session?.user?.email ?? ""}
-                                    emailVerified={session?.user?.emailVerified ?? false}
+                                    image={user?.image ?? ""}
+                                    name={user?.name ?? ""}
+                                    email={user?.email ?? ""}
+                                    emailVerified={user?.emailVerified ?? false}
                                     className="w-full max-w-96 mt-4"
                                 />
-                                <OnboardingForm className="w-full max-w-2xl mt-4" user_id={session?.user?.id ?? ""} full_name={session?.user?.name ?? ""} email={session?.user?.email ?? ""} />
+                                <OnboardingForm
+                                    className="w-full max-w-2xl mt-4"
+                                    user_id={userId ?? ""}
+                                    full_name={user?.name ?? ""}
+                                    email={user?.email ?? ""}
+                                />
                             </div>
                         ) : ( /* User has valid invite code but needs to complete SSO login */
                             <div className="w-full flex flex-col gap-8 items-center justify-center">

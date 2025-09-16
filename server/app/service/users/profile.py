@@ -12,6 +12,11 @@ class UserProfileAlreadyExistsError(Exception):
     pass
 
 
+class UserProfileNotFoundError(Exception):
+    """Raised when attempting to get a user profile that does not exist."""
+    pass
+
+
 class UsersProfileService:
     """
     Service for managing users data.
@@ -53,7 +58,7 @@ class UsersProfileService:
         Create a user profile.
         """
         try:
-            user_profile = await self.users_profile_repository.get_by_user_id(user_data.user_id)
+            user_profile = await self.onboarding_status(user_data.user_id)
             if user_profile:
                 logger.warning(f"User profile already exists for user_id: {user_data.user_id}")
                 raise UserProfileAlreadyExistsError()
@@ -63,4 +68,29 @@ class UsersProfileService:
             logger.error(f"Error creating user profile: {e}", exc_info=True)
             raise
 
+    async def onboarding_status(self, user_id: str) -> bool:
+        """
+        Check if the user has completed onboarding.
+        """
+        user_profile = await self.users_profile_repository.get_by_user_id(user_id)
+        if user_profile:
+            return True
+        return False
 
+    async def get_user_profile(self, user_id: str) -> UserProfileSchema:
+        """
+        Get user profile.
+        """
+        try:
+            user_profile = await self.users_profile_repository.get_by_user_id(user_id)
+            if not user_profile:
+                logger.warning(f"User profile not found for user_id: {user_id}")
+                raise UserProfileNotFoundError()
+
+            user_profile_schema = UserProfileSchema.from_orm_entity(user_profile)
+            user_profile_schema.onboarding_status = True
+
+            return user_profile_schema
+        except Exception as e:
+            logger.error(f"Error getting user profile: {e}", exc_info=True)
+            raise

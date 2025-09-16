@@ -3,6 +3,7 @@ import "./globals.css";
 
 import { fontClassName } from "@/components/fonts";
 import { constructMetaData } from "@/utils/create-metadata";
+import Providers from "@/providers";
 
 
 export const metadata: Metadata = constructMetaData();
@@ -18,7 +19,9 @@ export default function RootLayout({
       <body
         className={fontClassName}
       >
-        {children}
+        <Providers>
+          {children}
+        </Providers>
       </body>
     </html>
   );
