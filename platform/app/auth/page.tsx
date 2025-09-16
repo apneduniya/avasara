@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 
 import { Alert, AlertTitle } from "@/components/ui/alert";
@@ -17,6 +17,14 @@ import OnboardingForm from "@/components/common/form/onboarding-form";
 
 
 export default function AuthPage() {
+    return (
+        <Suspense fallback={<Loading description="Preparing your access" />}>
+            <AuthPageContent />
+        </Suspense>
+    );
+}
+
+function AuthPageContent() {
     const { user, userId, isAuthenticated, isLoading, isOnboardingCompleted } = useAuth();
     const router = useRouter();
     const searchParams = useSearchParams();
