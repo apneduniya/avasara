@@ -6,6 +6,7 @@ from fastapi_restful.cbv import cbv
 from app.core.logging import logger
 from app.models.core.pageable import PageRequestSchema, PageResponseSchema
 from app.service.opportunity.data import OpportunityService
+from app.service.users.profile import UsersProfileService, UserProfileNotFoundError
 from app.types.base import BackendAPIResponse
 from app.schemas.opportunity import OpportunitySchema
 
@@ -17,6 +18,7 @@ opportunity_router = APIRouter()
 class OpportunityController:
     def __init__(self):
         self.opportunity_service = OpportunityService()
+        self.users_profile_service = UsersProfileService()
 
     @opportunity_router.get("/", response_model=BackendAPIResponse[PageResponseSchema[OpportunitySchema]])
     async def get_opportunities(self, pageable: PageRequestSchema = Depends(PageRequestSchema)):
@@ -41,5 +43,50 @@ class OpportunityController:
             raise HTTPException(
                 status_code=500,
                 detail=f"Error fetching opportunities: {e}"
+            )
+
+    @opportunity_router.get("/for-you", response_model=BackendAPIResponse[PageResponseSchema[OpportunitySchema]])
+    async def get_opportunities_for_you(self, user_id: str = Query(..., description="User ID"), pageable: PageRequestSchema = Depends(PageRequestSchema)):
+        """
+        Get personalized opportunities for a user based on their skills.
+        """
+        logger.info(f"Fetching personalized opportunities for user: {user_id}")
+        logger.debug(f"Pagination - page: {pageable.page}, size: {pageable.size}")
+        
+        try:
+            # Get user profile to extract skills
+            user_profile = await self.users_profile_service.get_user_profile(user_id)
+            user_skills = user_profile.key_skills
+            
+            if not user_skills:
+                logger.warning(f"No skills found for user: {user_id}")
+                return BackendAPIResponse[PageResponseSchema[OpportunitySchema]](
+                    success=True,
+                    message="No skills found for user",
+                    data=PageResponseSchema[OpportunitySchema](
+                        data=[],
+                        total_count=0,
+                        page_size=pageable.size,
+                        total_pages=0
+                    )
+                )
+            
+            # Get opportunities matching user skills
+            data = await self.opportunity_service.get_opportunities_for_user(user_skills, pageable)
+            logger.info(f"Successfully fetched {data.total_count} personalized opportunities for user {user_id}, returning {len(data.data)} items for page {pageable.page}")
+
+            return BackendAPIResponse[PageResponseSchema[OpportunitySchema]](
+                success=True,
+                message="Personalized opportunities fetched successfully",
+                data=data
+            )
+        except UserProfileNotFoundError:
+            logger.warning(f"User profile not found for user_id: {user_id}")
+            raise HTTPException(status_code=404, detail="User profile not found")
+        except Exception as e:
+            logger.error(f"Unexpected error fetching personalized opportunities for user {user_id}: {e}", exc_info=True)
+            raise HTTPException(
+                status_code=500,
+                detail=f"Error fetching personalized opportunities: {e}"
             )
     

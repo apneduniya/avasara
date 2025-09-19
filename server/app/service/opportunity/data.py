@@ -94,3 +94,66 @@ class OpportunityService:
         except Exception as e:
             logger.error(f"OpportunityService: Error getting paged opportunities: {e}", exc_info=True)
             raise
+
+    async def get_opportunities_for_user(self, user_skills: List[str], pageable: PageRequestSchema) -> PageResponseSchema[OpportunitySchema]:
+        """
+        Get opportunities that match the user's skills.
+        
+        Args:
+            user_skills (List[str]): List of user's key skills
+            pageable (PageRequestSchema): Pagination parameters
+            
+        Returns:
+            PageResponseSchema[OpportunitySchema]: Paginated opportunities matching user skills
+        """
+        logger.info(f"OpportunityService: Getting opportunities for user with skills: {user_skills}")
+        logger.debug(f"Pagination - page: {pageable.page}, size: {pageable.size}")
+        
+        if not user_skills:
+            logger.warning("No user skills provided, returning empty result")
+            return PageResponseSchema[OpportunitySchema](
+                data=[],
+                total_count=0,
+                page_size=pageable.size,
+                total_pages=0
+            )
+        
+        try:
+            opportunities, total_count = await self.opportunity_repository.get_opportunities_by_skills(user_skills, pageable)
+            
+            opportunities_schema_list = []
+            for opportunity in opportunities:
+                try:
+                    schema = OpportunitySchema(
+                        id=opportunity.id,
+                        title=opportunity.title,
+                        description=opportunity.description,
+                        platform_name=opportunity.platform_name,
+                        deadline=opportunity.deadline,
+                        key_skills=opportunity.key_skills.split(",") if opportunity.key_skills else [],
+                        opportunity_type=opportunity.opportunity_type,
+                        location=opportunity.location,
+                        compensation=opportunity.compensation,
+                        know_more_link=opportunity.know_more_link,
+                        platform_id=opportunity.platform_id,
+                        created_at=opportunity.created_at,
+                        updated_at=opportunity.updated_at
+                    )
+                    opportunities_schema_list.append(schema)
+                except Exception as e:
+                    logger.warning(f"OpportunityService: Error converting opportunity {opportunity.id} to schema: {e}")
+                    continue
+            
+            total_pages = (total_count + pageable.size - 1) // pageable.size
+            logger.info(f"OpportunityService: Found {len(opportunities_schema_list)} opportunities matching user skills out of {total_count} total")
+            
+            return PageResponseSchema[OpportunitySchema](
+                data=opportunities_schema_list,
+                total_count=total_count,
+                page_size=pageable.size,
+                total_pages=total_pages
+            )
+                
+        except Exception as e:
+            logger.error(f"OpportunityService: Error getting opportunities for user with skills {user_skills}: {e}", exc_info=True)
+            raise
