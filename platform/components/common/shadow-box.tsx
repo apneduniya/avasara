@@ -4,7 +4,7 @@ import { MouseEventHandler } from "react";
 
 interface ShadowBoxProps {
     children: React.ReactNode;
-    onClick?: () => MouseEventHandler<HTMLDivElement>;
+    onClick?: MouseEventHandler<HTMLDivElement>;
     className?: string;
     childrenClassName?: string;
     variant?: "bottom-right" | "bottom-left" | "top-right" | "top-left" | "bottom";

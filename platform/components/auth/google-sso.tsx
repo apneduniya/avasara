@@ -36,7 +36,7 @@ export default function GoogleSSO({
     return (
         <div aria-busy={isLoading} aria-disabled={isLoading}>
             <ShadowBox
-                onClick={isLoading ? () => {} : handleClick}
+                onClick={isLoading ? undefined : handleClick}
                 className={cn(
                     "cursor-pointer max-w-96 select-none",
                     isLoading ? "opacity-70 pointer-events-none" : "",
