@@ -16,7 +16,7 @@ class OpportunityMatcher:
         self.users_profile_service = UsersProfileService()
         logger.info("Initialized OpportunityMatcher")
 
-    def match_opportunity_with_users_by_key_skills(self, opportunity: OpportunitySchema) -> List[UserProfileSchema]:
+    async def match_opportunity_with_users_by_key_skills(self, opportunity: OpportunitySchema) -> List[UserProfileSchema]:
         """
         Match an opportunity with capable users based on key skills
         
@@ -42,7 +42,7 @@ class OpportunityMatcher:
         # Get users for each key skill
         for key_skill in opportunity.key_skills:
             try:
-                users = self.users_profile_service.get_users_by_skill(key_skill)
+                users = await self.users_profile_service.get_users_by_skill(key_skill)
                 capable_users.extend(users)
                 logger.debug(f"Found {len(users)} users for key skill '{key_skill}'")
             except Exception as e:

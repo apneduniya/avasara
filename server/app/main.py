@@ -90,6 +90,7 @@ def create_application() -> FastAPI:
         title=config.PROJECT_NAME,
         description=config.PROJECT_DESCRIPTION,
         version=config.PROJECT_VERSION,
+        redirect_slashes=False,
         lifespan=lifespan
     )
 
