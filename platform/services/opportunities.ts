@@ -1,6 +1,10 @@
 import { ApiResponse } from "@/types/api";
 import { buildApiResponse } from "@/utils/build-api-response";
 import platformLogoData from "@/data/platform-logo.json";
+import { callBackendApi } from "@/utils/backend-api";
+import { BackendApiEndpoint } from "@/data/backend-api-endpoints";
+import { IOpportunity } from "@/types/opportunities";
+import { IPaginationParams, PageResponse } from "@/types/common";
 
 
 export type MockOpportunity = {
@@ -10,6 +14,11 @@ export type MockOpportunity = {
     description: string;
     created_at: Date;
 };
+
+interface IForYouParams {
+    userId: string;
+    paginationParams: IPaginationParams;
+}
 
 export class OpportunitiesService {
     async getRealtimeOpportunities(): Promise<ApiResponse<MockOpportunity[]>> {
@@ -52,5 +61,29 @@ export class OpportunitiesService {
         ];
 
         return buildApiResponse({ success: true, data: mockData });
+    }
+
+    async forYou({ userId, paginationParams }: IForYouParams): Promise<ApiResponse<PageResponse<IOpportunity>>> {
+        try {
+            const response = await callBackendApi({
+                endpoint: BackendApiEndpoint.OPPORTUNITIES_FOR_YOU,
+                method: "GET",
+                params: {
+                    user_id: userId,
+                    page: paginationParams.page?.toString() || "1",
+                    size: paginationParams.size?.toString() || "25",
+                    sort: paginationParams.sort?.toString() || "created_at",
+                    direction: paginationParams.direction || "DESC"
+                }
+            });
+
+            if (!response.success) {
+                return buildApiResponse({ success: false, error: response.error || "Failed to get opportunities for you" });
+            }
+
+            return buildApiResponse({ success: true, data: response.data as PageResponse<IOpportunity> });
+        } catch (error) {
+            return buildApiResponse({ success: false, error: error instanceof Error ? error.message : "Network error. Please try again.", message: "Failed to get opportunities for you" });
+        }
     }
 }
