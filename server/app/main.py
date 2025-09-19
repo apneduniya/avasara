@@ -45,30 +45,41 @@ if config.SENTRY_ENABLED:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Initialize schedulers
-    logger.info("Initializing schedulers...")
+    # Check if scheduler should be enabled and if this is the designated worker
+    import os
+    worker_id = os.getenv("WORKER_ID", "0")
+    scheduler_enabled = config.APSCHEDULER_ENABLED and worker_id == config.APSCHEDULER_WORKER_ID
     
-    # Create scheduler manager
-    scheduler_manager = SchedulerManager()
+    if scheduler_enabled:
+        # Initialize schedulers
+        logger.info(f"Initializing schedulers on worker {worker_id}...")
+        
+        # Create scheduler manager
+        scheduler_manager = SchedulerManager()
+        
+        # Initialize and configure resource hub scheduler
+        resource_scheduler = ResourceHubScheduler()
+        resource_scheduler.register_resource_hub(SuperteamBountyListingResourceHub)
+        scheduler_manager.register_scheduler(resource_scheduler)
+        
+        # Create and start all schedules
+        logger.info("Creating schedules...")
+        scheduler_manager.create_all_schedules()
+        
+        logger.info("Starting schedulers...")
+        scheduler_manager.start_all()
+        
+        logger.info("S E R V E R   S T A R T I N G . . . . . . . . . .")
+    else:
+        logger.info(f"Scheduler disabled or not running on designated worker. Worker ID: {worker_id}, Scheduler Worker ID: {config.APSCHEDULER_WORKER_ID}")
+        logger.info("S E R V E R   S T A R T I N G . . . . . . . . . .")
     
-    # Initialize and configure resource hub scheduler
-    resource_scheduler = ResourceHubScheduler()
-    resource_scheduler.register_resource_hub(SuperteamBountyListingResourceHub)
-    scheduler_manager.register_scheduler(resource_scheduler)
-    
-    # Create and start all schedules
-    logger.info("Creating schedules...")
-    scheduler_manager.create_all_schedules()
-    
-    logger.info("Starting schedulers...")
-    scheduler_manager.start_all()
-    
-    logger.info("S E R V E R   S T A R T I N G . . . . . . . . . .")
     yield
 
     # Shut Down Event
-    logger.info("Shutting down schedulers...")
-    scheduler_manager.shutdown_all()
+    if scheduler_enabled:
+        logger.info("Shutting down schedulers...")
+        scheduler_manager.shutdown_all()
     
     logger.info("S E R V E R   S H U T D O W N . . . . . . . . . .")
 

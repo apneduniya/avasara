@@ -53,6 +53,8 @@ class Config(BaseSettings):
 
     # APScheduler Configuration
     APSCHEDULER_RUN_ON_STARTUP: bool = False # Run immediately once on startup (Default: False)
+    APSCHEDULER_ENABLED: bool = True # Enable/disable scheduler (Default: True)
+    APSCHEDULER_WORKER_ID: str = "0" # Worker ID for scheduler (only worker 0 runs scheduler)
 
     # Database Configuration
     POSTGRES_USER: str = "postgres"

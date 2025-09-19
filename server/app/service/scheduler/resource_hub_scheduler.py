@@ -35,11 +35,23 @@ class ResourceHubScheduler(BaseScheduler):
             resource_hub = resource_hub_class()
             interval = resource_hub.interval_time
             
+            job_id = f"resource_hub_{resource_hub_class.__name__}"
             logger.info(f"Creating schedule for {resource_hub_class.__name__} with interval {interval} seconds")
+            
+            # Calculate next run time - if not running on startup, schedule for the interval time from now
+            next_run_time = None
+            if config.APSCHEDULER_RUN_ON_STARTUP:
+                next_run_time = datetime.now()
+            else:
+                # Schedule for the interval time from now
+                from datetime import timedelta
+                next_run_time = datetime.now() + timedelta(seconds=interval)
+            
             self.add_job(
                 func=create_resource_hub_background_job,
                 args=[resource_hub_class],
                 trigger='interval',
                 seconds=interval,
-                next_run_time=datetime.now() if config.APSCHEDULER_RUN_ON_STARTUP else None
+                next_run_time=next_run_time,
+                job_id=job_id
             ) 
