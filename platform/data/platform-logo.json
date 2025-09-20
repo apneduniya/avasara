@@ -13,5 +13,10 @@
         "name": "email",
         "logo": "/assets/logo/platform/mail.webp",
         "description": "Email is a digital communication method."
+    },
+    "superteam": {
+        "name": "superteam-earn",
+        "logo": "/assets/logo/platform/superteam-earn.svg",
+        "description": "A Web3 platform for crypto gigs and bounties"
     }
 }

@@ -10,11 +10,16 @@ export interface IOpportunity {
     platform_name: string;
     deadline: string;
     key_skills: string[];
-    opportunity_type: string;
+    opportunity_type: "job" | "internship" | "freelance" | "hackathon" | "scholarship" | "fellowship" | "grant" | "other";
     location: string;
-    compensation: string;
+    reward_amount: number;
+    currency: string;
     know_more_link: string;
     platform_id: string;
+    exclusive: boolean;
+    active: boolean;
+    is_verified: boolean;
+    is_featured: boolean;
     platform_logo: IPlatformLogo;
 }
 

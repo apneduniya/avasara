@@ -7,6 +7,7 @@ import { MapPin, ExternalLink, CalendarIcon, ThumbsUpIcon, ThumbsDownIcon } from
 import ShadowBox from "@/components/common/shadow-box";
 import PrimaryButton from "@/components/common/buttons/primary";
 import Link from "next/link";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 
 export default function OpportunityCard({ opportunity }: { opportunity: IOpportunity }) {
@@ -21,9 +22,17 @@ export default function OpportunityCard({ opportunity }: { opportunity: IOpportu
                             </h3>
                         </div>
                         <div className="flex items-center gap-4 text-sm text-gray-600 mb-4">
-                            <span>
-                                {opportunity.platform_name.charAt(0).toUpperCase() + opportunity.platform_name.slice(1)}
-                            </span>
+                            <div className="flex items-center gap-1">
+                                <Avatar className="w-5 h-5 rounded-lg">
+                                    <AvatarImage src={opportunity.platform_logo.logo} alt={opportunity.platform_name}/>
+                                    <AvatarFallback>
+                                        {opportunity.platform_name.charAt(0).toUpperCase()}
+                                    </AvatarFallback>
+                                </Avatar>
+                                <span className="text-sm font-medium">
+                                    {opportunity.platform_name.charAt(0).toUpperCase() + opportunity.platform_name.slice(1)}
+                                </span>
+                            </div>
                             <Badge
                                 variant="outline"
                                 className={getBadgeColorClasses(opportunity.opportunity_type)}
@@ -43,7 +52,7 @@ export default function OpportunityCard({ opportunity }: { opportunity: IOpportu
                         </div>
                     </div>
                     <div className="text-right">
-                        <span className="text-xl font-bold text-[#0c1937]">{opportunity.compensation}</span>
+                        <span className="text-xl font-bold text-[#0c1937]">{opportunity.reward_amount} {opportunity.currency}</span>
                     </div>
                 </div>
 

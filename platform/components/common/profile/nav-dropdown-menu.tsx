@@ -12,8 +12,6 @@ export default function ProfileNavDropdownMenu() {
     const { user, logout, isLoading } = useAuth();
     const router = useRouter();
 
-    console.log(user?.image);
-
     const handleLogout = () => {
         logout();
         router.push("/");

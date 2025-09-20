@@ -65,7 +65,7 @@ export class OpportunitiesService {
 
     async forYou({ userId, paginationParams }: IForYouParams): Promise<ApiResponse<PageResponse<IOpportunity>>> {
         try {
-            const response = await callBackendApi({
+            const response: ApiResponse<PageResponse<IOpportunity>> = await callBackendApi({
                 endpoint: BackendApiEndpoint.OPPORTUNITIES_FOR_YOU,
                 method: "GET",
                 params: {
@@ -81,7 +81,26 @@ export class OpportunitiesService {
                 return buildApiResponse({ success: false, error: response.error || "Failed to get opportunities for you" });
             }
 
-            return buildApiResponse({ success: true, data: response.data as PageResponse<IOpportunity> });
+            const opportunitiesData = response.data;
+            if (!opportunitiesData) {
+                return buildApiResponse({ success: false, error: "Invalid data format received from backend" });
+            }
+
+            // Map over the actual opportunities array and add platform logos
+            const opportunitiesWithLogos = opportunitiesData.data.map((opportunity) => ({
+                ...opportunity,
+                platform_logo: platformLogoData[opportunity.platform_name as keyof typeof platformLogoData]
+            }));
+
+            // Return the complete paginated response with updated opportunities
+            const paginatedResponse: PageResponse<IOpportunity> = {
+                data: opportunitiesWithLogos,
+                total_pages: opportunitiesData.total_pages,
+                total_count: opportunitiesData.total_count,
+                page_size: opportunitiesData.page_size
+            };
+
+            return buildApiResponse({ success: true, data: paginatedResponse });
         } catch (error) {
             return buildApiResponse({ success: false, error: error instanceof Error ? error.message : "Network error. Please try again.", message: "Failed to get opportunities for you" });
         }
