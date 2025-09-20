@@ -41,11 +41,23 @@ def verify_and_format_opportunity_fields(data: t.Dict) -> OpportunitySchema | No
             logger.warning(f"VerifyOpportunity: Invalid deadline format '{data['deadline']}' for opportunity: {data.get('title')}")
             return None
 
-        # Validate key_skills is a list
+        # Validate key_skills is a list and clean them
         key_skills = data["key_skills"]
         if not isinstance(key_skills, list):
             logger.warning(f"VerifyOpportunity: key_skills must be a list, got {type(key_skills)} for opportunity: {data.get('title')}")
             return None
+        
+        # Clean key_skills - remove extra spaces
+        key_skills = [skill.strip() for skill in key_skills if skill.strip()]
+
+        # Validate reward_amount if provided
+        reward_amount = data.get("reward_amount")
+        if reward_amount is not None:
+            try:
+                reward_amount = float(reward_amount)
+            except (ValueError, TypeError):
+                logger.warning(f"VerifyOpportunity: Invalid reward_amount '{data.get('reward_amount')}' for opportunity: {data.get('title')}")
+                reward_amount = None
 
         # Map opportunity_type using constants if needed
         opportunity_type = data["opportunity_type"]
@@ -67,8 +79,13 @@ def verify_and_format_opportunity_fields(data: t.Dict) -> OpportunitySchema | No
             opportunity_type=opportunity_type,
             know_more_link=data["know_more_link"],
             location=data.get("location", "remote"),
-            compensation=data.get("compensation", "variable"),
-            platform_id=data.get("platform_id")
+            reward_amount=reward_amount,
+            currency=data.get("currency", "USD"),
+            platform_id=data.get("platform_id"),
+            exclusive=False, # default to false as it will be edited by admin
+            active=True,
+            is_verified=False, # default to false as it will be edited by admin
+            is_featured=False # default to false as it will be edited by admin
         )
 
         logger.debug(f"VerifyOpportunity: Successfully created Opportunity instance for: {data['title']}")

@@ -11,7 +11,6 @@ def format_opportunity(opportunity: OpportunitySchema):
     description = opportunity.description
     opportunity_type = opportunity.opportunity_type.capitalize()
     location = opportunity.location
-    compensation = opportunity.compensation
     deadline = opportunity.deadline
     link = opportunity.know_more_link
 
@@ -20,7 +19,6 @@ def format_opportunity(opportunity: OpportunitySchema):
         f"{description}\n\n"
         f"💼 Type: {opportunity_type}\n"
         f"🌍 Location: {location}\n"
-        f"💰 Compensation: {compensation}\n"
         f"⏳ Deadline: {deadline}\n"
         f"🔗 [Know More]({link})"
     )

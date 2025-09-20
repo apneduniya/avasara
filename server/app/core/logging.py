@@ -40,7 +40,7 @@ if COLOR_AVAILABLE:
     
     # Color scheme for different log levels - only the levelname gets colored
     color_formatter = colorlog.ColoredFormatter(
-        COLOR_DEBUG_FORMAT if config.ENVIRONMENT == "development" else COLOR_LOG_FORMAT,
+        COLOR_DEBUG_FORMAT if config.LOG_LEVEL == "DEBUG" else COLOR_LOG_FORMAT,
         datefmt=None,
         reset=False,  # Don't reset colors after each field
         log_colors=LOG_COLORS,

@@ -16,9 +16,14 @@ class OpportunitySchema(BaseSchema):
     key_skills: t.List[str]
     opportunity_type: t.Literal["job", "internship", "freelance", "hackathon", "scholarship", "fellowship", "grant", "other"]
     location: t.Optional[str] = "remote"
-    compensation: t.Optional[str] = "variable"
+    reward_amount: t.Optional[float] = None
+    currency: t.Optional[str] = "USD"
     know_more_link: str
     platform_id: t.Optional[str] = None
+    exclusive: t.Optional[bool] = False
+    active: t.Optional[bool] = True
+    is_verified: t.Optional[bool] = False
+    is_featured: t.Optional[bool] = False
 
     def to_orm(self) -> OpportunityOrm:
         orm = super().to_orm()

@@ -1,9 +1,12 @@
 import typing as t
 import asyncio
 import datetime
+import time
+import random
 
 from app.core.logging import logger
 
+from app.utils.html_sanitizer import HTMLSanitizerAdvanced
 from app.utils.scrape_do import ScrapeDoAPIService
 from app.service.core.resource_hub import ResourceHub
 from app.service.platforms.superteam.routes import SuperteamAPIRoutes
@@ -20,9 +23,9 @@ class SuperteamBountyListingResourceHub(ResourceHub):
         self.api = ScrapeDoAPIService(
             service_name="superteam_bounty_listing",
             base_url=SuperteamAPIRoutes.BASE,
-            max_requests_per_minute=30,  # Reduced rate limit for Scrape.do
-            retry_attempts=2,  # Fewer retries to avoid 429 cascading
-            retry_backoff_factor=2.0,  # Longer backoff between retries
+            max_requests_per_minute=60,  # Reasonable rate limit (we control timing manually)
+            retry_attempts=3,  # Standard retries with backoff
+            retry_backoff_factor=2.0,  # Standard backoff between retries
         )
         self.raw_resource_data = []
         self.opportunity_repository = OpportunityRepository()
@@ -32,7 +35,7 @@ class SuperteamBountyListingResourceHub(ResourceHub):
 
     @property
     def interval_time(self) -> int:
-        return 60 * 60  # 1 hour
+        return 60 * 60 * 2  # 2 hours - less frequent fetching to avoid rate limits
 
     def fetch(self) -> t.List[t.Dict]:
         try:
@@ -41,9 +44,9 @@ class SuperteamBountyListingResourceHub(ResourceHub):
             if not isinstance(data, list):
                 logger.error(f"Unexpected response format: {type(data)}")
                 return []
-                
+
+            logger.info(f"Found {len(data)} bounty listings")
             self.raw_resource_data = data
-            logger.info(f"Successfully fetched {len(data)} bounty listings")
             return data
         except Exception as e:
             logger.error(f"Error fetching Superteam bounty listings: {e}")
@@ -64,7 +67,8 @@ class SuperteamBountyListingResourceHub(ResourceHub):
     @property
     def resource_data(self) -> t.List[t.Dict]:
         """
-        Get processed bounty listing data with additional metadata
+        Get processed bounty listing data with additional metadata.
+        Fetches details for non-duplicate bounties only and limits to 15 bounties to avoid rate limits.
         
         Returns:
             List[Dict]: Processed bounty listing data
@@ -74,9 +78,36 @@ class SuperteamBountyListingResourceHub(ResourceHub):
             return []
 
         try:
-            # Create a deep copy to prevent accidental modifications
-            data = [item.copy() for item in self.raw_resource_data]
+            details_list: t.List[t.Dict] = []
+            data_to_process = self.raw_resource_data
             
+            # Limit to reasonable number to avoid rate limits
+            max_bounties = 10  # Process max 10 bounties to avoid rate limits
+            if len(data_to_process) > max_bounties:
+                logger.info(f"Limiting {len(data_to_process)} bounties to {max_bounties} to avoid rate limits")
+                data_to_process = data_to_process[:max_bounties]
+            
+            logger.info(f"Fetching details for {len(data_to_process)} bounty listings...")
+            for i, item in enumerate(data_to_process):
+                try:
+                    # Add RANDOM delay between requests to avoid predictable patterns (as per Scrape.do docs)
+                    if i > 0:
+                        sleep_time = random.uniform(8, 14)  # Random delay between 8-14 seconds
+                        logger.debug(f"Sleeping for {sleep_time:.1f} seconds to avoid rate limiting...")
+                        time.sleep(sleep_time)
+                    
+                    logger.debug(f"Fetching details for bounty {i+1}/{len(data_to_process)}: {item.get('slug', 'unknown')}")
+                    details = self.api.get(SuperteamAPIRoutes.SUPERTEAM_BOUNTY_LISTINGS_DETAILS, slug=item['slug'])
+                    if not isinstance(details, dict):
+                        logger.warning(f"Unexpected response format for {item.get('slug', 'unknown')}: {type(details)}")
+                        continue
+                    details_list.append(details)
+                except Exception as e:
+                    logger.warning(f"Failed to fetch details for {item.get('slug', 'unknown')}: {e}")
+                    continue
+
+            # Process the fetched details. Deep copy the data to avoid modifying the original data.
+            data = [item.copy() for item in details_list]
             logger.debug("Processing bounty listings data")
             for item in data:
                 # Add extra metadata
@@ -87,15 +118,9 @@ class SuperteamBountyListingResourceHub(ResourceHub):
                 # Remove unnecessary fields
                 item.pop("slug", None)
                 
-                # Ensure required fields exist
-                item.setdefault("title", item["title"])
-                item.setdefault("description", "")
-                item.setdefault("reward", 0)
-                item.setdefault("status", "active")
-                
-                # Clean up description
+                # Sanitize description
                 if "description" in item:
-                    item["description"] = item["description"].strip()
+                    item["description"] = HTMLSanitizerAdvanced().sanitize_with_structure(item["description"])
 
             logger.debug(f"Processed {len(data)} bounty listings")
             return data

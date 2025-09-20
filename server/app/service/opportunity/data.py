@@ -26,7 +26,7 @@ class OpportunityService:
             OpportunitySchema: The saved opportunity.
         """
         logger.info(f"OpportunityService: Saving opportunity '{opportunity.title}' from platform: {opportunity.platform_name}")
-        logger.debug(f"Opportunity details - type: {opportunity.opportunity_type}, location: {opportunity.location}, compensation: {opportunity.compensation}")
+        logger.debug(f"Opportunity details - type: {opportunity.opportunity_type}, location: {opportunity.location}")
         
         try:
             await self.opportunity_repository.save(opportunity.to_orm())
@@ -71,9 +71,14 @@ class OpportunityService:
                         key_skills=opportunity.key_skills.split(",") if opportunity.key_skills else [],
                         opportunity_type=opportunity.opportunity_type,
                         location=opportunity.location,
-                        compensation=opportunity.compensation,
+                        reward_amount=opportunity.reward_amount,
+                        currency=opportunity.currency,
                         know_more_link=opportunity.know_more_link,
                         platform_id=opportunity.platform_id,
+                        exclusive=opportunity.exclusive,
+                        active=opportunity.active,
+                        is_verified=opportunity.is_verified,
+                        is_featured=opportunity.is_featured,
                         created_at=opportunity.created_at,
                         updated_at=opportunity.updated_at
                     )
@@ -130,12 +135,17 @@ class OpportunityService:
                         description=opportunity.description,
                         platform_name=opportunity.platform_name,
                         deadline=opportunity.deadline,
+                        reward_amount=opportunity.reward_amount,
+                        currency=opportunity.currency,
                         key_skills=opportunity.key_skills.split(",") if opportunity.key_skills else [],
                         opportunity_type=opportunity.opportunity_type,
                         location=opportunity.location,
-                        compensation=opportunity.compensation,
                         know_more_link=opportunity.know_more_link,
                         platform_id=opportunity.platform_id,
+                        exclusive=opportunity.exclusive,
+                        active=opportunity.active,
+                        is_verified=opportunity.is_verified,
+                        is_featured=opportunity.is_featured,
                         created_at=opportunity.created_at,
                         updated_at=opportunity.updated_at
                     )

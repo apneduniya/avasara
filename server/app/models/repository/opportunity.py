@@ -9,6 +9,7 @@ from sqlalchemy import (
     BigInteger,
     DateTime,
     Text,
+    Boolean,
 )
 
 from app.models.core.base import BaseOrm
@@ -24,8 +25,12 @@ class OpportunityOrm(BaseOrm):
     key_skills = Column(Text, nullable=True)  # Store as comma-separated string
     opportunity_type = Column(String, nullable=False)
     location = Column(String, nullable=True, default="remote")
-    compensation = Column(String, nullable=True, default="variable")
+    reward_amount = Column(Float, nullable=True, default=None)
+    currency = Column(String, nullable=True, default="USD")
     know_more_link = Column(String, nullable=False)
     platform_id = Column(String, nullable=True)
-    
+    exclusive = Column(Boolean, nullable=True, default=False)
+    active = Column(Boolean, nullable=True, default=True)
+    is_verified = Column(Boolean, nullable=True, default=False)
+    is_featured = Column(Boolean, nullable=True, default=False)
 

@@ -9,5 +9,6 @@ class SuperteamAPIRoutes(Enum):
     BASE = "https://earn.superteam.fun/api"
 
     SUPERTEAM_BOUNTY_LISTINGS = "/listings"
+    SUPERTEAM_BOUNTY_LISTINGS_DETAILS = "/listings/details"
 
 

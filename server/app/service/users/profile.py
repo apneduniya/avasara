@@ -32,6 +32,7 @@ class UsersProfileService:
         # TODO: Implement this using database
         return [
             UserProfileSchema(
+                user_id="demo_user_001",  # Added required user_id field
                 full_name="Adarsh Gupta",
                 email="thatsmeadarshgupta@gmail.com",
                 location="India",

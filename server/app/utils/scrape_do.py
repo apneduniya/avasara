@@ -41,8 +41,23 @@ class ScrapeDoAPIService(APIService):
             raise ValueError("ScrapeDoAPIService API token is required. Set it via constructor or set_token() method")
 
 
-    def get(self, url: ApiRoute, params: dict | None = None) -> dict:
-        target_url = self.target_base_url + url.value
+    def get(self, url: ApiRoute, params: dict | None = None, slug: str | None = None) -> dict:
+        """
+        Make a GET request to the API
+        
+        Args:
+            url: The API route enum
+            params: Additional query parameters
+            slug: Optional slug to append to the URL path
+            
+        Returns:
+            Response data as dictionary
+        """
+        # Construct the target URL
+        if slug:
+            target_url = f"{self.target_base_url}{url.value}/{slug}"
+        else:
+            target_url = self.target_base_url + url.value
         
         # Add query parameters to the target URL if provided
         if params:
