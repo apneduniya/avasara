@@ -47,8 +47,14 @@ bcrypt==4.3.0
     # via
     #   chromadb
     #   paramiko
+beautifulsoup4==4.13.5
+    # via
+    #   server (pyproject.toml)
+    #   bs4
 blinker==1.9.0
     # via crewai
+bs4==0.0.2
+    # via server (pyproject.toml)
 build==1.3.0
     # via chromadb
 cachetools==5.5.2
@@ -515,6 +521,8 @@ sniffio==1.3.1
     #   anyio
     #   composio-client
     #   openai
+soupsieve==2.8
+    # via beautifulsoup4
 sqlalchemy==2.0.43
     # via
     #   server (pyproject.toml)
@@ -565,6 +573,7 @@ typing-extensions==4.15.0
     #   alembic
     #   anthropic
     #   anyio
+    #   beautifulsoup4
     #   chromadb
     #   composio
     #   composio-client
