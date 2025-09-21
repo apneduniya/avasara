@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Optional, Tuple
 
 from sqlalchemy import select, func, or_
 
@@ -61,7 +61,7 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
                 logger.error(f"Error retrieving opportunity by platform name {platform_name}: {e}", exc_info=True)
                 raise
         
-    async def get_by_platform_name_and_platform_id(self, platform_name: str, platform_id: str) -> OpportunityOrm:
+    async def get_by_platform_name_and_platform_id(self, platform_name: str, platform_id: str) -> Optional[OpportunityOrm]:
         """
         Retrieve an opportunity by platform name and platform ID.
         
@@ -107,7 +107,7 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
                 logger.error(f"Error retrieving opportunity by platform {platform_name} and platform_id {platform_id}: {e}", exc_info=True)
                 raise
 
-    async def get_opportunities_by_skills(self, skills: List[str], pageable) -> tuple[List[OpportunityOrm], int]:
+    async def get_opportunities_by_skills(self, skills: List[str], pageable) -> Tuple[List[OpportunityOrm], int]:
         """
         Get opportunities that match user skills with pagination.
         
@@ -116,7 +116,7 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
             pageable: Pagination parameters
             
         Returns:
-            tuple[List[OpportunityOrm], int]: Tuple of opportunities and total count
+            Tuple[List[OpportunityOrm], int]: Tuple of opportunities and total count
         """
         logger.debug(f"Searching for opportunities matching skills: {skills}")
         
