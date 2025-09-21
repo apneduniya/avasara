@@ -54,16 +54,18 @@ class SuperteamBountyListingResourceHub(ResourceHub):
 
     async def remove_existing_opportunities(self) -> t.List[t.Dict]:
         count = 0
+        filtered_data = []
         
-        for item in self.raw_resource_data.copy(): # Copy to avoid modifying the original list
+        for item in self.raw_resource_data:
             opportunity = await self.opportunity_repository.get_by_platform_name_and_platform_id(self.platform_name, item["id"])
             if opportunity:
                 logger.debug(f"Removing existing opportunity: {item['title']}")
-                del self.raw_resource_data[item] # Remove the item from the list
                 count += 1
             else:
                 logger.debug(f"No existing opportunity found: {item['title']}")
+                filtered_data.append(item)
         
+        self.raw_resource_data = filtered_data
         logger.info(f"Removed {count} existing opportunities from the list")
         return self.raw_resource_data
 
