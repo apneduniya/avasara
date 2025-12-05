@@ -1,3 +1,5 @@
+from typing import List
+
 from fastapi import APIRouter, HTTPException, Query
 from fastapi_restful.cbv import cbv
 
@@ -67,7 +69,8 @@ class UsersProfileController:
                 email=user_data.email,
                 key_skills=user_data.key_skills,
                 professional_status=user_data.professional_status,
-                opportunity_delivery_channel=user_data.delivery_channel
+                opportunity_delivery_channel=user_data.delivery_channel,
+                invited_by_user_id=user_data.invited_by_user_id  # Record who invited this user
             )
             await self.users_profile_service.create_user_profile(data)
             return BackendAPIResponse(success=True, message="User onboarding successful")
@@ -106,3 +109,75 @@ class UsersProfileController:
         except Exception as e:
             logger.error(f"Error getting user profile: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=str(e))
+    
+    @users_profile_router.get(
+        '/invited-users',
+        response_model=BackendAPIResponse[List[UserProfileSchema]],
+        status_code=200
+    )
+    async def get_invited_users(
+        self,
+        inviter_user_id: str = Query(..., description="User ID of the person who invited others")
+    ):
+        """
+        Get all users invited by a specific user.
+        
+        Useful for:
+        - Campaign tracking (checking if user has invited X users for rewards)
+        - Displaying referral list
+        - Analytics
+        """
+        logger.info(f"Getting invited users for inviter: {inviter_user_id}")
+        
+        if not inviter_user_id or not inviter_user_id.strip():
+            logger.warning("Empty inviter_user_id provided")
+            raise HTTPException(status_code=400, detail="Inviter user ID cannot be empty")
+        
+        try:
+            invited_users = await self.users_profile_service.get_invited_users(inviter_user_id)
+            
+            logger.info(f"Successfully retrieved {len(invited_users)} invited users for {inviter_user_id}")
+            return BackendAPIResponse[List[UserProfileSchema]](
+                success=True,
+                message=f"Found {len(invited_users)} invited users",
+                data=invited_users
+            )
+        except Exception as e:
+            logger.error(f"Error getting invited users for inviter {inviter_user_id}: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail=f"Error retrieving invited users: {e}")
+    
+    @users_profile_router.get(
+        '/invited-users/count',
+        response_model=BackendAPIResponse[int],
+        status_code=200
+    )
+    async def count_invited_users(
+        self,
+        inviter_user_id: str = Query(..., description="User ID of the person who invited others")
+    ):
+        """
+        Count how many users a specific user has invited.
+        
+        Useful for:
+        - Campaign rewards (e.g., "Invite 5 users to get free pro version")
+        - Quick referral statistics
+        - Progress tracking
+        """
+        logger.info(f"Counting invited users for inviter: {inviter_user_id}")
+        
+        if not inviter_user_id or not inviter_user_id.strip():
+            logger.warning("Empty inviter_user_id provided")
+            raise HTTPException(status_code=400, detail="Inviter user ID cannot be empty")
+        
+        try:
+            count = await self.users_profile_service.count_invited_users(inviter_user_id)
+            
+            logger.info(f"User {inviter_user_id} has invited {count} users")
+            return BackendAPIResponse[int](
+                success=True,
+                message=f"User has invited {count} users",
+                data=count
+            )
+        except Exception as e:
+            logger.error(f"Error counting invited users for inviter {inviter_user_id}: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail=f"Error counting invited users: {e}")

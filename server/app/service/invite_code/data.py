@@ -117,7 +117,7 @@ class InviteCodeService:
     async def validate_and_redeem(
         self,
         request: ValidateInviteCodeRequest
-    ) -> tuple[bool, Optional[str]]:
+    ) -> tuple[bool, Optional[str], Optional[str]]:
         """
         Validate and redeem an invite code.
         
@@ -125,7 +125,10 @@ class InviteCodeService:
             request (ValidateInviteCodeRequest): Validation request with code and optional email
             
         Returns:
-            tuple[bool, Optional[str]]: (is_valid, error_message)
+            tuple[bool, Optional[str], Optional[str]]: (is_valid, error_message, inviter_user_id)
+            - is_valid: Whether the code is valid
+            - error_message: Error message if invalid, None if valid
+            - inviter_user_id: The user_id of the person who created the invite code (for recording who invited them)
         """
         logger.info(f"Validating invite code: {request.code[:10]}...")
         
@@ -137,37 +140,40 @@ class InviteCodeService:
         
         if not invite_code_orm:
             logger.warning(f"Invite code not found: {request.code[:10]}...")
-            return False, "Invalid invite code"
+            return False, "Invalid invite code", None
         
         # Check if revoked
         if invite_code_orm.revoked_at:
             logger.warning(f"Invite code is revoked: {invite_code_orm.id}")
-            return False, "This invite code has been revoked"
+            return False, "This invite code has been revoked", None
         
         # Check expiration
         if invite_code_orm.expires_at and invite_code_orm.expires_at < datetime.utcnow():
             logger.warning(f"Invite code expired: {invite_code_orm.id}")
-            return False, "This invite code has expired"
+            return False, "This invite code has expired", None
         
         # Check usage limit
         if invite_code_orm.used_count >= invite_code_orm.max_uses:
             logger.warning(f"Invite code usage limit reached: {invite_code_orm.id}")
-            return False, "This invite code has reached its usage limit"
+            return False, "This invite code has reached its usage limit", None
         
         # Check email restriction
         if invite_code_orm.email:
             if not request.email:
                 logger.warning(f"Email required for invite code: {invite_code_orm.id}")
-                return False, "Email is required for this invite code"
+                return False, "Email is required for this invite code", None
             if invite_code_orm.email.lower() != request.email.lower():
                 logger.warning(f"Email mismatch for invite code: {invite_code_orm.id}")
-                return False, "This invite code is restricted to a different email"
+                return False, "This invite code is restricted to a different email", None
         
         # All checks passed - redeem the code
         await self.invite_code_repository.increment_used_count(str(invite_code_orm.id))
         
-        logger.info(f"Successfully redeemed invite code: {invite_code_orm.id}")
-        return True, None
+        # Return the inviter's user_id (created_by_id) so it can be recorded in the user profile
+        inviter_user_id = invite_code_orm.created_by_id
+        
+        logger.info(f"Successfully redeemed invite code: {invite_code_orm.id}, inviter: {inviter_user_id}")
+        return True, None, inviter_user_id
     
     async def get_invite_codes_by_creator(self, created_by_id: str) -> List[InviteCodeSchema]:
         """

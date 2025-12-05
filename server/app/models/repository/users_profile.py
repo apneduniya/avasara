@@ -37,6 +37,10 @@ class UserProfileOrm(BaseOrm):
     # Delivery channel (store as JSON: { telegram_username, is_mail })
     opportunity_delivery_channel = Column(JSON, nullable=True)
 
+    # Invitation tracking: if user was invited by someone, store the inviter's user_id
+    # If null/empty, user came on their own (not invited)
+    invited_by_user_id = Column(String, ForeignKey('user.id', ondelete='SET NULL'), nullable=True, index=True)
+
     # Activity status: active/inactive
     status = Column(String, nullable=False, default="inactive")
 
@@ -45,6 +49,7 @@ class UserProfileOrm(BaseOrm):
         UniqueConstraint("user_id", name="uq_users_profiles_user_id"),
         Index("ix_users_profiles_user_id", "user_id"),
         Index("ix_users_profiles_email", "email"),
+        Index("ix_users_profiles_invited_by_user_id", "invited_by_user_id"),
     )
 
 

@@ -80,14 +80,17 @@ class InviteCodeController:
         logger.info(f"Validating invite code: {request.code[:10]}...")
         
         try:
-            is_valid, error_message = await self.invite_code_service.validate_and_redeem(request)
+            is_valid, error_message, inviter_user_id = await self.invite_code_service.validate_and_redeem(request)
             
             if is_valid:
-                logger.info("Invite code validation successful")
+                logger.info(f"Invite code validation successful, inviter: {inviter_user_id}")
                 return BackendAPIResponse[dict](
                     success=True,
                     message="Invite code is valid and has been redeemed",
-                    data={"valid": True}
+                    data={
+                        "valid": True,
+                        "inviter_user_id": inviter_user_id  # Return inviter so frontend can record it during onboarding
+                    }
                 )
             else:
                 logger.warning(f"Invite code validation failed: {error_message}")

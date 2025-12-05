@@ -71,6 +71,10 @@ class UserProfileSchema(BaseSchema):
     # Opportunity delivery channel
     opportunity_delivery_channel: Optional[OpportunityDeliveryChannel] = None
 
+    # Invitation tracking: if user was invited by someone, store the inviter's user_id
+    # If null/empty, user came on their own (not invited)
+    invited_by_user_id: Optional[str] = None
+
     # Activity status
     status: Optional[Literal["active", "inactive"]] = "active"
 
@@ -114,6 +118,8 @@ class UserProfileSchema(BaseSchema):
         orm.additional_information = to_dict(self.additional_information)
         orm.opportunity_delivery_channel = to_dict(self.opportunity_delivery_channel)
 
+        orm.invited_by_user_id = self.invited_by_user_id
+
         orm.status = self.status or "inactive"
 
         return orm
@@ -140,6 +146,7 @@ class UserProfileSchema(BaseSchema):
             portfolio_link=orm.portfolio_link,
             additional_information=orm.additional_information,
             opportunity_delivery_channel=orm.opportunity_delivery_channel,
+            invited_by_user_id=orm.invited_by_user_id,
             status=orm.status or "inactive",
         )
 
@@ -154,5 +161,6 @@ class RequestUserOnboarding(BaseModel):
     professional_status: Literal["student", "employed", "freelancer", "intern", "indie hacker", "other"]
     key_skills: List[str]
     delivery_channel: OpportunityDeliveryChannel
+    invited_by_user_id: Optional[str] = None  # If user was invited, store the inviter's user_id
 
 

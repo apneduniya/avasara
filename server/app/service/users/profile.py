@@ -95,3 +95,50 @@ class UsersProfileService:
         except Exception as e:
             logger.error(f"Error getting user profile: {e}", exc_info=True)
             raise
+    
+    async def get_invited_users(self, inviter_user_id: str) -> List[UserProfileSchema]:
+        """
+        Get all users invited by a specific user.
+        
+        Args:
+            inviter_user_id (str): The user_id of the person who invited others
+            
+        Returns:
+            List[UserProfileSchema]: List of user profiles invited by this user
+        """
+        logger.info(f"Getting invited users for inviter: {inviter_user_id}")
+        
+        try:
+            invited_users_orm = await self.users_profile_repository.get_invited_users(inviter_user_id)
+            
+            invited_users = []
+            for orm in invited_users_orm:
+                schema = UserProfileSchema.from_orm_entity(orm)
+                schema.onboarding_status = True
+                invited_users.append(schema)
+            
+            logger.info(f"Found {len(invited_users)} users invited by {inviter_user_id}")
+            return invited_users
+        except Exception as e:
+            logger.error(f"Error getting invited users for inviter {inviter_user_id}: {e}", exc_info=True)
+            raise
+    
+    async def count_invited_users(self, inviter_user_id: str) -> int:
+        """
+        Count how many users a specific user has invited.
+        
+        Args:
+            inviter_user_id (str): The user_id of the person who invited others
+            
+        Returns:
+            int: Number of users invited by this user
+        """
+        logger.info(f"Counting invited users for inviter: {inviter_user_id}")
+        
+        try:
+            count = await self.users_profile_repository.count_invited_users(inviter_user_id)
+            logger.info(f"User {inviter_user_id} has invited {count} users")
+            return count
+        except Exception as e:
+            logger.error(f"Error counting invited users for inviter {inviter_user_id}: {e}", exc_info=True)
+            raise
