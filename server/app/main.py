@@ -19,6 +19,7 @@ from app.controllers.chat import chat_router
 from app.controllers.agent import agent_router
 from app.controllers.users_profile import users_profile_router
 from app.controllers.opportunity import opportunity_router
+from app.controllers.invite_code import invite_code_router
 
 
 if config.SENTRY_ENABLED:
@@ -123,6 +124,7 @@ def create_application() -> FastAPI:
     app.include_router(chat_router, prefix="/chat", tags=["chat"])
     app.include_router(agent_router, prefix="/agent", tags=["agent"])
     app.include_router(users_profile_router, prefix="/users", tags=["users"])
+    app.include_router(invite_code_router, prefix="/invite-codes", tags=["invite-codes"])
 
     logger.info("Application setup complete")
     return app

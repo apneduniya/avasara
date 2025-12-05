@@ -16,6 +16,7 @@ from app.models.core.base import BaseOrm
 from app.models.repository.opportunity import OpportunityOrm
 from app.models.repository.chat import ChatOrm
 from app.models.repository.users_profile import UserProfileOrm
+from app.models.repository.invite_code import InviteCodeOrm
 import sqlalchemy as sa
 
 # Provide a lightweight stub for external Better Auth table so Alembic can resolve FKs
