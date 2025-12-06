@@ -6,6 +6,8 @@ export enum BackendApiEndpoint {
     USERS_ONBOARDING_STATUS = '/users/onboarding-status',
 
     OPPORTUNITIES_FOR_YOU = '/opportunities/for-you',
+
+    INVITE_CODES_VALIDATE = '/invite-codes/validate',
 }
 
 

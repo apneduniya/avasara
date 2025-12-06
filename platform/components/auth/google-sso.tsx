@@ -14,7 +14,7 @@ type GoogleSSOProps = {
 
 export default function GoogleSSO({
     className,
-    callbackURL = "/",
+    callbackURL = "/dashboard",
     label = "Continue with Google",
 }: GoogleSSOProps) {
     const [isLoading, setIsLoading] = useState(false);
@@ -24,7 +24,7 @@ export default function GoogleSSO({
             setIsLoading(true);
             await authClient.signIn.social({
                 provider: "google",
-                callbackURL,
+                callbackURL: callbackURL,
             });
         } catch (error) {
             // Surfaceably log; UI is minimal by design

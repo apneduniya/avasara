@@ -6,7 +6,6 @@ import Link from "next/link";
 
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import StatusSection from "@/components/sections/status";
-import basicInfo from "@/data/basic.json";
 import Image from "next/image";
 import GoogleSSO from "@/components/auth/google-sso";
 import MicroCopy from "@/components/common/micro-copy";
@@ -14,6 +13,7 @@ import { useAuth } from "@/hooks/use-auth";
 import Loading from "@/components/common/loading";
 import ProfileBox from "@/components/common/profile/box";
 import OnboardingForm from "@/components/common/form/onboarding-form";
+import { InviteCodeService } from "@/services/invite-code";
 
 
 export default function AuthPage() {
@@ -32,8 +32,75 @@ function AuthPageContent() {
     const redirectTo = searchParams.get("redirect_to");
 
     const [showSuccessAlert, setShowSuccessAlert] = useState(true);
-    const isInviteCodeValid = inviteCode === "123456";
+    const [inviteCodeStatus, setInviteCodeStatus] = useState<{
+        isValid: boolean | null;
+        inviterUserId: string | null;
+        error: string | null;
+    }>({ isValid: null, inviterUserId: null, error: null });
+    const [isValidatingInviteCode, setIsValidatingInviteCode] = useState(false);
     const showOnboarding = isAuthenticated && !isOnboardingCompleted;
+
+    // Validate invite code if present (but don't block sign-in)
+    // Validate when we have the invite code and user is authenticated (to use their email if code is email-restricted)
+    useEffect(() => {
+        if (!inviteCode || inviteCode.trim().length === 0) {
+            // No invite code, allow sign-in
+            setInviteCodeStatus({ isValid: null, inviterUserId: null, error: null });
+            return;
+        }
+
+        // If user is not authenticated yet, wait for authentication
+        // This ensures we can use their email if the code is email-restricted
+        if (!isAuthenticated || isLoading) {
+            return;
+        }
+
+        // Validate invite code
+        const validateCode = async () => {
+            setIsValidatingInviteCode(true);
+            const inviteCodeService = new InviteCodeService();
+            try {
+                const response = await inviteCodeService.validateInviteCode(
+                    inviteCode,
+                    user?.email || undefined
+                );
+
+                if (response.success && response.data?.valid) {
+                    // Valid invite code - store inviter_user_id
+                    const inviterUserId = response.data.inviter_user_id || null;
+                    setInviteCodeStatus({
+                        isValid: true,
+                        inviterUserId,
+                        error: null,
+                    });
+                    
+                    // Store in localStorage for onboarding
+                    if (inviterUserId) {
+                        localStorage.setItem('inviter_user_id', inviterUserId);
+                    }
+                } else {
+                    // Invalid/expired/revoked invite code - show alert but allow sign-in
+                    const errorMessage = response.data?.error || response.error || "Invalid or expired invite code";
+                    setInviteCodeStatus({
+                        isValid: false,
+                        inviterUserId: null,
+                        error: errorMessage,
+                    });
+                }
+            } catch (error) {
+                console.error("Error validating invite code:", error);
+                setInviteCodeStatus({
+                    isValid: false,
+                    inviterUserId: null,
+                    error: "Failed to validate invite code. You can still sign in.",
+                });
+            } finally {
+                setIsValidatingInviteCode(false);
+            }
+        };
+
+        validateCode();
+    }, [inviteCode, isAuthenticated, isLoading, user?.email]);
 
     // Redirect already logged-in users who have completed onboarding
     useEffect(() => {
@@ -59,20 +126,13 @@ function AuthPageContent() {
         return () => clearTimeout(timeoutId);
     }, [isOnboardingCompleted, router, redirectTo]);
 
-    if (isLoading) return <Loading description="Verifying authentication" />;
+    if (isLoading || isValidatingInviteCode) {
+        return <Loading description={isValidatingInviteCode ? "Validating invite code" : "Verifying authentication"} />;
+    }
 
     // If user is already authenticated and onboarded, show loading while redirecting
     if (isAuthenticated && isOnboardingCompleted) {
         return <Loading description="Redirecting to dashboard" />;
-    }
-
-    if ((!showOnboarding && !isOnboardingCompleted) && (!inviteCode || inviteCode.length === 0 || !isInviteCodeValid)) {
-        return (
-            <StatusSection title="Invalid Invite Code" success={false}>
-                <p>Invite code is invalid or expired</p>
-                <p>You can DM <Link target="_blank" rel="noopener noreferrer" href={basicInfo.socials.twitter} className="text-blue-primary">{basicInfo.socials.twitter_handle}</Link> to get a new invite code.</p>
-            </StatusSection>
-        );
     }
 
     if (isOnboardingCompleted) {
@@ -105,21 +165,33 @@ function AuthPageContent() {
                                     user_id={userId ?? ""}
                                     full_name={user?.name ?? ""}
                                     email={user?.email ?? ""}
+                                    invited_by_user_id={inviteCodeStatus.inviterUserId || (typeof window !== 'undefined' ? localStorage.getItem('inviter_user_id') : null)}
                                 />
                             </div>
-                        ) : ( /* User has valid invite code but needs to complete SSO login */
+                        ) : ( /* User needs to complete SSO login (invite code is optional) */
                             <div className="w-full flex flex-col gap-8 items-center justify-center">
-                                {showSuccessAlert && (
+                                {/* Show success alert if invite code is valid */}
+                                {showSuccessAlert && inviteCodeStatus.isValid === true && (
                                     <Alert variant="success" dismissible onDismiss={() => setShowSuccessAlert(false)} className="w-full">
                                         <AlertTitle>Invite verified — Welcome to early access!</AlertTitle>
                                     </Alert>
                                 )}
+                                
+                                {/* Show warning alert if invite code is invalid/expired/revoked (but allow sign-in) */}
+                                {showSuccessAlert && inviteCodeStatus.isValid === false && inviteCodeStatus.error && (
+                                    <Alert variant="warning" dismissible onDismiss={() => setShowSuccessAlert(false)} className="w-full">
+                                        <AlertTitle>Invite Code Issue</AlertTitle>
+                                        <p className="text-sm">{inviteCodeStatus.error}</p>
+                                        <p className="text-sm mt-2">You can still sign in to access the platform.</p>
+                                    </Alert>
+                                )}
+                                
                                 <div className="flex flex-col gap-4 items-center justify-center">
                                     <h1 className="font-extrabold text-6xl">Complete your access</h1>
                                     <p className="text-gray-500">You&apos;re joining 250+ opportunity hunters getting matched to perfect opportunities!</p>
                                 </div>
                                 <div className="flex flex-col gap-4 items-center justify-center">
-                                    <GoogleSSO callbackURL="/auth" />
+                                    <GoogleSSO callbackURL={inviteCode ? `/auth?invite_code=${inviteCode}` : "/auth"} />
                                     <MicroCopy text="Secure sign-in for instant opportunity notifications" />
                                 </div>
                             </div>

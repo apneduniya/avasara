@@ -16,6 +16,7 @@ interface IBackendOnboardingData {
         is_mail: boolean;
         telegram_username: string;
     };
+    invited_by_user_id?: string;
 }
 
 export class OnboardingService {

@@ -22,10 +22,11 @@ interface OnboardingFormProps {
     user_id: string;
     full_name: string;
     email: string;
+    invited_by_user_id?: string | null;
     className?: string;
 }
 
-export default function OnboardingForm({ user_id, full_name, email, className = "" }: OnboardingFormProps) {
+export default function OnboardingForm({ user_id, full_name, email, invited_by_user_id, className = "" }: OnboardingFormProps) {
     const router = useRouter();
     const queryClient = useQueryClient();
 
@@ -130,6 +131,7 @@ export default function OnboardingForm({ user_id, full_name, email, className = 
                     is_mail: data.deliveryChannels.includes("Email"),
                     telegram_username: "",
                 },
+                invited_by_user_id: invited_by_user_id || undefined,
             });
 
             if (!response.success) {
@@ -139,6 +141,11 @@ export default function OnboardingForm({ user_id, full_name, email, className = 
 
             // Invalidate the cached profile so it refetches with fresh data
             await queryClient.invalidateQueries({ queryKey: authKeys.profile(user_id) });
+
+            // Clean up localStorage after successful onboarding
+            if (typeof window !== 'undefined') {
+                localStorage.removeItem('inviter_user_id');
+            }
 
             router.push("/auth");
         } catch (error) {

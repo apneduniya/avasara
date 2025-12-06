@@ -3,19 +3,50 @@
 import LogoWithText from "@/components/common/logo/logo-with-text";
 import links from "@/data/links.json";
 import Link from "next/link";
-import PrimaryButton from "../common/buttons/primary";
+import PrimaryButton from "@/components/common/buttons/primary";
 import useMediaQuery from "@/hooks/use-media-query";
 import { useState } from "react";
 import styles from "@/styles/navbar.module.css";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/use-auth";
+import { Skeleton } from "@/components/ui/skeleton";
+import { authClient } from "@/lib/auth-client";
 
 
 export default function Navbar() {
     const isMobile = useMediaQuery("(max-width: 768px)");
     const [isActive, setIsActive] = useState(false);
+    const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
 
     const handleClick = () => {
         setIsActive(!isActive);
+    }
+
+    const loginButton = () => {
+
+        const handleLogin = () => {
+            authClient.signIn.social({
+                provider: "google",
+                callbackURL: "/dashboard",
+            });
+        }
+
+        if (isAuthLoading) return <Skeleton className="w-52 h-16 rounded-lg" />;
+
+        if (isAuthenticated) {
+            return (
+                <Link href="/dashboard">
+                    <PrimaryButton className="px-16">
+                        <span className="text-sm font-medium">Dashboard</span>
+                    </PrimaryButton>
+                </Link>
+            )
+        }
+        return (
+            <PrimaryButton className="px-16" onClick={handleLogin}>
+                <span className="text-sm font-medium">Login</span>
+            </PrimaryButton>
+        )
     }
 
     const menu = (
@@ -55,11 +86,7 @@ export default function Navbar() {
                 ))}
             </div>
             <div>
-                <Link href="/login">
-                    <PrimaryButton className="px-20">
-                        <span className="text-sm font-medium">Login</span>
-                    </PrimaryButton>
-                </Link>
+                {loginButton()}
             </div>
         </div>
     )
@@ -87,11 +114,7 @@ export default function Navbar() {
                         </Link>
                     ))}
                 </div>
-                <Link href="/login">
-                    <PrimaryButton className="px-20">
-                        <span className="text-sm font-medium">Login</span>
-                    </PrimaryButton>
-                </Link>
+                {loginButton()}
             </nav>
         </>
     );
