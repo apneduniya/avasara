@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Query, Depends
 from fastapi_restful.cbv import cbv
 
 from app.core.logging import logger
+from app.core.auth import get_current_user_id
 from app.models.core.pageable import PageRequestSchema
 from app.models.repository.chat import ChatSchema
 from app.service.chat.data import ChatService
@@ -27,17 +28,47 @@ class AgentController:
         self.pageable = PageRequestSchema(page=1, size=10, sort='created_at', direction='DESC')
 
     @agent_router.post("/ask-question", response_model=BackendAPIResponse[str])
-    async def ask_question(self, request: RequestAgentAskQuestion):
+    async def ask_question(
+        self,
+        request: RequestAgentAskQuestion,
+        authenticated_user_id: str = Depends(get_current_user_id)
+    ):
         """
         Ask a question to the agent.
+        
+        Requires authentication. Users can only ask questions for chats they own.
         """
-        logger.info(f"Agent question request received for chat_id: {request.chat_id}")
+        logger.info(f"Agent question request received for chat_id: {request.chat_id} from authenticated user: {authenticated_user_id}")
         logger.debug(f"Question content: {request.question[:100]}{'...' if len(request.question) > 100 else ''}")
         
         try:
-            # Get chat history
+            # Get chat history to verify ownership
             logger.debug(f"Retrieving chat history for chat_id: {request.chat_id}")
             chat_history = await self.chat_service.get_paged_chats_by_chat_id(request.chat_id, self.pageable)
+            
+            # Verify that the chat belongs to the authenticated user
+            # Check if any message in the chat history belongs to the user
+            # Note: chat_id in Telegram context might be the user's chat_id, so we verify via user_id
+            if chat_history.data:
+                # Get the user_id from the first message to verify ownership
+                # In Telegram, chat_id for private chats equals user_id
+                # But we should verify via the actual user_id field in messages
+                first_message_user_id = str(chat_history.data[0].user_id)
+                # Also check if chat_id matches authenticated_user_id (for Telegram private chats)
+                chat_id_str = str(request.chat_id)
+                
+                # Allow if chat_id matches user_id OR if any message belongs to the user
+                # This handles both Telegram private chats (chat_id = user_id) and group chats
+                if chat_id_str != authenticated_user_id and first_message_user_id != authenticated_user_id:
+                    # Check if authenticated_user_id appears in any message
+                    user_owns_chat = any(str(msg.user_id) == authenticated_user_id for msg in chat_history.data)
+                    if not user_owns_chat:
+                        logger.warning(f"User {authenticated_user_id} attempted to access chat {request.chat_id} they don't own")
+                        raise HTTPException(
+                            status_code=403,
+                            detail="You can only ask questions for your own chats"
+                        )
+            
             messages = generate_llm_message(chat_history.data)
             logger.debug(f"Generated {len(messages)} messages from chat history")
 
@@ -76,6 +107,8 @@ class AgentController:
             logger.info(f"Agent question processed successfully for chat_id: {request.chat_id}")
             
             return BackendAPIResponse(success=True, message="Question asked successfully", data=response.content)
+        except HTTPException:
+            raise
         except ValueError as e:
             logger.warning(f"Validation error in ask_question for chat_id {request.chat_id}: {e}")
             raise HTTPException(status_code=400, detail=str(e))

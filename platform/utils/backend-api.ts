@@ -1,6 +1,4 @@
-import axios from "axios";
-
-import { AxiosError, AxiosResponse } from "axios";
+import axios, { AxiosError, AxiosResponse } from "axios";
 import { ApiResponse, IApiCallParams } from "@/types/api";
 
 
@@ -15,7 +13,45 @@ const apiClient = axios.create({
     headers: {
         "Content-Type": "application/json",
     },
+    withCredentials: true, // Include cookies in cross-origin requests
 });
+
+// Add request interceptor to include session data in headers
+apiClient.interceptors.request.use(
+    async (config) => {
+        try {
+            // Get session token from server-side API route
+            // Better-auth stores tokens in HTTP-only cookies, so we need to get it server-side
+            const origin = typeof window !== 'undefined' ? window.location.origin : '';
+            const tokenResponse = await fetch(`${origin}/api/auth/get-session-token`, {
+                method: 'GET',
+                credentials: 'include', // Include cookies
+                cache: 'no-store',
+            });
+
+            if (tokenResponse.ok) {
+                const tokenData = await tokenResponse.json();
+                
+                if (tokenData.token) {
+                    config.headers.Authorization = `Bearer ${tokenData.token}`;
+                }
+                
+                if (tokenData.userId) {
+                    config.headers['X-User-ID'] = tokenData.userId;
+                }
+            }
+        } catch (error) {
+            // If session fetch fails, continue without auth headers
+            // Backend will handle authentication failure
+            console.debug('Failed to get session token for API request:', error);
+        }
+
+        return config;
+    },
+    (error) => {
+        return Promise.reject(error);
+    }
+);
 
 /**
  * Make an API request to avasara server/backend using the apiClient

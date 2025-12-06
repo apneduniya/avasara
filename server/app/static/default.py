@@ -1,11 +1,11 @@
 
 
 from app.types.llm import LLMModelType
-from app.static.llm import AnthropicModel
+from app.static.llm import OpenAIModel
 
 
 # Default LLM Model
-DEFAULT_LLM_MODEL: LLMModelType = AnthropicModel.CLAUDE_3_5_SONNET
+DEFAULT_LLM_MODEL: LLMModelType = OpenAIModel.GPT_4O_MINI
 
 
 # Default Embedding Configuration

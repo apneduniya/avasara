@@ -1,10 +1,11 @@
 from contextlib import asynccontextmanager
 
-from sqlalchemy import AsyncAdaptedQueuePool
+from sqlalchemy import AsyncAdaptedQueuePool, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine, AsyncSession
 
 from app.config.settings import config
 from app.models.core.base import BaseOrm
+from app.core.logging import logger
 import sqlalchemy as sa
 
 # Add stub for external Better Auth table so SQLAlchemy can resolve FKs at runtime
@@ -48,3 +49,20 @@ async def get_db_session() -> AsyncSession:  # type: ignore
 async def shutdown() -> None:
     if engine is not None:
         await engine.dispose()
+
+
+async def check_database_connection() -> bool:
+    """
+    Check if the database connection is available.
+    
+    Returns:
+        bool: True if database is accessible, False otherwise
+    """
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(text("SELECT 1"))
+        logger.info("Database connection check successful")
+        return True
+    except Exception as e:
+        logger.error(f"Database connection check failed: {e}")
+        return False

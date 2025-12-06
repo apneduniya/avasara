@@ -29,23 +29,42 @@ function AuthPageContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const inviteCode = searchParams.get("invite_code");
+    const redirectTo = searchParams.get("redirect_to");
 
     const [showSuccessAlert, setShowSuccessAlert] = useState(true);
     const isInviteCodeValid = inviteCode === "123456";
-    const showOnboarding = isAuthenticated;
+    const showOnboarding = isAuthenticated && !isOnboardingCompleted;
+
+    // Redirect already logged-in users who have completed onboarding
+    useEffect(() => {
+        if (isLoading) return;
+        
+        if (isAuthenticated && isOnboardingCompleted) {
+            // User is already logged in and onboarded, redirect to dashboard or redirect_to
+            const destination = redirectTo || "/dashboard";
+            router.push(destination);
+            return;
+        }
+    }, [isAuthenticated, isOnboardingCompleted, isLoading, router, redirectTo]);
 
     // Redirect to dashboard after onboarding is completed
     useEffect(() => {
         if (!isOnboardingCompleted) return;
         
         const timeoutId = setTimeout(() => {
-            router.push("/dashboard");
+            const destination = redirectTo || "/dashboard";
+            router.push(destination);
         }, 1000);
 
         return () => clearTimeout(timeoutId);
-    }, [isOnboardingCompleted, router]);
+    }, [isOnboardingCompleted, router, redirectTo]);
 
     if (isLoading) return <Loading description="Verifying authentication" />;
+
+    // If user is already authenticated and onboarded, show loading while redirecting
+    if (isAuthenticated && isOnboardingCompleted) {
+        return <Loading description="Redirecting to dashboard" />;
+    }
 
     if ((!showOnboarding && !isOnboardingCompleted) && (!inviteCode || inviteCode.length === 0 || !isInviteCodeValid)) {
         return (

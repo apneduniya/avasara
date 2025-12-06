@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Query, Depends
 from fastapi_restful.cbv import cbv
 
 from app.core.logging import logger
+from app.core.auth import get_current_user_id
 from app.schemas.invite_code import (
     CreateInviteCodeRequest,
     ValidateInviteCodeRequest,
@@ -30,22 +31,22 @@ class InviteCodeController:
     async def create_invite_code(
         self,
         request: CreateInviteCodeRequest,
-        created_by_id: str = Query(..., description="User ID creating the invite code")
+        authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
         Create a new invite code.
         
-        Anyone can create an invite code. The code will be generated and returned.
+        Requires authentication. Users can only create invite codes for themselves.
         """
-        logger.info(f"Creating invite code for user: {created_by_id}")
+        logger.info(f"Creating invite code for authenticated user: {authenticated_user_id}")
         
         try:
             invite_code = await self.invite_code_service.create_invite_code(
-                created_by_id=created_by_id,
+                created_by_id=authenticated_user_id,
                 request=request
             )
             
-            logger.info(f"Successfully created invite code for user: {created_by_id}")
+            logger.info(f"Successfully created invite code for user: {authenticated_user_id}")
             
             return BackendAPIResponse[InviteCodeResponse](
                 success=True,
@@ -53,7 +54,7 @@ class InviteCodeController:
                 data=invite_code
             )
         except Exception as e:
-            logger.error(f"Error creating invite code for user {created_by_id}: {e}", exc_info=True)
+            logger.error(f"Error creating invite code for user {authenticated_user_id}: {e}", exc_info=True)
             raise HTTPException(
                 status_code=500,
                 detail=f"Error creating invite code: {e}"
@@ -113,17 +114,19 @@ class InviteCodeController:
     )
     async def get_my_invite_codes(
         self,
-        created_by_id: str = Query(..., description="User ID to get invite codes for")
+        authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
-        Get all invite codes created by a user.
+        Get all invite codes created by the authenticated user.
+        
+        Requires authentication. Users can only see their own invite codes.
         """
-        logger.info(f"Getting invite codes for user: {created_by_id}")
+        logger.info(f"Getting invite codes for authenticated user: {authenticated_user_id}")
         
         try:
-            invite_codes = await self.invite_code_service.get_invite_codes_by_creator(created_by_id)
+            invite_codes = await self.invite_code_service.get_invite_codes_by_creator(authenticated_user_id)
             
-            logger.info(f"Found {len(invite_codes)} invite codes for user: {created_by_id}")
+            logger.info(f"Found {len(invite_codes)} invite codes for user: {authenticated_user_id}")
             
             return BackendAPIResponse[List[InviteCodeSchema]](
                 success=True,
@@ -131,7 +134,7 @@ class InviteCodeController:
                 data=invite_codes
             )
         except Exception as e:
-            logger.error(f"Error getting invite codes for user {created_by_id}: {e}", exc_info=True)
+            logger.error(f"Error getting invite codes for user {authenticated_user_id}: {e}", exc_info=True)
             raise HTTPException(
                 status_code=500,
                 detail=f"Error retrieving invite codes: {e}"
@@ -142,16 +145,21 @@ class InviteCodeController:
         response_model=BackendAPIResponse[dict],
         status_code=200
     )
-    async def revoke_invite_code(self, invite_code_id: str):
+    async def revoke_invite_code(
+        self,
+        invite_code_id: str,
+        authenticated_user_id: str = Depends(get_current_user_id)
+    ):
         """
         Revoke an invite code.
         
+        Requires authentication. Users can only revoke their own invite codes.
         This will mark the code as revoked, preventing future use.
         """
-        logger.info(f"Revoking invite code: {invite_code_id}")
+        logger.info(f"Revoking invite code: {invite_code_id} by authenticated user: {authenticated_user_id}")
         
         try:
-            success = await self.invite_code_service.revoke_invite_code(invite_code_id)
+            success = await self.invite_code_service.revoke_invite_code(invite_code_id, authenticated_user_id)
             
             if success:
                 logger.info(f"Successfully revoked invite code: {invite_code_id}")

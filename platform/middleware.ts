@@ -25,10 +25,41 @@ export async function middleware(req: NextRequest) {
             return NextResponse.redirect(url);
         }
 
+        // Get session token from API route (runs in Node.js runtime, not Edge)
+        let authHeader = "";
+        try {
+            const tokenRes = await fetch(`${origin}/api/auth/get-session-token`, {
+                headers: { cookie: req.headers.get("cookie") || "" },
+                cache: "no-store",
+            });
+            
+            if (tokenRes.ok) {
+                const tokenData = await tokenRes.json();
+                if (tokenData?.token) {
+                    authHeader = `Bearer ${tokenData.token}`;
+                }
+            }
+        } catch (error) {
+            console.debug("Failed to get session token in middleware:", error);
+        }
+
         // Check onboarding status via external backend
         const base = process.env.NEXT_PUBLIC_API_BASE_URL || "";
         const url = `${base}${BackendApiEndpoint.USERS_ONBOARDING_STATUS}?user_id=${encodeURIComponent(userId)}`;
-        const onboardingRes = await fetch(url, { cache: "no-store" });
+        
+        const headers: HeadersInit = {
+            "Content-Type": "application/json",
+        };
+        
+        if (authHeader) {
+            headers["Authorization"] = authHeader;
+        }
+        
+        const onboardingRes = await fetch(url, {
+            headers,
+            cache: "no-store",
+        });
+        
         if (!onboardingRes.ok) throw new Error("Failed to fetch onboarding status");
         const onboardingJson = await onboardingRes.json();
         const isOnboarded = Boolean(onboardingJson?.data);

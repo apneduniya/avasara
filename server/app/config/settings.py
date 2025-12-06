@@ -50,6 +50,9 @@ class Config(BaseSettings):
 
     # Frontend Configuration
     FRONTEND_URL: str
+    
+    # Platform Configuration (Next.js app with better-auth)
+    PLATFORM_URL: str = "http://localhost:3000"  # URL of the Next.js platform app
 
     # APScheduler Configuration
     APSCHEDULER_RUN_ON_STARTUP: bool = False # Run immediately once on startup (Default: False)

@@ -3,6 +3,8 @@ import secrets
 from datetime import datetime
 from typing import Optional, List
 
+from fastapi import HTTPException
+
 from app.core.logging import logger
 from app.repository.invite_code import InviteCodeRepository
 from app.schemas.invite_code import (
@@ -196,17 +198,53 @@ class InviteCodeService:
         logger.debug(f"Found {len(invite_codes)} invite codes for creator: {created_by_id}")
         return invite_codes
     
-    async def revoke_invite_code(self, invite_code_id: str) -> bool:
+    async def get_invite_code_by_id(self, invite_code_id: str) -> Optional[InviteCodeSchema]:
         """
-        Revoke an invite code.
+        Get an invite code by its ID.
         
         Args:
             invite_code_id (str): The UUID of the invite code
             
         Returns:
-            bool: True if revoked successfully, False otherwise
+            Optional[InviteCodeSchema]: The invite code if found, None otherwise
         """
-        logger.info(f"Revoking invite code: {invite_code_id}")
+        logger.debug(f"Getting invite code by ID: {invite_code_id}")
+        
+        invite_code_orm = await self.invite_code_repository.get_by_id(invite_code_id)
+        
+        if not invite_code_orm:
+            return None
+        
+        return InviteCodeSchema.from_orm_entity(invite_code_orm)
+    
+    async def revoke_invite_code(self, invite_code_id: str, user_id: str) -> bool:
+        """
+        Revoke an invite code.
+        
+        Args:
+            invite_code_id (str): The UUID of the invite code
+            user_id (str): The user ID attempting to revoke (must be the creator)
+            
+        Returns:
+            bool: True if revoked successfully, False otherwise
+            
+        Raises:
+            HTTPException: If the user is not the creator of the invite code
+        """
+        logger.info(f"Revoking invite code: {invite_code_id} by user: {user_id}")
+        
+        # First verify ownership
+        invite_code = await self.get_invite_code_by_id(invite_code_id)
+        if not invite_code:
+            logger.warning(f"Invite code not found: {invite_code_id}")
+            return False
+        
+        if invite_code.created_by_id != user_id:
+            logger.warning(f"User {user_id} attempted to revoke invite code {invite_code_id} created by {invite_code.created_by_id}")
+            raise HTTPException(
+                status_code=403,
+                detail="You can only revoke your own invite codes"
+            )
         
         result = await self.invite_code_repository.revoke(invite_code_id)
         
