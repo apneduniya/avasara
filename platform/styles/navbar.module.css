@@ -1,0 +1,50 @@
+.mobileHam {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 400ms;
+  -moz-user-select: none;
+  -webkit-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  position: relative;
+  z-index: 99999;
+}
+
+.mobileHamActive {
+  transform: rotate(45deg);
+  position: fixed;
+  top: 1.5rem;
+  right: 1.5rem;
+}
+
+.mobileHamRotate180.mobileHamActive {
+  transform: rotate(180deg);
+}
+
+.mobileHamLine {
+  fill: none;
+  transition: stroke-dasharray 400ms, stroke-dashoffset 400ms;
+  stroke: var(--foreground);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+/* Styles for ham1 variant - top line */
+.mobileHam1 .mobileHamTop {
+  stroke-dasharray: 40 139;
+}
+
+/* Styles for ham1 variant - bottom line */
+.mobileHam1 .mobileHamBottom {
+  stroke-dasharray: 40 180;
+}
+
+/* Active state for ham1 - top line */
+.mobileHam1.mobileHamActive .mobileHamTop {
+  stroke-dashoffset: -98px;
+}
+
+/* Active state for ham1 - bottom line */
+.mobileHam1.mobileHamActive .mobileHamBottom {
+  stroke-dashoffset: -138px;
+}

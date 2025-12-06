@@ -1,6 +1,6 @@
 import LogoWithText from "@/components/common/logo/logo-with-text";
 import basicInfo from "@/data/basic.json";
-import footerLinks from "@/data/footer-links.json";
+import links from "@/data/links.json";
 import Link from "next/link";
 
 export default function Footer() {
@@ -22,7 +22,7 @@ export default function Footer() {
                     <div>
                         <h3 className="font-semibold text-gray-900 mb-4">Quick Links</h3>
                         <ul className="space-y-2">
-                            {footerLinks.quickLinks.map((link, index) => (
+                            {links.quickLinks.map((link, index) => (
                                 <li key={index}>
                                     <Link
                                         href={link.href}
@@ -39,7 +39,7 @@ export default function Footer() {
                     <div>
                         <h3 className="font-semibold text-gray-900 mb-4">Connect</h3>
                         <ul className="space-y-2">
-                            {footerLinks.connectLinks.map((link, index) => (
+                            {links.connectLinks.map((link, index) => (
                                 <li key={index}>
                                     <Link
                                         href={link.href}
