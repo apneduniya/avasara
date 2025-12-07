@@ -6,7 +6,7 @@ import { ProfessionalStatus, KeySkill } from "@/types/default";
 
 
 interface IBackendOnboardingData {
-    user_id: string;
+    user_id?: string;
     full_name: string;
     email: string;
     professional_status: ProfessionalStatus;

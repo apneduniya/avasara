@@ -45,7 +45,7 @@ export async function middleware(req: NextRequest) {
 
         // Check onboarding status via external backend
         const base = process.env.NEXT_PUBLIC_API_BASE_URL || "";
-        const url = `${base}${BackendApiEndpoint.USERS_ONBOARDING_STATUS}?user_id=${encodeURIComponent(userId)}`;
+        const url = `${base}${BackendApiEndpoint.USERS_ONBOARDING_STATUS}`;
         
         const headers: HeadersInit = {
             "Content-Type": "application/json",

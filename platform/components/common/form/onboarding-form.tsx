@@ -121,7 +121,6 @@ export default function OnboardingForm({ user_id, full_name, email, invited_by_u
             };
 
             const response = await onboardingService.submitOnboarding({
-                user_id: user_id,
                 full_name: full_name,
                 email: email,
                 professional_status: mapRoleToBackend(data.role) as unknown as ProfessionalStatus,

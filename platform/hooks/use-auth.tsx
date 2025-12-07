@@ -40,7 +40,7 @@ export function useAuth() {
         queryKey: authKeys.profile(userId!),
         queryFn: async () => {
             if (!userId) throw new Error('User not authenticated');
-            const response = await usersService.getUserProfile(userId);
+            const response = await usersService.getUserProfile();
             // If backend doesn't have a profile yet (404 or similar), return null instead of throwing
             return response.success ? response.data : null;
         },
@@ -80,7 +80,7 @@ export function useAuth() {
     const updateProfileMutation = useMutation({
         mutationFn: async (data: Partial<BackendUserProfile>) => {
             if (!userId) throw new Error('User not authenticated');
-            const response = await usersService.updateUserProfile(userId, data);
+            const response = await usersService.updateUserProfile(data);
             if (!response.success) throw new Error(response.error);
             return response.data;
         },

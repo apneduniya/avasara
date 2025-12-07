@@ -6,16 +6,14 @@ import { BackendUserProfile } from "@/types/users";
 
 export class UsersService {
     /**
-     * Get complete user profile from backend
+     * Get complete user profile from backend for the authenticated user.
+     * No user_id parameter needed - backend uses authenticated user from token.
      */
-    async getUserProfile(userId: string): Promise<ApiResponse<BackendUserProfile>> {
+    async getUserProfile(): Promise<ApiResponse<BackendUserProfile>> {
         try {
             const response = await callBackendApi({ 
                 method: "GET", 
-                endpoint: BackendApiEndpoint.USERS_PROFILE,
-                params: {
-                    user_id: userId
-                }
+                endpoint: BackendApiEndpoint.USERS_PROFILE
             });
 
             if (!response.success) {
@@ -37,16 +35,14 @@ export class UsersService {
     }
 
     /**
-     * Update user profile
+     * Update user profile for the authenticated user.
+     * No user_id parameter needed - backend uses authenticated user from token.
      */
-    async updateUserProfile(userId: string, data: Partial<BackendUserProfile>): Promise<ApiResponse<BackendUserProfile>> {
+    async updateUserProfile(data: Partial<BackendUserProfile>): Promise<ApiResponse<BackendUserProfile>> {
         try {
             const response = await callBackendApi({ 
                 method: "PUT", 
                 endpoint: BackendApiEndpoint.USERS_PROFILE,
-                params: {
-                    user_id: userId
-                },
                 data
             });
 

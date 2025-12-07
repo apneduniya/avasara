@@ -79,26 +79,23 @@ class UsersProfileController:
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
-        User onboarding
+        User onboarding for the authenticated user.
         
-        Requires authentication. The authenticated user must match the user_id in the request.
+        Requires authentication. Uses the authenticated user's ID, ignoring user_id in request body.
         """
-        logger.info(f"Received user onboarding request for user_id: {user_data.user_id} from authenticated user: {authenticated_user_id}")
+        logger.info(f"Received user onboarding request from authenticated user: {authenticated_user_id}")
         
-        # Verify that the authenticated user matches the user_id in the request
-        if authenticated_user_id != user_data.user_id:
-            logger.warning(f"User ID mismatch: authenticated={authenticated_user_id}, request={user_data.user_id}")
-            raise HTTPException(
-                status_code=403, 
-                detail="You can only create a profile for yourself"
-            )
+        # Use authenticated_user_id instead of user_data.user_id for security
+        # Optionally validate that they match if user_id is provided in body
+        if user_data.user_id and authenticated_user_id != user_data.user_id:
+            logger.warning(f"User ID mismatch: authenticated={authenticated_user_id}, request={user_data.user_id}. Using authenticated user ID.")
         
         logger.debug(f"User data: {user_data}")
         
         try:
             data = UserProfileSchema(
                 full_name=user_data.full_name,
-                user_id=user_data.user_id,
+                user_id=authenticated_user_id,  # Use authenticated user ID
                 email=user_data.email,
                 key_skills=user_data.key_skills,
                 professional_status=user_data.professional_status,
@@ -108,7 +105,7 @@ class UsersProfileController:
             await self.users_profile_service.create_user_profile(data)
             return BackendAPIResponse(success=True, message="User onboarding successful")
         except UserProfileAlreadyExistsError:
-            logger.warning(f"User profile already exists for user_id: {user_data.user_id}")
+            logger.warning(f"User profile already exists for user_id: {authenticated_user_id}")
             raise HTTPException(status_code=400, detail="User profile already exists")
         except Exception as e:
             logger.error(f"Error onboarding user: {e}", exc_info=True)
@@ -117,53 +114,35 @@ class UsersProfileController:
     @users_profile_router.get('/onboarding-status', response_model=BackendAPIResponse[bool], status_code=200)
     async def has_onboarding_completed(
         self, 
-        user_id: str = Query(..., description="User ID"),
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
-        Check if the user has completed onboarding.
+        Check if the authenticated user has completed onboarding.
         
-        Requires authentication. Users can only check their own onboarding status.
+        Requires authentication. Returns the onboarding status for the authenticated user.
         """
-        logger.info(f"Checking if user has completed onboarding for user_id: {user_id} from authenticated user: {authenticated_user_id}")
-        
-        # Verify that the authenticated user matches the requested user_id
-        if authenticated_user_id != user_id:
-            logger.warning(f"User ID mismatch: authenticated={authenticated_user_id}, request={user_id}")
-            raise HTTPException(
-                status_code=403,
-                detail="You can only check your own onboarding status"
-            )
+        logger.info(f"Checking onboarding status for authenticated user: {authenticated_user_id}")
 
-        data = await self.users_profile_service.onboarding_status(user_id)
-        return BackendAPIResponse(success=True, message="User onboarding completed", data=data)
+        data = await self.users_profile_service.onboarding_status(authenticated_user_id)
+        return BackendAPIResponse(success=True, message="User onboarding status retrieved", data=data)
 
     @users_profile_router.get('/profile', response_model=BackendAPIResponse[UserProfileSchema], status_code=200)
     async def get_user_profile(
         self, 
-        user_id: str = Query(..., description="User ID"),
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
-        Get user profile.
+        Get the authenticated user's profile.
         
-        Requires authentication. Users can only access their own profile.
+        Requires authentication. Returns the profile for the authenticated user.
         """
-        logger.info(f"Getting user profile for user_id: {user_id} from authenticated user: {authenticated_user_id}")
-        
-        # Verify that the authenticated user matches the requested user_id
-        if authenticated_user_id != user_id:
-            logger.warning(f"User ID mismatch: authenticated={authenticated_user_id}, request={user_id}")
-            raise HTTPException(
-                status_code=403,
-                detail="You can only access your own profile"
-            )
+        logger.info(f"Getting user profile for authenticated user: {authenticated_user_id}")
         
         try:
-            data = await self.users_profile_service.get_user_profile(user_id)
+            data = await self.users_profile_service.get_user_profile(authenticated_user_id)
             return BackendAPIResponse(success=True, message="User profile fetched successfully", data=data)
         except UserProfileNotFoundError:
-            logger.warning(f"User profile not found for user_id: {user_id}")
+            logger.warning(f"User profile not found for user_id: {authenticated_user_id}")
             raise HTTPException(status_code=404, detail="User profile not found")
         except Exception as e:
             logger.error(f"Error getting user profile: {e}", exc_info=True)
@@ -176,44 +155,31 @@ class UsersProfileController:
     )
     async def get_invited_users(
         self,
-        inviter_user_id: str = Query(..., description="User ID of the person who invited others"),
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
-        Get all users invited by a specific user.
+        Get all users invited by the authenticated user.
         
-        Requires authentication. Users can only see their own invited users.
+        Requires authentication. Returns the list of users invited by the authenticated user.
         
         Useful for:
         - Campaign tracking (checking if user has invited X users for rewards)
         - Displaying referral list
         - Analytics
         """
-        logger.info(f"Getting invited users for inviter: {inviter_user_id} from authenticated user: {authenticated_user_id}")
-        
-        # Verify that the authenticated user matches the inviter_user_id
-        if authenticated_user_id != inviter_user_id:
-            logger.warning(f"User ID mismatch: authenticated={authenticated_user_id}, request={inviter_user_id}")
-            raise HTTPException(
-                status_code=403,
-                detail="You can only view your own invited users"
-            )
-        
-        if not inviter_user_id or not inviter_user_id.strip():
-            logger.warning("Empty inviter_user_id provided")
-            raise HTTPException(status_code=400, detail="Inviter user ID cannot be empty")
+        logger.info(f"Getting invited users for authenticated user: {authenticated_user_id}")
         
         try:
-            invited_users = await self.users_profile_service.get_invited_users(inviter_user_id)
+            invited_users = await self.users_profile_service.get_invited_users(authenticated_user_id)
             
-            logger.info(f"Successfully retrieved {len(invited_users)} invited users for {inviter_user_id}")
+            logger.info(f"Successfully retrieved {len(invited_users)} invited users for {authenticated_user_id}")
             return BackendAPIResponse[List[UserProfileSchema]](
                 success=True,
                 message=f"Found {len(invited_users)} invited users",
                 data=invited_users
             )
         except Exception as e:
-            logger.error(f"Error getting invited users for inviter {inviter_user_id}: {e}", exc_info=True)
+            logger.error(f"Error getting invited users for user {authenticated_user_id}: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=f"Error retrieving invited users: {e}")
     
     @users_profile_router.get(
@@ -223,42 +189,29 @@ class UsersProfileController:
     )
     async def count_invited_users(
         self,
-        inviter_user_id: str = Query(..., description="User ID of the person who invited others"),
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
-        Count how many users a specific user has invited.
+        Count how many users the authenticated user has invited.
         
-        Requires authentication. Users can only count their own invited users.
+        Requires authentication. Returns the count of users invited by the authenticated user.
         
         Useful for:
         - Campaign rewards (e.g., "Invite 5 users to get free pro version")
         - Quick referral statistics
         - Progress tracking
         """
-        logger.info(f"Counting invited users for inviter: {inviter_user_id} from authenticated user: {authenticated_user_id}")
-        
-        # Verify that the authenticated user matches the inviter_user_id
-        if authenticated_user_id != inviter_user_id:
-            logger.warning(f"User ID mismatch: authenticated={authenticated_user_id}, request={inviter_user_id}")
-            raise HTTPException(
-                status_code=403,
-                detail="You can only count your own invited users"
-            )
-        
-        if not inviter_user_id or not inviter_user_id.strip():
-            logger.warning("Empty inviter_user_id provided")
-            raise HTTPException(status_code=400, detail="Inviter user ID cannot be empty")
+        logger.info(f"Counting invited users for authenticated user: {authenticated_user_id}")
         
         try:
-            count = await self.users_profile_service.count_invited_users(inviter_user_id)
+            count = await self.users_profile_service.count_invited_users(authenticated_user_id)
             
-            logger.info(f"User {inviter_user_id} has invited {count} users")
+            logger.info(f"User {authenticated_user_id} has invited {count} users")
             return BackendAPIResponse[int](
                 success=True,
                 message=f"User has invited {count} users",
                 data=count
             )
         except Exception as e:
-            logger.error(f"Error counting invited users for inviter {inviter_user_id}: {e}", exc_info=True)
+            logger.error(f"Error counting invited users for user {authenticated_user_id}: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=f"Error counting invited users: {e}")
