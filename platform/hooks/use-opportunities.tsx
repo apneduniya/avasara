@@ -31,7 +31,7 @@ export function useOpportunitiesForYou(userId: string, paginationParams: IPagina
         queryKey: opportunitiesKeys.forYou(userId, paginationParams),
         queryFn: async () => {
             if (!userId) throw new Error('User ID is required');
-            const response = await opportunitiesService.forYou({ userId, paginationParams });
+            const response = await opportunitiesService.forYou(paginationParams);
             if (!response.success) throw new Error(response.error);
             return response.data;
         },

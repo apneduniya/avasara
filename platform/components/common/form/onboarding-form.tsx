@@ -9,6 +9,7 @@ import SelectableOption from "@/components/common/form/option/selectable-option"
 import { AVAILABLE_DELIVERY_CHANNELS, AVAILABLE_KEY_SKILLS, PROFESSIONAL_STATUS } from "@/data/default";
 import { ProfessionalStatus, KeySkill, DeliveryChannel } from "@/types/default";
 import { OnboardingService } from "@/services/onboarding";
+import { InviteCodeService } from "@/services/invite-code";
 import PrimaryButton from "@/components/common/buttons/primary";
 import { cn } from "@/lib/utils";
 import MicroCopy from "../micro-copy";
@@ -46,6 +47,7 @@ export default function OnboardingForm({ user_id, full_name, email, invited_by_u
     });
 
     const onboardingService = new OnboardingService();
+    const inviteCodeService = new InviteCodeService();
 
     const {
         handleSubmit,
@@ -103,27 +105,27 @@ export default function OnboardingForm({ user_id, full_name, email, invited_by_u
             setSubmitError(null);
             setTouchedFields({ role: true, keySkills: true, deliveryChannels: true });
 
-            const mapRoleToBackend = (role: ProfessionalStatus): 'student' | 'professional' | 'freelancer' | 'entrepreneur' | 'other' => {
+            const mapRoleToBackend = (role: ProfessionalStatus): 'student' | 'employed' | 'freelancer' | 'intern' | 'indie hacker' | 'other' => {
                 switch (role) {
                     case 'student':
-                        return 'student';
+                        return 'student' as const;
                     case 'employed':
-                        return 'professional';
+                        return 'employed' as const;
                     case 'freelancer':
-                        return 'freelancer';
+                        return 'freelancer' as const;
                     case 'intern':
-                        return 'student';
+                        return 'intern' as const;
                     case 'indie_hacker':
-                        return 'entrepreneur';
+                        return 'indie hacker' as const;  // Backend expects space, not underscore
                     default:
-                        return 'other';
+                        return 'other' as const;
                 }
             };
 
             const response = await onboardingService.submitOnboarding({
                 full_name: full_name,
                 email: email,
-                professional_status: mapRoleToBackend(data.role) as unknown as ProfessionalStatus,
+                professional_status: mapRoleToBackend(data.role),
                 key_skills: data.keySkills,
                 delivery_channel: {
                     is_telegram: data.deliveryChannels.includes("Telegram"),
@@ -138,13 +140,26 @@ export default function OnboardingForm({ user_id, full_name, email, invited_by_u
                 return;
             }
 
-            // Invalidate the cached profile so it refetches with fresh data
-            await queryClient.invalidateQueries({ queryKey: authKeys.profile(user_id) });
-
-            // Clean up localStorage after successful onboarding
+            // Redeem invite code if one was used (only after successful onboarding)
             if (typeof window !== 'undefined') {
+                const storedInviteCode = localStorage.getItem('invite_code');
+                if (storedInviteCode) {
+                    try {
+                        await inviteCodeService.redeemInviteCode(storedInviteCode, email);
+                        console.log("Invite code redeemed successfully after onboarding");
+                    } catch (error) {
+                        // Log but don't fail onboarding if redemption fails
+                        console.error("Failed to redeem invite code after onboarding:", error);
+                    }
+                    // Clean up stored invite code
+                    localStorage.removeItem('invite_code');
+                }
+                // Clean up inviter_user_id
                 localStorage.removeItem('inviter_user_id');
             }
+
+            // Invalidate the cached profile so it refetches with fresh data
+            await queryClient.invalidateQueries({ queryKey: authKeys.profile(user_id) });
 
             router.push("/auth");
         } catch (error) {

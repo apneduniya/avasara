@@ -155,7 +155,7 @@ class RequestUserOnboarding(BaseModel):
     """
     Request user onboarding
     """
-    user_id: str
+    user_id: Optional[str] = None 
     full_name: str
     email: str
     professional_status: Literal["student", "employed", "freelancer", "intern", "indie hacker", "other"]

@@ -97,7 +97,16 @@ class CreateInviteCodeRequest(BaseModel):
 
 class ValidateInviteCodeRequest(BaseModel):
     """
-    Request schema for validating/redeeming an invite code.
+    Request schema for validating or redeeming an invite code.
+    """
+    code: str
+    email: t.Optional[str] = None  # Optional: if code is email-restricted, provide email
+
+
+class RedeemInviteCodeRequest(BaseModel):
+    """
+    Request schema for redeeming an invite code.
+    Same as ValidateInviteCodeRequest, but semantically different.
     """
     code: str
     email: t.Optional[str] = None  # Optional: if code is email-restricted, provide email

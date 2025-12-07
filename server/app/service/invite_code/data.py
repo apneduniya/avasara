@@ -116,12 +116,15 @@ class InviteCodeService:
             metadata=request.metadata,
         )
     
-    async def validate_and_redeem(
+    async def validate_invite_code(
         self,
         request: ValidateInviteCodeRequest
     ) -> tuple[bool, Optional[str], Optional[str]]:
         """
-        Validate and redeem an invite code.
+        Validate an invite code without redeeming it.
+        
+        This only checks if the code is valid, but does NOT increment usage count.
+        Use this when user first visits with an invite code to check if it's valid.
         
         Args:
             request (ValidateInviteCodeRequest): Validation request with code and optional email
@@ -130,9 +133,9 @@ class InviteCodeService:
             tuple[bool, Optional[str], Optional[str]]: (is_valid, error_message, inviter_user_id)
             - is_valid: Whether the code is valid
             - error_message: Error message if invalid, None if valid
-            - inviter_user_id: The user_id of the person who created the invite code (for recording who invited them)
+            - inviter_user_id: The user_id of the person who created the invite code
         """
-        logger.info(f"Validating invite code: {request.code[:10]}...")
+        logger.info(f"Validating invite code (without redeeming): {request.code[:10]}...")
         
         # Hash the provided code
         code_hash = self._hash_code(request.code)
@@ -168,11 +171,49 @@ class InviteCodeService:
                 logger.warning(f"Email mismatch for invite code: {invite_code_orm.id}")
                 return False, "This invite code is restricted to a different email", None
         
-        # All checks passed - redeem the code
-        await self.invite_code_repository.increment_used_count(str(invite_code_orm.id))
-        
-        # Return the inviter's user_id (created_by_id) so it can be recorded in the user profile
+        # All checks passed - code is valid
         inviter_user_id = invite_code_orm.created_by_id
+        
+        logger.info(f"Invite code is valid (not redeemed): {invite_code_orm.id}, inviter: {inviter_user_id}")
+        return True, None, inviter_user_id
+    
+    async def redeem_invite_code(
+        self,
+        request: ValidateInviteCodeRequest
+    ) -> tuple[bool, Optional[str], Optional[str]]:
+        """
+        Redeem an invite code (increment usage count).
+        
+        This should be called when the user actually completes registration/onboarding.
+        First validates the code, then redeems it if valid.
+        
+        Args:
+            request (ValidateInviteCodeRequest): Redemption request with code and optional email
+            
+        Returns:
+            tuple[bool, Optional[str], Optional[str]]: (is_valid, error_message, inviter_user_id)
+            - is_valid: Whether the code was successfully redeemed
+            - error_message: Error message if redemption failed, None if successful
+            - inviter_user_id: The user_id of the person who created the invite code
+        """
+        logger.info(f"Redeeming invite code: {request.code[:10]}...")
+        
+        # First validate the code
+        is_valid, error_message, inviter_user_id = await self.validate_invite_code(request)
+        
+        if not is_valid:
+            return False, error_message, None
+        
+        # Code is valid - now redeem it (increment usage count)
+        code_hash = self._hash_code(request.code)
+        invite_code_orm = await self.invite_code_repository.get_by_code_hash(code_hash)
+        
+        if not invite_code_orm:
+            logger.error(f"Invite code not found during redemption (should not happen): {request.code[:10]}...")
+            return False, "Invite code not found", None
+        
+        # Increment usage count
+        await self.invite_code_repository.increment_used_count(str(invite_code_orm.id))
         
         logger.info(f"Successfully redeemed invite code: {invite_code_orm.id}, inviter: {inviter_user_id}")
         return True, None, inviter_user_id

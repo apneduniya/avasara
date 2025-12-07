@@ -15,11 +15,6 @@ export type MockOpportunity = {
     created_at: Date;
 };
 
-interface IForYouParams {
-    userId: string;
-    paginationParams: IPaginationParams;
-}
-
 export class OpportunitiesService {
     async getRealtimeOpportunities(): Promise<ApiResponse<MockOpportunity[]>> {
         const mockData: MockOpportunity[] = [
@@ -63,13 +58,12 @@ export class OpportunitiesService {
         return buildApiResponse({ success: true, data: mockData });
     }
 
-    async forYou({ userId, paginationParams }: IForYouParams): Promise<ApiResponse<PageResponse<IOpportunity>>> {
+    async forYou(paginationParams: IPaginationParams): Promise<ApiResponse<PageResponse<IOpportunity>>> {
         try {
             const response: ApiResponse<PageResponse<IOpportunity>> = await callBackendApi({
                 endpoint: BackendApiEndpoint.OPPORTUNITIES_FOR_YOU,
                 method: "GET",
                 params: {
-                    user_id: userId,
                     page: paginationParams.page?.toString() || "1",
                     size: paginationParams.size?.toString() || "25",
                     sort: paginationParams.sort?.toString() || "created_at",

@@ -67,27 +67,30 @@ class InviteCodeController:
     )
     async def validate_invite_code(self, request: ValidateInviteCodeRequest):
         """
-        Validate and redeem an invite code.
+        Validate an invite code
         
-        This will check:
+        This endpoint only checks if the code is valid. It does NOT increment usage count.
+        Use this when user first visits with an invite code to check validity.
+        
+        Checks:
         - Code validity
         - Expiration
         - Usage limits
         - Email restrictions (if applicable)
         - Revocation status
         
-        If valid, the code's usage count will be incremented.
+        The code will NOT be redeemed until /redeem is called.
         """
-        logger.info(f"Validating invite code: {request.code[:10]}...")
+        logger.info(f"Validating invite code (without redeeming): {request.code[:10]}...")
         
         try:
-            is_valid, error_message, inviter_user_id = await self.invite_code_service.validate_and_redeem(request)
+            is_valid, error_message, inviter_user_id = await self.invite_code_service.validate_invite_code(request)
             
             if is_valid:
                 logger.info(f"Invite code validation successful, inviter: {inviter_user_id}")
                 return BackendAPIResponse[dict](
                     success=True,
-                    message="Invite code is valid and has been redeemed",
+                    message="Invite code is valid",
                     data={
                         "valid": True,
                         "inviter_user_id": inviter_user_id  # Return inviter so frontend can record it during onboarding
@@ -105,6 +108,55 @@ class InviteCodeController:
             raise HTTPException(
                 status_code=500,
                 detail=f"Error validating invite code: {e}"
+            )
+    
+    @invite_code_router.post(
+        "/redeem",
+        response_model=BackendAPIResponse[dict],
+        status_code=200
+    )
+    async def redeem_invite_code(self, request: ValidateInviteCodeRequest):
+        """
+        Redeem an invite code (increment usage count).
+        
+        This endpoint validates the code and then redeems it by incrementing the usage count.
+        Call this when the user actually completes registration/onboarding.
+        
+        This will:
+        - Validate the code (check expiration, usage limits, etc.)
+        - Increment the usage count
+        - Return the inviter_user_id for recording
+        
+        Use this after the user has successfully registered/onboarded.
+        """
+        logger.info(f"Redeeming invite code: {request.code[:10]}...")
+        
+        try:
+            is_valid, error_message, inviter_user_id = await self.invite_code_service.redeem_invite_code(request)
+            
+            if is_valid:
+                logger.info(f"Invite code redemption successful, inviter: {inviter_user_id}")
+                return BackendAPIResponse[dict](
+                    success=True,
+                    message="Invite code has been redeemed successfully",
+                    data={
+                        "valid": True,
+                        "redeemed": True,
+                        "inviter_user_id": inviter_user_id
+                    }
+                )
+            else:
+                logger.warning(f"Invite code redemption failed: {error_message}")
+                return BackendAPIResponse[dict](
+                    success=False,
+                    message=error_message or "Failed to redeem invite code",
+                    data={"valid": False, "redeemed": False, "error": error_message}
+                )
+        except Exception as e:
+            logger.error(f"Error redeeming invite code: {e}", exc_info=True)
+            raise HTTPException(
+                status_code=500,
+                detail=f"Error redeeming invite code: {e}"
             )
     
     @invite_code_router.get(

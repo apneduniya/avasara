@@ -66,7 +66,7 @@ function AuthPageContent() {
                 );
 
                 if (response.success && response.data?.valid) {
-                    // Valid invite code - store inviter_user_id
+                    // Valid invite code - store inviter_user_id and invite code
                     const inviterUserId = response.data.inviter_user_id || null;
                     setInviteCodeStatus({
                         isValid: true,
@@ -74,9 +74,13 @@ function AuthPageContent() {
                         error: null,
                     });
                     
-                    // Store in localStorage for onboarding
-                    if (inviterUserId) {
-                        localStorage.setItem('inviter_user_id', inviterUserId);
+                    // Store in localStorage for onboarding and redemption
+                    if (typeof window !== 'undefined') {
+                        if (inviterUserId) {
+                            localStorage.setItem('inviter_user_id', inviterUserId);
+                        }
+                        // Store invite code so we can redeem it after onboarding
+                        localStorage.setItem('invite_code', inviteCode);
                     }
                 } else {
                     // Invalid/expired/revoked invite code - show alert but allow sign-in

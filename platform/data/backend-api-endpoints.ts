@@ -8,6 +8,7 @@ export enum BackendApiEndpoint {
     OPPORTUNITIES_FOR_YOU = '/opportunities/for-you',
 
     INVITE_CODES_VALIDATE = '/invite-codes/validate',
+    INVITE_CODES_REDEEM = '/invite-codes/redeem',
 }
 
 

@@ -2,14 +2,14 @@ import { ApiResponse } from "@/types/api";
 import { buildApiResponse } from "@/utils/build-api-response";
 import { BackendApiEndpoint } from "@/data/backend-api-endpoints";
 import { callBackendApi } from "@/utils/backend-api";
-import { ProfessionalStatus, KeySkill } from "@/types/default";
+import { KeySkill } from "@/types/default";
 
 
 interface IBackendOnboardingData {
     user_id?: string;
     full_name: string;
     email: string;
-    professional_status: ProfessionalStatus;
+    professional_status: 'student' | 'employed' | 'freelancer' | 'intern' | 'indie hacker' | 'other';  // Backend expects these exact values
     key_skills: KeySkill[];
     delivery_channel: {
         is_telegram: boolean;
