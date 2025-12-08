@@ -96,10 +96,10 @@ class SuperteamBountyListingResourceHub(ResourceHub):
             for i, item in enumerate(data_to_process):
                 try:
                     # Add RANDOM delay between requests to avoid predictable patterns (as per Scrape.do docs)
-                    if i > 0:
-                        sleep_time = random.uniform(8, 14)  # Random delay between 8-14 seconds
-                        logger.debug(f"Sleeping for {sleep_time:.1f} seconds to avoid rate limiting...")
-                        time.sleep(sleep_time)
+                    # if i > 0:
+                    #     sleep_time = random.uniform(8, 14)  # Random delay between 8-14 seconds
+                    #     logger.debug(f"Sleeping for {sleep_time:.1f} seconds to avoid rate limiting...")
+                    #     time.sleep(sleep_time)
                     
                     logger.debug(f"Fetching details for bounty {i+1}/{len(data_to_process)}: {item.get('slug', 'unknown')}")
                     details = self.api.get(SuperteamAPIRoutes.SUPERTEAM_BOUNTY_LISTINGS_DETAILS, slug=item['slug'])
