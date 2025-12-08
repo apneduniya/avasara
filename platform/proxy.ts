@@ -3,7 +3,7 @@ import { dashboardProtectedSlugs } from "@/data/protected-slugs";
 import { BackendApiEndpoint } from "@/data/backend-api-endpoints";
 
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
     const { pathname } = req.nextUrl;
 
     const isProtected = dashboardProtectedSlugs.some((slug) => pathname.startsWith(slug));
