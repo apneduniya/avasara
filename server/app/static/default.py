@@ -5,7 +5,7 @@ from app.static.llm import OpenAIModel
 
 
 # Default LLM Model
-DEFAULT_LLM_MODEL: LLMModelType = OpenAIModel.GPT_4O
+DEFAULT_LLM_MODEL: LLMModelType = OpenAIModel.GPT_4O_MINI
 
 
 # Default Embedding Configuration

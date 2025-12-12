@@ -89,7 +89,7 @@ class OpportunityProcessor:
         Parse and validate LLM response content.
         
         Args:
-            response_content (str): Raw response content from LLM
+            response_content (str): Raw response content from LLM (may include markdown code blocks)
             
         Returns:
             Optional[List[OpportunitySchema]]: Parsed and validated opportunities
@@ -99,7 +99,11 @@ class OpportunityProcessor:
             ValueError: If response format is invalid
         """
         try:
-            json_response = json.loads(response_content)
+            # Extract JSON from markdown code blocks if present
+            cleaned_content = self._extract_json_from_markdown(response_content)
+            logger.debug(f"Cleaned response content: {cleaned_content[:200]}...")
+            
+            json_response = json.loads(cleaned_content)
             logger.debug(f"Received response from LLM: {json_response}")
 
             # Extract opportunities list from response
@@ -112,7 +116,31 @@ class OpportunityProcessor:
             logger.error(f"Error decoding JSON response from LLM: {e}")
             raise
             
-    def _extract_opportunities_list(self, json_response: t.Union[dict, list]) -> list:
+    def _extract_json_from_markdown(self, content: str) -> str:
+        """
+        Extract JSON content from markdown code blocks if present.
+        
+        Args:
+            content (str): Raw content that may contain markdown code blocks
+            
+        Returns:
+            str: Cleaned JSON string without markdown markers
+        """
+        content = content.strip()
+        
+        if content.startswith("```"):
+            first_newline = content.find("\n")
+            if first_newline != -1:
+                content = content[first_newline + 1:]
+            
+            if content.rstrip().endswith("```"):
+                content = content.rstrip()[:-3]
+            
+            content = content.strip()
+        
+        return content
+            
+    def _extract_opportunities_list(self, json_response: t.Union[dict, list, any]) -> list:
         """
         Extract opportunities list from JSON response.
         
@@ -137,7 +165,7 @@ class OpportunityProcessor:
             logger.error(f"Invalid response format from LLM: {type(json_response)}")
             raise ValueError("Response must be a list or dictionary")
             
-    def _process_opportunities_list(self, opportunities_list: list) -> t.Optional[t.List[OpportunitySchema]]:
+    def _process_opportunities_list(self, opportunities_list: t.List[t.Dict]) -> t.Optional[t.List[OpportunitySchema]]:
         """
         Process and validate list of opportunity dictionaries.
         
