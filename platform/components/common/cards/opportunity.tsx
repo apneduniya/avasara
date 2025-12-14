@@ -3,84 +3,78 @@ import { IOpportunity } from "@/types/opportunities";
 import removeEmojis from "@/utils/remove-emojis";
 import formatDeadline from "@/utils/format-deadline";
 import getBadgeColorClasses from "@/utils/get-badge-color-classes";
-import { MapPin, ExternalLink, CalendarIcon, ThumbsUpIcon, ThumbsDownIcon } from "lucide-react";
-import ShadowBox from "@/components/common/shadow-box";
-import PrimaryButton from "@/components/common/buttons/primary";
+import { MapPin, CalendarIcon, ThumbsUpIcon, ThumbsDownIcon, ArrowUpIcon, EllipsisVerticalIcon } from "lucide-react";
 import Link from "next/link";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
 
 
 export default function OpportunityCard({ opportunity }: { opportunity: IOpportunity }) {
     return (
-        <ShadowBox childrenClassName="p-0">
-            <div className="w-full p-6">
-                <div className="flex justify-between items-start mb-4">
-                    <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-2">
-                            <h3 className="text-[#0c1937] font-semibold text-lg leading-tight">
-                                {removeEmojis(opportunity.title)}
-                            </h3>
-                        </div>
-                        <div className="flex items-center gap-4 text-sm text-gray-600 mb-4">
-                            <div className="flex items-center gap-1">
-                                <Avatar className="w-5 h-5 rounded-lg">
-                                    <AvatarImage src={opportunity.platform_logo.logo} alt={opportunity.platform_name}/>
-                                    <AvatarFallback>
-                                        {opportunity.platform_name.charAt(0).toUpperCase()}
-                                    </AvatarFallback>
-                                </Avatar>
-                                <span className="text-sm font-medium">
-                                    {opportunity.platform_name.charAt(0).toUpperCase() + opportunity.platform_name.slice(1)}
-                                </span>
-                            </div>
-                            <Badge
-                                variant="outline"
-                                className={getBadgeColorClasses(opportunity.opportunity_type)}
-                            >
-                                {opportunity.opportunity_type.charAt(0).toUpperCase() + opportunity.opportunity_type.slice(1)}
-                            </Badge>
-                            <div className="flex items-center gap-1 text-gray-500">
-                                <CalendarIcon className="w-4 h-4" />
-                                <span>{formatDeadline(opportunity.deadline)}</span>
-                            </div>
-                            <div className="flex items-center gap-1 text-gray-500">
-                                <MapPin className="w-4 h-4" />
-                                <span>
-                                    {opportunity.location ? opportunity.location.charAt(0).toUpperCase() + opportunity.location.slice(1) : ""}
-                                </span>
-                            </div>
-                        </div>
+        <>
+            <div className="w-full min-h-56 bg-white rounded-4xl p-7 flex gap-7">
+                { /** Left Side */}
+                <div className="flex flex-col justify-between">
+                    { /** Title and Description */}
+                    <div className="flex flex-col gap-2.5">
+                        <h1 className="font-medium text-xl text-black">{removeEmojis(opportunity.title)}</h1>
+                        <p className="font-light text-sm text-black">{opportunity.description}</p>
                     </div>
-                    <div className="text-right">
-                        <span className="text-xl font-bold text-[#0c1937]">{opportunity.reward_amount} {opportunity.currency}</span>
+                    <div className="flex flex-row items-center gap-11">
+                        { /** View Button */}
+                        <Link href={opportunity.know_more_link} target="_blank" rel="noopener noreferrer">
+                            <button className="bg-blue-primary text-white px-7 py-2.5 rounded-2xl flex items-center gap-1 cursor-pointer hover:bg-blue-primary/90 transition-colors">
+                                <span className="text-sm">View</span>
+                                <ArrowUpIcon className="w-4 h-4 rotate-45" />
+                            </button>
+                        </Link>
+                        { /** Other Details */}
+                        <div className="flex flex-row items-center gap-2">
+                            <Badge variant="outline" className={getBadgeColorClasses(opportunity.opportunity_type)}>
+                                <span className="font-light text-xs capitalize">{opportunity.opportunity_type}</span>
+                            </Badge>
+                            <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
+                            <CalendarIcon className="w-3 h-3 text-black" />
+                            <span className="font-light text-xs text-black">{formatDeadline(opportunity.deadline)}</span>
+                            <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
+                            <MapPin className="w-3 h-3 text-black" />
+                            <span className="font-light text-xs text-black capitalize">{opportunity.location || "No location specified"}</span>
+                        </div>
                     </div>
                 </div>
 
-                <p className="text-gray-700 text-sm leading-relaxed mb-6">
-                    {opportunity.description}
-                </p>
-
-                <div className="flex items-center justify-between w-full">
-                    <div className="flex items-center gap-2">
-                        <Link href={opportunity.know_more_link} target="_blank" rel="noopener noreferrer">
-                            <PrimaryButton className="cursor-pointer flex items-center gap-2 px-4 py-2 min-h-fit rounded-lg">
-                                <ExternalLink className="w-4 h-4" />
-                                View
-                            </PrimaryButton>
-                        </Link>
-                        <button className="bg-white hover:bg-gray-50 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 border border-gray-200 transition-colors cursor-pointer">
-                            <ThumbsUpIcon className="w-4 h-4" />
-                            Like
-                        </button>
-                        <button className="bg-white hover:bg-gray-50 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 border border-gray-200 transition-colors cursor-pointer">
-                            <ThumbsDownIcon className="w-4 h-4" />
-                            Dislike
-                        </button>
+                { /** Right Side */}
+                <div className="w-fit flex-1 flex flex-col justify-between">
+                    <span className="text-xl text-green-600">{opportunity.reward_amount} {opportunity.currency}</span>
+                    <div className="w-fit flex flex-row gap-1">
+                        <ThreeDotsMenu />
+                        <LikeDislikeButtons />
                     </div>
                 </div>
             </div>
-        </ShadowBox>
+        </>
     )
 }
 
 
+function ThreeDotsMenu() {
+    return (
+        <>
+            <button className="cursor-pointer p-2 rounded-full h-8 w-8 bg-[#F0F0F0] flex items-center justify-center hover:bg-[#E0E0E0] transition-colors">
+                <EllipsisVerticalIcon className="w-4 h-4 text-black rotate-90" />
+            </button>
+        </>
+    )
+}
+
+function LikeDislikeButtons() {
+    return (
+        <>
+            <div className="flex flex-row items-center gap-3.5 pl-3.5 bg-[#F0F0F0] rounded-2xl hover:bg-[#E0E0E0] transition-colors cursor-pointer relative z-10 [&:has(button:hover)]:bg-[#F0F0F0]">
+                <ThumbsDownIcon className="w-4 h-4 text-black relative z-10" />
+                <button className="cursor-pointer p-2 rounded-full h-8 w-8 bg-black text-white flex items-center justify-center hover:bg-black/90 transition-colors active:scale-95 relative z-20">
+                    <ThumbsUpIcon className="w-4 h-4 text-white" />
+                </button>
+            </div>
+        </>
+    )
+}

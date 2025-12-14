@@ -30,5 +30,27 @@
             "target": "_blank",
             "rel": "noopener noreferrer"
         }
+    ],
+    "dashboardLinks": [
+        {
+            "label": "For you",
+            "href": "/dashboard"
+        },
+        {
+            "label": "Bounties",
+            "href": "/dashboard/bounties"
+        },
+        {
+            "label": "Projects",
+            "href": "/dashboard/projects"
+        },
+        {
+            "label": "Grants",
+            "href": "/dashboard/grants"
+        },
+        {
+            "label": "Events",
+            "href": "/dashboard/events"
+        }
     ]
 }

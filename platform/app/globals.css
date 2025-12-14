@@ -199,6 +199,20 @@ html::-webkit-scrollbar-thumb {
   border-radius: 10px;
 }
 
+.custom-scrollbar::-webkit-scrollbar {
+  width: 2px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 10px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: gray;
+  border-radius: 10px;
+}
+
 /* Floating animation for mascot logo */
 @keyframes float {
   0%, 100% {

@@ -6,9 +6,10 @@ import { useAuth } from "@/hooks/use-auth";
 import { ChevronDownIcon, LogOutIcon, UserIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
+import truncateString from "@/utils/truncate-string";
 
 
-export default function ProfileNavDropdownMenu() {
+export default function ProfileDropdownMenu() {
     const { user, logout, isLoading } = useAuth();
     const router = useRouter();
 
@@ -22,13 +23,16 @@ export default function ProfileNavDropdownMenu() {
     return (
         <>
             <DropdownMenu>
-                <DropdownMenuTrigger className="flex items-center gap-2 cursor-pointer hover:bg-gray-100/50 rounded-lg p-2">
-                    <Avatar className="w-8 h-8 rounded-lg">
+                <DropdownMenuTrigger className="flex items-center gap-4 cursor-pointer">
+                    <Avatar className="w-[42px] h-[42px] rounded-full select-none">
                         <AvatarImage src={user?.image || ""} alt={user?.name || ""} />
                         <AvatarFallback className="rounded-lg">{user?.name?.split(" ")[0]?.charAt(0) || ""}</AvatarFallback>
                     </Avatar>
-                    <span className="truncate text-sm font-medium">{user?.name || ""}</span>
-                    <ChevronDownIcon className="w-4 h-4" />
+                    <div className="flex flex-col text-left">
+                        <span className="font-medium text-white">{user?.name || ""}</span>
+                        <span className="text-sm text-white truncate">{truncateString(user?.email || "", 20)}</span>
+                    </div>
+                <ChevronDownIcon fill="white" className="w-7 h-7" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
                     <DropdownMenuItem className="cursor-pointer">

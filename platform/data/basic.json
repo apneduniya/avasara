@@ -1,5 +1,6 @@
 {
     "name": "Avasara",
+    "whiteLogo": "/assets/ava/white-logo.svg",
     "logo": "/assets/ava/logo.svg",
     "title": "Let the opportunity find you",
     "description": "Real-time opportunity aggregator that gathers opportunities from various platforms and matches them to users based on their skills and profiles.",

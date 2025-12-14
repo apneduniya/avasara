@@ -1,4 +1,4 @@
-import DashboardNavbar from "@/components/layout/dashboard/navbar";
+import DashboardOutlet from "@/components/layout/dashboard";
 import DashboardOpportunities from "@/components/sections/dashboard/opportunities";
 
 
@@ -6,10 +6,15 @@ export default function DashboardPage() {
 
     return (
         <>
-            <DashboardNavbar />
-            <div className="px-2 py-8 lg:px-6 max-w-7xl mx-auto">
-                <DashboardOpportunities />
-            </div>
+            <DashboardOutlet>
+                <section id="dashboard-opportunities" className="w-[70%] flex-1 bg-[#F8F8F8] p-7 rounded-tl-4xl rounded-bl-4xl overflow-y-auto custom-scrollbar">
+                    <h1 className="font-bold text-4xl text-black">Opportunities handpicked for you</h1>
+                    <DashboardOpportunities />
+                </section>
+                <section id="dashboard-sidebar" className="w-[30%] flex-1 max-w-[440px] bg-[#EFEFEF] rounded-tr-4xl rounded-br-4xl">
+
+                </section>
+            </DashboardOutlet>
         </>
     );
 }
