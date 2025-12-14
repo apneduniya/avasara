@@ -18,6 +18,7 @@ class OpportunitySchema(BaseSchema):
     location: t.Optional[str] = "remote"
     reward_amount: t.Optional[float] = None
     currency: t.Optional[str] = "USD"
+    formatted_reward_amount: t.Optional[str] = None
     know_more_link: str
     platform_id: t.Optional[str] = None
     exclusive: t.Optional[bool] = False
@@ -30,6 +31,9 @@ class OpportunitySchema(BaseSchema):
 
         # Convert list to comma-separated string
         orm.key_skills = ", ".join(self.key_skills)
+
+        # Remove formatted reward amount from the schema
+        self.formatted_reward_amount = None
         
         return orm
 

@@ -68,7 +68,7 @@ class OpportunityProcessor:
                     }
                 ],
                 temperature=0.1,  # Lower temperature for faster, more consistent responses
-                max_tokens=2048,  # Limit tokens for faster processing
+                max_tokens=4096,  # Limit tokens for faster processing
             )
 
             # Parse and validate the JSON response

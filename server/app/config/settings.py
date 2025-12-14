@@ -76,6 +76,13 @@ class Config(BaseSettings):
     # Scrape.do Configuration
     SCRAPE_DO_TOKEN: str = ""
 
+    # Currency Conversion Configuration
+    CURRENCY_API_PRIMARY_URL: str = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1"
+    CURRENCY_API_FALLBACK_URL: str = "https://latest.currency-api.pages.dev/v1"
+    CURRENCY_CACHE_TTL: int = 86400  # 24 hours in seconds (API updates daily)
+    DEFAULT_CURRENCY: str = "USD"
+    CURRENCY_API_TIMEOUT: int = 10  # Request timeout in seconds
+
     def get_database_url(self) -> str:
         """
         Get the synchronous database connection URL.

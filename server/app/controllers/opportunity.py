@@ -22,15 +22,29 @@ class OpportunityController:
         self.users_profile_service = UsersProfileService()
 
     @opportunity_router.get("/", response_model=BackendAPIResponse[PageResponseSchema[OpportunitySchema]])
-    async def get_opportunities(self, pageable: PageRequestSchema = Depends(PageRequestSchema)):
+    async def get_opportunities(
+        self, 
+        pageable: PageRequestSchema = Depends(PageRequestSchema),
+        currency: t.Optional[str] = Query(default=None, description="Preferred currency for displaying rewards (e.g., USD, INR, EUR)"),
+        authenticated_user_id: t.Optional[str] = Depends(get_current_user_id)
+    ):
         """
         Get a paginated list of opportunities.
+        
+        Supports currency conversion - specify a currency parameter or authenticate to use your profile preference.
         """
         logger.info(f"Fetching opportunities - page: {pageable.page}, size: {pageable.size}, sort: {pageable.sort}, direction: {pageable.direction}")
         
+        # Determine preferred currency
+        preferred_currency = await self._get_user_preferred_currency(
+            user_id=authenticated_user_id,
+            currency_param=currency
+        )
+        logger.debug(f"Using currency: {preferred_currency}")
+        
         try:
-            logger.debug(f"Calling opportunity service with pageable parameters")
-            data = await self.opportunity_service.get_paged_opportunities(pageable)
+            logger.debug(f"Calling opportunity service with pageable parameters and currency {preferred_currency}")
+            data = await self.opportunity_service.get_paged_opportunities(pageable, preferred_currency)
             logger.info(f"Successfully fetched {data.total_count} total opportunities, returning {len(data.data)} items for page {pageable.page}")
             logger.debug(f"Total pages: {data.total_pages}, page size: {data.page_size}")
 
@@ -56,14 +70,18 @@ class OpportunityController:
         Get personalized opportunities for the authenticated user based on their skills.
         
         Requires authentication. Users can only get personalized opportunities for themselves.
+        Rewards are automatically converted to the user's preferred currency from their profile.
         """
         logger.info(f"Fetching personalized opportunities for authenticated user: {authenticated_user_id}")
         logger.debug(f"Pagination - page: {pageable.page}, size: {pageable.size}")
         
         try:
-            # Get user profile to extract skills
+            # Get user profile to extract skills and currency preference
             user_profile = await self.users_profile_service.get_user_profile(authenticated_user_id)
             user_skills = user_profile.key_skills
+            preferred_currency = (user_profile.preferred_currency or "USD").lower()
+            
+            logger.debug(f"User preferred currency: {preferred_currency.upper()}")
             
             if not user_skills:
                 logger.warning(f"No skills found for user: {authenticated_user_id}")
@@ -78,8 +96,8 @@ class OpportunityController:
                     )
                 )
             
-            # Get opportunities matching user skills
-            data = await self.opportunity_service.get_opportunities_for_user(user_skills, pageable)
+            # Get opportunities matching user skills with currency conversion
+            data = await self.opportunity_service.get_opportunities_for_user(user_skills, pageable, preferred_currency)
             logger.info(f"Successfully fetched {data.total_count} personalized opportunities for user {authenticated_user_id}, returning {len(data.data)} items for page {pageable.page}")
 
             return BackendAPIResponse[PageResponseSchema[OpportunitySchema]](
@@ -96,4 +114,41 @@ class OpportunityController:
                 status_code=500,
                 detail=f"Error fetching personalized opportunities: {e}"
             )
+    
+    async def _get_user_preferred_currency(
+        self, 
+        user_id: t.Optional[str] = None,
+        currency_param: t.Optional[str] = None
+    ) -> str:
+        """
+        Get user's preferred currency with fallback logic.
+        
+        Priority:
+        1. Explicit currency parameter from query
+        2. User's profile preference (if authenticated)
+        3. Default to USD
+        
+        Args:
+            user_id: Authenticated user ID (optional)
+            currency_param: Explicit currency from query parameter (optional)
+        
+        Returns:
+            Currency code in lowercase (e.g., 'usd', 'inr')
+        """
+        # Priority 1: Explicit currency parameter
+        if currency_param:
+            return currency_param.lower().strip()
+        
+        # Priority 2: User's profile preference
+        if user_id:
+            try:
+                profile = await self.users_profile_service.get_user_profile(user_id)
+                preferred = profile.preferred_currency
+                if preferred:
+                    return preferred.lower().strip()
+            except Exception as e:
+                logger.debug(f"Could not fetch user profile for currency preference: {e}")
+        
+        # Priority 3: Default to USD
+        return "usd"
     

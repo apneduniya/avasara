@@ -41,6 +41,9 @@ class UserProfileOrm(BaseOrm):
     # If null/empty, user came on their own (not invited)
     invited_by_user_id = Column(String, ForeignKey('user.id', ondelete='SET NULL'), nullable=True, index=True)
 
+    # Currency preference for displaying opportunity rewards
+    preferred_currency = Column(String, nullable=False, default="USD")
+
     # Activity status: active/inactive
     status = Column(String, nullable=False, default="inactive")
 

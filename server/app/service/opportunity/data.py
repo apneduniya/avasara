@@ -4,6 +4,8 @@ from app.schemas.opportunity import OpportunitySchema
 from app.models.core.pageable import PageRequestSchema, PageResponseSchema
 from app.repository.opportunity import OpportunityRepository
 from app.core.logging import logger
+from app.utils.currency_converter import CurrencyConverter
+from app.utils.currency_formatter import CurrencyFormatter
 
 
 class OpportunityService:
@@ -49,7 +51,7 @@ class OpportunityService:
             logger.error(f"OpportunityService: Error saving {len(opportunities)} opportunities: {e}", exc_info=True)
             raise
     
-    async def get_paged_opportunities(self, pageable: PageRequestSchema) -> PageResponseSchema[OpportunitySchema]:
+    async def get_paged_opportunities(self, pageable: PageRequestSchema, preferred_currency: str = "USD") -> PageResponseSchema[OpportunitySchema]:
         """
         Get a paginated list of opportunities.
         """
@@ -68,7 +70,7 @@ class OpportunityService:
                         description=opportunity.description,
                         platform_name=opportunity.platform_name,
                         deadline=opportunity.deadline,
-                        key_skills=opportunity.key_skills.split(",") if opportunity.key_skills else [],
+                        key_skills=[skill.strip() for skill in opportunity.key_skills.split(",")] if opportunity.key_skills else [],
                         opportunity_type=opportunity.opportunity_type,
                         location=opportunity.location,
                         reward_amount=opportunity.reward_amount,
@@ -90,6 +92,12 @@ class OpportunityService:
             total_pages = (total_count + pageable.size - 1) // pageable.size
             logger.info(f"OpportunityService: Successfully retrieved {len(opportunities_schema_list)} opportunities for page {pageable.page}")
             
+            # Convert and format currency amounts
+            opportunities_schema_list = await self._convert_and_format_opportunities(
+                opportunities_schema_list, 
+                preferred_currency
+            )
+            
             return PageResponseSchema[OpportunitySchema](
                 data=opportunities_schema_list,
                 total_count=total_count,
@@ -100,7 +108,7 @@ class OpportunityService:
             logger.error(f"OpportunityService: Error getting paged opportunities: {e}", exc_info=True)
             raise
 
-    async def get_opportunities_for_user(self, user_skills: List[str], pageable: PageRequestSchema) -> PageResponseSchema[OpportunitySchema]:
+    async def get_opportunities_for_user(self, user_skills: List[str], pageable: PageRequestSchema, preferred_currency: str = "USD") -> PageResponseSchema[OpportunitySchema]:
         """
         Get opportunities that match the user's skills.
         
@@ -137,7 +145,7 @@ class OpportunityService:
                         deadline=opportunity.deadline,
                         reward_amount=opportunity.reward_amount,
                         currency=opportunity.currency,
-                        key_skills=opportunity.key_skills.split(",") if opportunity.key_skills else [],
+                        key_skills=[skill.strip() for skill in opportunity.key_skills.split(",")] if opportunity.key_skills else [],
                         opportunity_type=opportunity.opportunity_type,
                         location=opportunity.location,
                         know_more_link=opportunity.know_more_link,
@@ -157,6 +165,12 @@ class OpportunityService:
             total_pages = (total_count + pageable.size - 1) // pageable.size
             logger.info(f"OpportunityService: Found {len(opportunities_schema_list)} opportunities matching user skills out of {total_count} total")
             
+            # Convert and format currency amounts
+            opportunities_schema_list = await self._convert_and_format_opportunities(
+                opportunities_schema_list, 
+                preferred_currency
+            )
+            
             return PageResponseSchema[OpportunitySchema](
                 data=opportunities_schema_list,
                 total_count=total_count,
@@ -167,3 +181,62 @@ class OpportunityService:
         except Exception as e:
             logger.error(f"OpportunityService: Error getting opportunities for user with skills {user_skills}: {e}", exc_info=True)
             raise
+    
+    async def _convert_and_format_opportunities(
+        self,
+        opportunities: List[OpportunitySchema],
+        target_currency: str
+    ) -> List[OpportunitySchema]:
+        """
+        Convert reward amounts to target currency and format display string.
+        
+        Args:
+            opportunities: List of opportunity schemas
+            target_currency: User's preferred currency (e.g., 'USD', 'INR')
+        
+        Returns:
+            Opportunities with converted amounts and formatted_reward_amount set
+        """
+        if not opportunities:
+            return opportunities
+        
+        # Normalize target currency to lowercase (API uses lowercase)
+        target_currency = target_currency.lower().strip()
+        
+        converter = CurrencyConverter()
+        formatter = CurrencyFormatter()
+        
+        logger.debug(f"Converting {len(opportunities)} opportunities to {target_currency.upper()}")
+        
+        for opp in opportunities:
+            if opp.reward_amount and opp.currency:
+                try:
+                    # Convert amount
+                    converted_amount = await converter.convert(
+                        opp.reward_amount, 
+                        opp.currency, 
+                        target_currency
+                    )
+                    
+                    # Format display string
+                    opp.formatted_reward_amount = formatter.format_with_conversion(
+                        opp.reward_amount,
+                        opp.currency,
+                        converted_amount,
+                        target_currency
+                    )
+                    
+                    logger.debug(f"Formatted opportunity '{opp.title[:30]}...': {opp.formatted_reward_amount}")
+                    
+                except Exception as e:
+                    logger.warning(f"Currency conversion failed for opportunity '{opp.title}': {e}")
+                    # Fallback to original format
+                    opp.formatted_reward_amount = formatter.format_amount(
+                        opp.reward_amount, 
+                        opp.currency
+                    )
+            else:
+                opp.formatted_reward_amount = None
+        
+        logger.info(f"Successfully converted and formatted {len(opportunities)} opportunities")
+        return opportunities
