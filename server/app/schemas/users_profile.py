@@ -75,6 +75,9 @@ class UserProfileSchema(BaseSchema):
     # If null/empty, user came on their own (not invited)
     invited_by_user_id: Optional[str] = None
 
+    # Currency preference for opportunity rewards
+    preferred_currency: Optional[str] = "USD"
+
     # Activity status
     status: Optional[Literal["active", "inactive"]] = "active"
 
@@ -119,6 +122,7 @@ class UserProfileSchema(BaseSchema):
         orm.opportunity_delivery_channel = to_dict(self.opportunity_delivery_channel)
 
         orm.invited_by_user_id = self.invited_by_user_id
+        orm.preferred_currency = self.preferred_currency or "USD"
 
         orm.status = self.status or "inactive"
 
@@ -147,6 +151,7 @@ class UserProfileSchema(BaseSchema):
             additional_information=orm.additional_information,
             opportunity_delivery_channel=orm.opportunity_delivery_channel,
             invited_by_user_id=orm.invited_by_user_id,
+            preferred_currency=orm.preferred_currency or "USD",
             status=orm.status or "inactive",
         )
 
