@@ -156,3 +156,55 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
             except Exception as e:
                 logger.error(f"Error retrieving opportunities by skills {skills}: {e}", exc_info=True)
                 raise
+
+    async def get_active_opportunities_count(self) -> int:
+        """
+        Get the total count of active opportunities.
+        
+        Returns:
+            int: Total count of active opportunities
+        """
+        logger.debug("Getting count of active opportunities")
+        
+        async with get_db_session() as session:
+            try:
+                count_query = select(func.count()).select_from(OpportunityOrm).where(
+                    OpportunityOrm.active == True
+                )
+                total_count = (await session.execute(count_query)).scalar() or 0
+                
+                logger.debug(f"Found {total_count} active opportunities")
+                return total_count
+            except Exception as e:
+                logger.error(f"Error getting active opportunities count: {e}", exc_info=True)
+                raise
+
+    async def get_opportunities_with_rewards(self) -> List[Tuple[float, str]]:
+        """
+        Get all active opportunities with their reward amounts and currencies.
+        
+        Returns:
+            List[Tuple[float, str]]: List of tuples containing (reward_amount, currency)
+                                    Only includes opportunities with non-null reward_amount and currency
+        """
+        logger.debug("Getting opportunities with reward amounts")
+        
+        async with get_db_session() as session:
+            try:
+                stmt = select(OpportunityOrm.reward_amount, OpportunityOrm.currency).where(
+                    OpportunityOrm.active == True,
+                    OpportunityOrm.reward_amount.isnot(None),
+                    OpportunityOrm.currency.isnot(None)
+                )
+                result = await session.execute(stmt)
+                opportunities = result.all()
+                
+                # Filter out None values and return as list of tuples
+                rewards = [(row.reward_amount, row.currency) for row in opportunities 
+                          if row.reward_amount is not None and row.currency is not None]
+                
+                logger.debug(f"Found {len(rewards)} opportunities with reward amounts")
+                return rewards
+            except Exception as e:
+                logger.error(f"Error getting opportunities with rewards: {e}", exc_info=True)
+                raise

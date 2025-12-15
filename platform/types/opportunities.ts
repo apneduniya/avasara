@@ -14,6 +14,7 @@ export interface IOpportunity {
     location: string;
     reward_amount: number;
     currency: string;
+    formatted_reward_amount: number;
     know_more_link: string;
     platform_id: string;
     exclusive: boolean;

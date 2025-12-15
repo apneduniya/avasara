@@ -77,11 +77,14 @@ class Config(BaseSettings):
     SCRAPE_DO_TOKEN: str = ""
 
     # Currency Conversion Configuration
-    CURRENCY_API_PRIMARY_URL: str = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1"
-    CURRENCY_API_FALLBACK_URL: str = "https://latest.currency-api.pages.dev/v1"
-    CURRENCY_CACHE_TTL: int = 86400  # 24 hours in seconds (API updates daily)
+    CURRENCY_API_PRIMARY_URL: str = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies"
+    CURRENCY_API_FALLBACK_URL: str = "https://latest.currency-api.pages.dev/v1/currencies"
+    CURRENCY_CACHE_TTL: int = 60 * 60 * 24  # 24 hours in seconds (API updates daily)
     DEFAULT_CURRENCY: str = "USD"
     CURRENCY_API_TIMEOUT: int = 10  # Request timeout in seconds
+
+    # Stats Configuration
+    STATS_CACHE_TTL: int = 60 * 60 * 2  # 2 hours in seconds (cache stats to avoid repeated DB queries)
 
     def get_database_url(self) -> str:
         """
