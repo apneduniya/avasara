@@ -33,6 +33,10 @@ class OpportunityController:
             default=None,
             description="Upcoming deadline window: one of 'day', 'week', 'month', 'year'",
         ),
+        expired: bool = Query(
+            default=False,
+            description="If true, return only expired opportunities. By default only live (non-expired) opportunities are returned.",
+        ),
         authenticated_user_id: t.Optional[str] = Depends(get_current_user_id),
     ):
         """
@@ -42,7 +46,8 @@ class OpportunityController:
         """
         logger.info(
             f"Fetching opportunities - page: {pageable.page}, size: {pageable.size}, "
-            f"sort: {pageable.sort}, direction: {pageable.direction}, deadline: {deadline}"
+            f"sort: {pageable.sort}, direction: {pageable.direction}, deadline: {deadline}, "
+            f"expired: {expired}"
         )
         
         # Determine preferred currency
@@ -55,12 +60,13 @@ class OpportunityController:
         try:
             logger.debug(
                 f"Calling opportunity service with pageable parameters, currency {preferred_currency}, "
-                f"deadline filter: {deadline}"
+                f"deadline filter: {deadline}, expired: {expired}"
             )
             data = await self.opportunity_service.get_paged_opportunities(
                 pageable,
                 preferred_currency,
                 deadline,
+                expired,
             )
             logger.info(f"Successfully fetched {data.total_count} total opportunities, returning {len(data.data)} items for page {pageable.page}")
             logger.debug(f"Total pages: {data.total_pages}, page size: {data.page_size}")
@@ -85,6 +91,10 @@ class OpportunityController:
             default=None,
             description="Upcoming deadline window: one of 'day', 'week', 'month', 'year'",
         ),
+        expired: bool = Query(
+            default=False,
+            description="If true, return only expired opportunities. By default only live (non-expired) opportunities are returned.",
+        ),
         authenticated_user_id: str = Depends(get_current_user_id),
     ):
         """
@@ -95,7 +105,7 @@ class OpportunityController:
         """
         logger.info(
             f"Fetching personalized opportunities for authenticated user: {authenticated_user_id}, "
-            f"deadline filter: {deadline}"
+            f"deadline filter: {deadline}, expired: {expired}"
         )
         logger.debug(f"Pagination - page: {pageable.page}, size: {pageable.size}")
         
@@ -126,6 +136,7 @@ class OpportunityController:
                 pageable,
                 preferred_currency,
                 deadline,
+                expired,
             )
             logger.info(f"Successfully fetched {data.total_count} personalized opportunities for user {authenticated_user_id}, returning {len(data.data)} items for page {pageable.page}")
 

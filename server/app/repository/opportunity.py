@@ -1,4 +1,5 @@
 from typing import List, Optional, Tuple
+import datetime
 
 from sqlalchemy import select, func, or_, and_
 
@@ -108,7 +109,12 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
                 logger.error(f"Error retrieving opportunity by platform {platform_name} and platform_id {platform_id}: {e}", exc_info=True)
                 raise
 
-    async def get_opportunities_by_skills(self, skills: List[str], pageable) -> Tuple[List[OpportunityOrm], int]:
+    async def get_opportunities_by_skills(
+        self,
+        skills: List[str],
+        pageable,
+        expired: bool = False,
+    ) -> Tuple[List[OpportunityOrm], int]:
         """
         Get opportunities that match user skills with pagination.
         
@@ -129,12 +135,18 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
             try:
                 # Match opportunities where any of the skills in the list are present in key_skills
                 skill_conditions = [OpportunityOrm.key_skills.contains(skill) for skill in skills]
-
                 base_condition = or_(*skill_conditions)
+
+                # Live vs expired filter
+                now = datetime.datetime.now(datetime.timezone.utc)
+                if expired:
+                    combined_condition = and_(base_condition, OpportunityOrm.deadline < now)
+                else:
+                    combined_condition = and_(base_condition, OpportunityOrm.deadline >= now)
 
                 # Get total count of matching opportunities
                 count_query = select(func.count()).select_from(OpportunityOrm).where(
-                    base_condition
+                    combined_condition
                 )
                 total_count = (await session.execute(count_query)).scalar()
 
@@ -144,7 +156,7 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
                     sort_column = getattr(OpportunityOrm, pageable.sort)
                     query = (
                         select(OpportunityOrm)
-                        .where(base_condition)
+                        .where(combined_condition)
                         .order_by(pageable.sql_sort(sort_column))
                         .limit(pageable.size)
                         .offset(pageable.offset)
@@ -216,6 +228,7 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
         self,
         pageable,
         deadline_keyword: Optional[str],
+        expired: bool = False,
     ) -> Tuple[List[OpportunityOrm], int]:
         """
         Retrieve a paginated list of opportunities optionally filtered by an upcoming
@@ -226,14 +239,26 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
         """
         async with get_db_session() as session:
             try:
-                deadline_range = get_deadline_range(deadline_keyword)
-
-                # Always exclude obviously expired opportunities when a deadline filter is applied
                 conditions = []
-                if deadline_range:
-                    start, end = deadline_range
-                    conditions.append(OpportunityOrm.deadline >= start)
-                    conditions.append(OpportunityOrm.deadline <= end)
+
+                # Base live/expired filter
+                now = datetime.datetime.now(datetime.timezone.utc)
+                if expired:
+                    conditions.append(OpportunityOrm.deadline < now)
+                    if deadline_keyword:
+                        logger.warning(
+                            "get_paged_items_with_deadline: 'expired=True' used together with "
+                            "deadline filter; ignoring deadline filter as it only applies to "
+                            "upcoming windows."
+                        )
+                else:
+                    conditions.append(OpportunityOrm.deadline >= now)
+
+                    # Optional upcoming window for live opportunities
+                    deadline_range = get_deadline_range(deadline_keyword)
+                    if deadline_range:
+                        _, end = deadline_range
+                        conditions.append(OpportunityOrm.deadline <= end)
 
                 # Base query and count
                 count_query = select(func.count()).select_from(OpportunityOrm)
@@ -277,6 +302,7 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
         skills: List[str],
         pageable,
         deadline_keyword: Optional[str],
+        expired: bool = False,
     ) -> Tuple[List[OpportunityOrm], int]:
         """
         Get opportunities that match user skills and fall within an optional
@@ -298,11 +324,24 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
 
                 conditions = [skill_condition]
 
-                deadline_range = get_deadline_range(deadline_keyword)
-                if deadline_range:
-                    start, end = deadline_range
-                    conditions.append(OpportunityOrm.deadline >= start)
-                    conditions.append(OpportunityOrm.deadline <= end)
+                # Base live/expired filter
+                now = datetime.datetime.now(datetime.timezone.utc)
+                if expired:
+                    conditions.append(OpportunityOrm.deadline < now)
+                    if deadline_keyword:
+                        logger.warning(
+                            "get_opportunities_by_skills_and_deadline: 'expired=True' used together "
+                            "with deadline filter; ignoring deadline filter as it only applies to "
+                            "upcoming windows."
+                        )
+                else:
+                    conditions.append(OpportunityOrm.deadline >= now)
+
+                    # Optional upcoming window for live opportunities
+                    deadline_range = get_deadline_range(deadline_keyword)
+                    if deadline_range:
+                        _, end = deadline_range
+                        conditions.append(OpportunityOrm.deadline <= end)
 
                 combined_condition = and_(*conditions)
 

@@ -56,23 +56,26 @@ class OpportunityService:
         pageable: PageRequestSchema,
         preferred_currency: str = "USD",
         deadline: Optional[str] = None,
+        expired: bool = False,
     ) -> PageResponseSchema[OpportunitySchema]:
         """
         Get a paginated list of opportunities.
         """
         logger.debug(
             f"OpportunityService: Getting paged opportunities - page: {pageable.page}, "
-            f"size: {pageable.size}, deadline filter: {deadline}"
+            f"size: {pageable.size}, deadline filter: {deadline}, expired: {expired}"
         )
         
         try:
-            # When a deadline filter is provided, use the specialised repository method.
-            if deadline:
+            # When a deadline filter or expired flag is provided, use the specialised repository method.
+            if deadline or expired:
                 opportunities, total_count = await self.opportunity_repository.get_paged_items_with_deadline(
                     pageable,
                     deadline,
+                    expired,
                 )
             else:
+                # Backwards-compatible behaviour: no deadline/expiry filtering
                 opportunities, total_count = await self.opportunity_repository.get_paged_items(pageable, {})
             logger.debug(f"OpportunityService: Retrieved {len(opportunities)} opportunities out of {total_count} total")
             
@@ -129,6 +132,7 @@ class OpportunityService:
         pageable: PageRequestSchema,
         preferred_currency: str = "USD",
         deadline: Optional[str] = None,
+        expired: bool = False,
     ) -> PageResponseSchema[OpportunitySchema]:
         """
         Get opportunities that match the user's skills.
@@ -143,7 +147,7 @@ class OpportunityService:
         logger.info(f"OpportunityService: Getting opportunities for user with skills: {user_skills}")
         logger.debug(
             f"Pagination - page: {pageable.page}, size: {pageable.size}, "
-            f"deadline filter: {deadline}"
+            f"deadline filter: {deadline}, expired: {expired}"
         )
         
         if not user_skills:
@@ -156,16 +160,18 @@ class OpportunityService:
             )
         
         try:
-            if deadline:
+            if deadline or expired:
                 opportunities, total_count = await self.opportunity_repository.get_opportunities_by_skills_and_deadline(
                     user_skills,
                     pageable,
                     deadline,
+                    expired,
                 )
             else:
                 opportunities, total_count = await self.opportunity_repository.get_opportunities_by_skills(
                     user_skills,
                     pageable,
+                    expired,
                 )
             
             opportunities_schema_list = []
