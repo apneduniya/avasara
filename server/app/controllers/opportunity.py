@@ -25,15 +25,25 @@ class OpportunityController:
     async def get_opportunities(
         self, 
         pageable: PageRequestSchema = Depends(PageRequestSchema),
-        currency: t.Optional[str] = Query(default=None, description="Preferred currency for displaying rewards (e.g., USD, INR, EUR)"),
-        authenticated_user_id: t.Optional[str] = Depends(get_current_user_id)
+        currency: t.Optional[str] = Query(
+            default=None,
+            description="Preferred currency for displaying rewards (e.g., USD, INR, EUR)",
+        ),
+        deadline: t.Optional[str] = Query(
+            default=None,
+            description="Upcoming deadline window: one of 'day', 'week', 'month', 'year'",
+        ),
+        authenticated_user_id: t.Optional[str] = Depends(get_current_user_id),
     ):
         """
         Get a paginated list of opportunities.
         
         Supports currency conversion - specify a currency parameter or authenticate to use your profile preference.
         """
-        logger.info(f"Fetching opportunities - page: {pageable.page}, size: {pageable.size}, sort: {pageable.sort}, direction: {pageable.direction}")
+        logger.info(
+            f"Fetching opportunities - page: {pageable.page}, size: {pageable.size}, "
+            f"sort: {pageable.sort}, direction: {pageable.direction}, deadline: {deadline}"
+        )
         
         # Determine preferred currency
         preferred_currency = await self._get_user_preferred_currency(
@@ -43,8 +53,15 @@ class OpportunityController:
         logger.debug(f"Using currency: {preferred_currency}")
         
         try:
-            logger.debug(f"Calling opportunity service with pageable parameters and currency {preferred_currency}")
-            data = await self.opportunity_service.get_paged_opportunities(pageable, preferred_currency)
+            logger.debug(
+                f"Calling opportunity service with pageable parameters, currency {preferred_currency}, "
+                f"deadline filter: {deadline}"
+            )
+            data = await self.opportunity_service.get_paged_opportunities(
+                pageable,
+                preferred_currency,
+                deadline,
+            )
             logger.info(f"Successfully fetched {data.total_count} total opportunities, returning {len(data.data)} items for page {pageable.page}")
             logger.debug(f"Total pages: {data.total_pages}, page size: {data.page_size}")
 
@@ -64,7 +81,11 @@ class OpportunityController:
     async def get_opportunities_for_you(
         self,
         pageable: PageRequestSchema = Depends(PageRequestSchema),
-        authenticated_user_id: str = Depends(get_current_user_id)
+        deadline: t.Optional[str] = Query(
+            default=None,
+            description="Upcoming deadline window: one of 'day', 'week', 'month', 'year'",
+        ),
+        authenticated_user_id: str = Depends(get_current_user_id),
     ):
         """
         Get personalized opportunities for the authenticated user based on their skills.
@@ -72,7 +93,10 @@ class OpportunityController:
         Requires authentication. Users can only get personalized opportunities for themselves.
         Rewards are automatically converted to the user's preferred currency from their profile.
         """
-        logger.info(f"Fetching personalized opportunities for authenticated user: {authenticated_user_id}")
+        logger.info(
+            f"Fetching personalized opportunities for authenticated user: {authenticated_user_id}, "
+            f"deadline filter: {deadline}"
+        )
         logger.debug(f"Pagination - page: {pageable.page}, size: {pageable.size}")
         
         try:
@@ -97,7 +121,12 @@ class OpportunityController:
                 )
             
             # Get opportunities matching user skills with currency conversion
-            data = await self.opportunity_service.get_opportunities_for_user(user_skills, pageable, preferred_currency)
+            data = await self.opportunity_service.get_opportunities_for_user(
+                user_skills,
+                pageable,
+                preferred_currency,
+                deadline,
+            )
             logger.info(f"Successfully fetched {data.total_count} personalized opportunities for user {authenticated_user_id}, returning {len(data.data)} items for page {pageable.page}")
 
             return BackendAPIResponse[PageResponseSchema[OpportunitySchema]](

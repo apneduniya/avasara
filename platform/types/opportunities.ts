@@ -1,4 +1,4 @@
-import { IPlatformLogo } from "@/types/common";
+import { IPlatformLogo, IPaginationParams } from "@/types/common";
 
 
 export interface IOpportunity {
@@ -22,6 +22,13 @@ export interface IOpportunity {
     is_verified: boolean;
     is_featured: boolean;
     platform_logo: IPlatformLogo;
+}
+
+
+export type OpportunityDeadlineFilter = "day" | "week" | "month" | "year";
+
+export interface IOpportunitiesPaginationParams extends IPaginationParams {
+    deadline?: OpportunityDeadlineFilter;
 }
 
 

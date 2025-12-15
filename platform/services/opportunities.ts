@@ -3,8 +3,8 @@ import { buildApiResponse } from "@/utils/build-api-response";
 import platformLogoData from "@/data/platform-logo.json";
 import { callBackendApi } from "@/utils/backend-api";
 import { BackendApiEndpoint } from "@/data/backend-api-endpoints";
-import { IOpportunity } from "@/types/opportunities";
-import { IPaginationParams, PageResponse } from "@/types/common";
+import { IOpportunity, IOpportunitiesPaginationParams } from "@/types/opportunities";
+import { PageResponse } from "@/types/common";
 
 
 export type MockOpportunity = {
@@ -58,7 +58,7 @@ export class OpportunitiesService {
         return buildApiResponse({ success: true, data: mockData });
     }
 
-    async forYou(paginationParams: IPaginationParams): Promise<ApiResponse<PageResponse<IOpportunity>>> {
+    async forYou(paginationParams: IOpportunitiesPaginationParams): Promise<ApiResponse<PageResponse<IOpportunity>>> {
         try {
             const response: ApiResponse<PageResponse<IOpportunity>> = await callBackendApi({
                 endpoint: BackendApiEndpoint.OPPORTUNITIES_FOR_YOU,
@@ -67,7 +67,9 @@ export class OpportunitiesService {
                     page: paginationParams.page?.toString() || "1",
                     size: paginationParams.size?.toString() || "25",
                     sort: paginationParams.sort?.toString() || "created_at",
-                    direction: paginationParams.direction || "DESC"
+                    direction: paginationParams.direction || "DESC",
+                    // Optional deadline filter: "day" | "week" | "month" | "year"
+                    ...(paginationParams.deadline ? { deadline: paginationParams.deadline } : {})
                 }
             });
 

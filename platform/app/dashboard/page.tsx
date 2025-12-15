@@ -1,6 +1,7 @@
 import DashboardOutlet from "@/components/layout/dashboard";
 import DashboardOpportunities from "@/components/sections/dashboard/opportunities";
 import OpportunityStatsCard from "@/components/common/cards/opportunity-stats";
+import DeadlineOpportunities from "@/components/sections/dashboard/deadline-opportunities";
 
 
 export default function DashboardPage() {
@@ -14,7 +15,7 @@ export default function DashboardPage() {
                 </section>
                 <section id="dashboard-sidebar" className="w-[30%] flex-1 max-w-[440px] bg-[#EFEFEF] rounded-tr-4xl rounded-br-4xl flex flex-col gap-7 p-7">
                     <OpportunityStatsCard />
-                    <h1 className="font-semibold text-2xl text-black">In next 7 days</h1>
+                    <DeadlineOpportunities />
                 </section>
             </DashboardOutlet>
         </>

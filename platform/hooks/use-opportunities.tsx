@@ -2,13 +2,13 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { OpportunitiesService } from "@/services/opportunities";
-import { IPaginationParams } from "@/types/common";
+import type { IOpportunitiesPaginationParams } from "@/types/opportunities";
 
 
 // Query keys for consistent caching
 export const opportunitiesKeys = {
     all: ['opportunities'] as const,
-    forYou: (userId: string, paginationParams: IPaginationParams) => 
+    forYou: (userId: string, paginationParams: IOpportunitiesPaginationParams) => 
         [...opportunitiesKeys.all, 'forYou', userId, paginationParams] as const,
 };
 
@@ -21,7 +21,7 @@ const opportunitiesService = new OpportunitiesService();
  * @param paginationParams - Pagination parameters
  * @returns object containing opportunities data, loading states, and helper methods
  */
-export function useOpportunitiesForYou(userId: string, paginationParams: IPaginationParams = {}) {
+export function useOpportunitiesForYou(userId: string, paginationParams: IOpportunitiesPaginationParams = {}) {
     const {
         data: opportunitiesData,
         isLoading,

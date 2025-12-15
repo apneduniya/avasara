@@ -1,11 +1,12 @@
 from typing import List, Optional, Tuple
 
-from sqlalchemy import select, func, or_
+from sqlalchemy import select, func, or_, and_
 
 from app.models.repository.opportunity import OpportunityOrm
 from app.repository.core.repository import GenericRepository
 from app.repository.core.session import get_db_session
 from app.core.logging import logger
+from app.utils.deadline_filter import get_deadline_range
 
 
 class OpportunityRepository(GenericRepository[OpportunityOrm]):
@@ -128,31 +129,33 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
             try:
                 # Match opportunities where any of the skills in the list are present in key_skills
                 skill_conditions = [OpportunityOrm.key_skills.contains(skill) for skill in skills]
-                
+
+                base_condition = or_(*skill_conditions)
+
                 # Get total count of matching opportunities
                 count_query = select(func.count()).select_from(OpportunityOrm).where(
-                    or_(*skill_conditions)
+                    base_condition
                 )
                 total_count = (await session.execute(count_query)).scalar()
-                
+
                 opportunities = []
                 if total_count > 0:
                     # Get paginated results
                     sort_column = getattr(OpportunityOrm, pageable.sort)
                     query = (
                         select(OpportunityOrm)
-                        .where(or_(*skill_conditions))
+                        .where(base_condition)
                         .order_by(pageable.sql_sort(sort_column))
                         .limit(pageable.size)
                         .offset(pageable.offset)
                     )
-                    
+
                     result = await session.execute(query)
                     opportunities = result.scalars().all()
-                
+
                 logger.debug(f"Found {len(opportunities)} opportunities matching user skills out of {total_count} total")
                 return opportunities, total_count
-                
+
             except Exception as e:
                 logger.error(f"Error retrieving opportunities by skills {skills}: {e}", exc_info=True)
                 raise
@@ -207,4 +210,132 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
                 return rewards
             except Exception as e:
                 logger.error(f"Error getting opportunities with rewards: {e}", exc_info=True)
+                raise
+
+    async def get_paged_items_with_deadline(
+        self,
+        pageable,
+        deadline_keyword: Optional[str],
+    ) -> Tuple[List[OpportunityOrm], int]:
+        """
+        Retrieve a paginated list of opportunities optionally filtered by an upcoming
+        deadline window like 'day', 'week', 'month', 'year'.
+
+        This keeps pagination logic consistent with GenericRepository.get_paged_items
+        while allowing more expressive filtering for opportunities.
+        """
+        async with get_db_session() as session:
+            try:
+                deadline_range = get_deadline_range(deadline_keyword)
+
+                # Always exclude obviously expired opportunities when a deadline filter is applied
+                conditions = []
+                if deadline_range:
+                    start, end = deadline_range
+                    conditions.append(OpportunityOrm.deadline >= start)
+                    conditions.append(OpportunityOrm.deadline <= end)
+
+                # Base query and count
+                count_query = select(func.count()).select_from(OpportunityOrm)
+                if conditions:
+                    count_query = count_query.where(and_(*conditions))
+
+                total_count = (await session.execute(count_query)).scalar() or 0
+
+                opportunities: List[OpportunityOrm] = []
+                if total_count > 0:
+                    sort_column = getattr(OpportunityOrm, pageable.sort)
+
+                    query = (
+                        select(OpportunityOrm)
+                        .order_by(pageable.sql_sort(sort_column))
+                        .limit(pageable.size)
+                        .offset(pageable.offset)
+                    )
+
+                    if conditions:
+                        query = query.where(and_(*conditions))
+
+                    result = await session.execute(query)
+                    opportunities = result.scalars().all()
+
+                logger.debug(
+                    f"Found {len(opportunities)} opportunities for deadline filter '{deadline_keyword}' "
+                    f"out of {total_count} total"
+                )
+                return opportunities, total_count
+
+            except Exception as e:
+                logger.error(
+                    f"Error retrieving paged opportunities with deadline filter '{deadline_keyword}': {e}",
+                    exc_info=True,
+                )
+                raise
+
+    async def get_opportunities_by_skills_and_deadline(
+        self,
+        skills: List[str],
+        pageable,
+        deadline_keyword: Optional[str],
+    ) -> Tuple[List[OpportunityOrm], int]:
+        """
+        Get opportunities that match user skills and fall within an optional
+        upcoming deadline window.
+        """
+        logger.debug(
+            f"Searching for opportunities matching skills {skills} "
+            f"with deadline filter '{deadline_keyword}'"
+        )
+
+        if not skills:
+            logger.warning("No user skills provided")
+            return [], 0
+
+        async with get_db_session() as session:
+            try:
+                skill_conditions = [OpportunityOrm.key_skills.contains(skill) for skill in skills]
+                skill_condition = or_(*skill_conditions)
+
+                conditions = [skill_condition]
+
+                deadline_range = get_deadline_range(deadline_keyword)
+                if deadline_range:
+                    start, end = deadline_range
+                    conditions.append(OpportunityOrm.deadline >= start)
+                    conditions.append(OpportunityOrm.deadline <= end)
+
+                combined_condition = and_(*conditions)
+
+                # Count
+                count_query = select(func.count()).select_from(OpportunityOrm).where(
+                    combined_condition
+                )
+                total_count = (await session.execute(count_query)).scalar() or 0
+
+                opportunities: List[OpportunityOrm] = []
+                if total_count > 0:
+                    sort_column = getattr(OpportunityOrm, pageable.sort)
+                    query = (
+                        select(OpportunityOrm)
+                        .where(combined_condition)
+                        .order_by(pageable.sql_sort(sort_column))
+                        .limit(pageable.size)
+                        .offset(pageable.offset)
+                    )
+
+                    result = await session.execute(query)
+                    opportunities = result.scalars().all()
+
+                logger.debug(
+                    f"Found {len(opportunities)} opportunities matching skills and deadline "
+                    f"filter '{deadline_keyword}' out of {total_count} total"
+                )
+                return opportunities, total_count
+
+            except Exception as e:
+                logger.error(
+                    f"Error retrieving opportunities by skills {skills} "
+                    f"and deadline filter '{deadline_keyword}': {e}",
+                    exc_info=True,
+                )
                 raise
