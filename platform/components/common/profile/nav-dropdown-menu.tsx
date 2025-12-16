@@ -34,12 +34,7 @@ export default function ProfileDropdownMenu() {
                     </div>
                 <ChevronDownIcon fill="white" className="w-7 h-7" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent>
-                    <DropdownMenuItem className="cursor-pointer">
-                        <UserIcon className="w-4 h-4" />
-                        Account
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
+                <DropdownMenuContent className="w-44">
                     <DropdownMenuItem onClick={handleLogout} variant="destructive" className="cursor-pointer">
                         <LogOutIcon className="w-4 h-4" />
                         Logout

@@ -15,6 +15,7 @@ from app.repository.core.session import check_database_connection
 from app.service.scheduler.manager import SchedulerManager
 from app.service.scheduler.resource_hub_scheduler import ResourceHubScheduler
 from app.service.platforms.superteam.superteam_bounty_listing import SuperteamBountyListingResourceHub
+from app.service.platforms.luma.calendar import LumaCalendarResourceHub
 
 from app.controllers.chat import chat_router
 from app.controllers.agent import agent_router
@@ -72,6 +73,7 @@ async def lifespan(app: FastAPI):
             # Initialize and configure resource hub scheduler
             resource_scheduler = ResourceHubScheduler()
             resource_scheduler.register_resource_hub(SuperteamBountyListingResourceHub)
+            resource_scheduler.register_resource_hub(LumaCalendarResourceHub)
             scheduler_manager.register_scheduler(resource_scheduler)
             
             # Create and start all schedules

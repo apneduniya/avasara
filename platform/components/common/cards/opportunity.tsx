@@ -5,6 +5,7 @@ import formatDeadline from "@/utils/format-deadline";
 import getBadgeColorClasses from "@/utils/get-badge-color-classes";
 import { MapPin, CalendarIcon, ThumbsUpIcon, ThumbsDownIcon, ArrowUpIcon, EllipsisVerticalIcon } from "lucide-react";
 import Link from "next/link";
+import truncateString from "@/utils/truncate-string";
 
 
 
@@ -86,7 +87,7 @@ export function MiniOpportunityCard({ opportunity }: { opportunity: IOpportunity
             <Link href={opportunity.know_more_link} target="_blank" rel="noopener noreferrer">
                 <button className="w-full cursor-pointer">
                     <div className="w-full bg-[#FEEEEC] border border-[#1B1B1B]/[10.2%] rounded-4xl p-6 flex flex-col items-start gap-2.5">
-                        <h1 className="text-sm text-black">{removeEmojis(opportunity.title)}</h1>
+                        <h1 className="text-sm text-black">{truncateString(removeEmojis(opportunity.title), 45)}</h1>
                         <div className="flex flex-row items-center gap-2">
                             <CalendarIcon className="w-2.5 h-2.5 text-[#741307]" />
                             <span className="text-xs text-[#741307]">{formatDeadline(opportunity.deadline)}</span>
@@ -94,7 +95,7 @@ export function MiniOpportunityCard({ opportunity }: { opportunity: IOpportunity
                             <span className="font-light text-xs capitalize">{opportunity.opportunity_type}</span>
                             <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
                             <MapPin className="w-2.5 h-2.5 text-black" />
-                            <span className="font-light text-xs text-black capitalize">{opportunity.location || "No location specified"}</span>
+                            <span className="font-light text-xs text-black capitalize">{truncateString(opportunity.location || "No location specified", 15)}</span>
                         </div>
                     </div>
                 </button>
