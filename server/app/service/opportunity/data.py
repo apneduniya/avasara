@@ -133,6 +133,7 @@ class OpportunityService:
         preferred_currency: str = "USD",
         deadline: Optional[str] = None,
         expired: bool = False,
+        type_category: Optional[str] = None,
     ) -> PageResponseSchema[OpportunitySchema]:
         """
         Get opportunities that match the user's skills.
@@ -140,6 +141,10 @@ class OpportunityService:
         Args:
             user_skills (List[str]): List of user's key skills
             pageable (PageRequestSchema): Pagination parameters
+            preferred_currency: User's preferred currency
+            deadline: Optional deadline window: 'day', 'week', 'month', 'year'
+            expired: If True, return only expired opportunities
+            type_category: Optional category filter: 'bounties', 'projects', 'grants', 'events'
             
         Returns:
             PageResponseSchema[OpportunitySchema]: Paginated opportunities matching user skills
@@ -147,7 +152,7 @@ class OpportunityService:
         logger.info(f"OpportunityService: Getting opportunities for user with skills: {user_skills}")
         logger.debug(
             f"Pagination - page: {pageable.page}, size: {pageable.size}, "
-            f"deadline filter: {deadline}, expired: {expired}"
+            f"deadline filter: {deadline}, expired: {expired}, type_category: {type_category}"
         )
         
         if not user_skills:
@@ -160,18 +165,20 @@ class OpportunityService:
             )
         
         try:
-            if deadline or expired:
+            if deadline or expired or type_category:
                 opportunities, total_count = await self.opportunity_repository.get_opportunities_by_skills_and_deadline(
                     user_skills,
                     pageable,
                     deadline,
                     expired,
+                    type_category,
                 )
             else:
                 opportunities, total_count = await self.opportunity_repository.get_opportunities_by_skills(
                     user_skills,
                     pageable,
                     expired,
+                    type_category,
                 )
             
             opportunities_schema_list = []

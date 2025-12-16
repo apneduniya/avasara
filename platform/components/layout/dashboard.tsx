@@ -31,7 +31,7 @@ export default function DashboardOutlet({ children, className }: { children: Rea
                     </div>
                     <ProfileNavDropdownMenu />
                 </nav>
-                <main className={cn("flex-1 bg-white mx-4 mb-4 rounded-4xl overflow-y-auto flex flex-row", className)}>
+                <main className={cn("flex-1 bg-white mx-4 mb-4 rounded-4xl overflow-y-auto flex flex-row justify-end", className)}>
                     {children}
                 </main>
             </div>

@@ -5,7 +5,7 @@ The system already provides some fields, but you need to intelligently process a
 
 ### PRIMARY TASKS (Required):
 1. **Extract and map key_skills** - Map mentioned skills to predefined categories
-2. **Determine opportunity_type** - Classify as job/internship/freelance/hackathon/scholarship/fellowship/grant/other
+2. **Determine opportunity_type** - Classify as job/internship/freelance/hackathon/scholarship/fellowship/grant/events/other
 3. **Parse deadline** - Convert any date format to ISO format (YYYY-MM-DDTHH:MM:SS)
 4. **Extract reward_amount** - Find monetary values and convert to float
 5. **Determine currency** - Identify currency from compensation text
@@ -26,7 +26,7 @@ The system already provides some fields, but you need to intelligently process a
             "platform_name": "str", # Already provided by system
             "deadline": "str", # ISO format datetime or null
             "key_skills": ["str"], # Mapped from: {available_key_skills}
-            "opportunity_type": "str", # job/internship/freelance/hackathon/scholarship/fellowship/grant/other
+            "opportunity_type": "str", # job/internship/freelance/hackathon/scholarship/fellowship/grant/events/other
             "location": "str", # "remote" if not specified
             "reward_amount": "float|null", # Extracted monetary value
             "currency": "str", # USD/EUR/INR/etc, default "USD"
@@ -63,6 +63,7 @@ The system already provides some fields, but you need to intelligently process a
    - "scholarship" = Educational funding
    - "fellowship" = Advanced program
    - "grant" = Funding for projects
+   - "events" = Events
    - "other" = Everything else
 3. **Deadline Parsing**: Look for dates in any format, convert to ISO. Set null if no deadline.
 4. **Reward Extraction**: Look for numbers with currency symbols ($, €, ₹, etc.) or words like "USD", "dollars". Extract the main amount as float.

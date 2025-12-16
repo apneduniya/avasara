@@ -10,7 +10,7 @@ export interface IOpportunity {
     platform_name: string;
     deadline: string;
     key_skills: string[];
-    opportunity_type: "job" | "internship" | "freelance" | "hackathon" | "scholarship" | "fellowship" | "grant" | "other";
+    opportunity_type: "job" | "internship" | "freelance" | "hackathon" | "scholarship" | "fellowship" | "grant" | "events" | "other";
     location: string;
     reward_amount: number;
     currency: string;
@@ -27,8 +27,11 @@ export interface IOpportunity {
 
 export type OpportunityDeadlineFilter = "day" | "week" | "month" | "year";
 
-export interface IOpportunitiesPaginationParams extends IPaginationParams {
+export type OpportunityTypeFilter = "bounties" | "projects" | "grants" | "events";
+
+export interface OpportunitiesForYouParams extends IPaginationParams {
     deadline?: OpportunityDeadlineFilter;
+    type?: OpportunityTypeFilter;
 }
 
 

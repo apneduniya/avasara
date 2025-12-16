@@ -8,6 +8,7 @@ from app.repository.core.repository import GenericRepository
 from app.repository.core.session import get_db_session
 from app.core.logging import logger
 from app.utils.deadline_filter import get_deadline_range
+from app.utils.opportunity_type_filter import get_opportunity_types_for_category
 
 
 class OpportunityRepository(GenericRepository[OpportunityOrm]):
@@ -114,6 +115,7 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
         skills: List[str],
         pageable,
         expired: bool = False,
+        type_category: Optional[str] = None,
     ) -> Tuple[List[OpportunityOrm], int]:
         """
         Get opportunities that match user skills with pagination.
@@ -121,11 +123,16 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
         Args:
             skills (List[str]): List of user's key skills
             pageable: Pagination parameters
+            expired: If True, return only expired opportunities
+            type_category: Optional category filter: 'bounties', 'projects', 'grants', 'events'
             
         Returns:
             Tuple[List[OpportunityOrm], int]: Tuple of opportunities and total count
         """
-        logger.debug(f"Searching for opportunities matching skills: {skills}")
+        logger.debug(
+            f"Searching for opportunities matching skills: {skills}, "
+            f"type_category: {type_category}, expired: {expired}"
+        )
         
         if not skills:
             logger.warning("No user skills provided")
@@ -137,12 +144,21 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
                 skill_conditions = [OpportunityOrm.key_skills.contains(skill) for skill in skills]
                 base_condition = or_(*skill_conditions)
 
+                conditions = [base_condition]
+
                 # Live vs expired filter
                 now = datetime.datetime.now(datetime.timezone.utc)
                 if expired:
-                    combined_condition = and_(base_condition, OpportunityOrm.deadline < now)
+                    conditions.append(OpportunityOrm.deadline < now)
                 else:
-                    combined_condition = and_(base_condition, OpportunityOrm.deadline >= now)
+                    conditions.append(OpportunityOrm.deadline >= now)
+
+                # Optional type category filter
+                opportunity_types = get_opportunity_types_for_category(type_category)
+                if opportunity_types:
+                    conditions.append(OpportunityOrm.opportunity_type.in_(opportunity_types))
+
+                combined_condition = and_(*conditions)
 
                 # Get total count of matching opportunities
                 count_query = select(func.count()).select_from(OpportunityOrm).where(
@@ -303,14 +319,23 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
         pageable,
         deadline_keyword: Optional[str],
         expired: bool = False,
+        type_category: Optional[str] = None,
     ) -> Tuple[List[OpportunityOrm], int]:
         """
         Get opportunities that match user skills and fall within an optional
         upcoming deadline window.
+        
+        Args:
+            skills: List of user's key skills
+            pageable: Pagination parameters
+            deadline_keyword: Optional deadline window: 'day', 'week', 'month', 'year'
+            expired: If True, return only expired opportunities
+            type_category: Optional category filter: 'bounties', 'projects', 'grants', 'events'
         """
         logger.debug(
             f"Searching for opportunities matching skills {skills} "
-            f"with deadline filter '{deadline_keyword}'"
+            f"with deadline filter '{deadline_keyword}', type_category: {type_category}, "
+            f"expired: {expired}"
         )
 
         if not skills:
@@ -342,6 +367,11 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
                     if deadline_range:
                         _, end = deadline_range
                         conditions.append(OpportunityOrm.deadline <= end)
+
+                # Optional type category filter
+                opportunity_types = get_opportunity_types_for_category(type_category)
+                if opportunity_types:
+                    conditions.append(OpportunityOrm.opportunity_type.in_(opportunity_types))
 
                 combined_condition = and_(*conditions)
 

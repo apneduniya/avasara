@@ -25,10 +25,6 @@ class OpportunityController:
     async def get_opportunities(
         self, 
         pageable: PageRequestSchema = Depends(PageRequestSchema),
-        currency: t.Optional[str] = Query(
-            default=None,
-            description="Preferred currency for displaying rewards (e.g., USD, INR, EUR)",
-        ),
         deadline: t.Optional[str] = Query(
             default=None,
             description="Upcoming deadline window: one of 'day', 'week', 'month', 'year'",
@@ -53,7 +49,6 @@ class OpportunityController:
         # Determine preferred currency
         preferred_currency = await self._get_user_preferred_currency(
             user_id=authenticated_user_id,
-            currency_param=currency
         )
         logger.debug(f"Using currency: {preferred_currency}")
         
@@ -95,6 +90,10 @@ class OpportunityController:
             default=False,
             description="If true, return only expired opportunities. By default only live (non-expired) opportunities are returned.",
         ),
+        type: t.Optional[str] = Query(
+            default=None,
+            description="Filter by opportunity category: 'bounties' (freelance), 'projects' (job, internship, fellowship), 'grants' (grant, scholarship), or 'events' (events)",
+        ),
         authenticated_user_id: str = Depends(get_current_user_id),
     ):
         """
@@ -105,7 +104,7 @@ class OpportunityController:
         """
         logger.info(
             f"Fetching personalized opportunities for authenticated user: {authenticated_user_id}, "
-            f"deadline filter: {deadline}, expired: {expired}"
+            f"deadline filter: {deadline}, expired: {expired}, type: {type}"
         )
         logger.debug(f"Pagination - page: {pageable.page}, size: {pageable.size}")
         
@@ -137,6 +136,7 @@ class OpportunityController:
                 preferred_currency,
                 deadline,
                 expired,
+                type,
             )
             logger.info(f"Successfully fetched {data.total_count} personalized opportunities for user {authenticated_user_id}, returning {len(data.data)} items for page {pageable.page}")
 

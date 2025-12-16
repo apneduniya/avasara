@@ -2,14 +2,14 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { OpportunitiesService } from "@/services/opportunities";
-import type { IOpportunitiesPaginationParams } from "@/types/opportunities";
+import type { OpportunitiesForYouParams } from "@/types/opportunities";
 
 
 // Query keys for consistent caching
 export const opportunitiesKeys = {
     all: ['opportunities'] as const,
-    forYou: (userId: string, paginationParams: IOpportunitiesPaginationParams) => 
-        [...opportunitiesKeys.all, 'forYou', userId, paginationParams] as const,
+    forYou: (userId: string, params: OpportunitiesForYouParams) => 
+        [...opportunitiesKeys.all, 'forYou', userId, params] as const,
 };
 
 const opportunitiesService = new OpportunitiesService();
@@ -18,20 +18,20 @@ const opportunitiesService = new OpportunitiesService();
 /**
  * Hook for fetching personalized opportunities for a user
  * @param userId - The user ID to fetch opportunities for
- * @param paginationParams - Pagination parameters
+ * @param params - Parameters for fetching opportunities
  * @returns object containing opportunities data, loading states, and helper methods
  */
-export function useOpportunitiesForYou(userId: string, paginationParams: IOpportunitiesPaginationParams = {}) {
+export function useOpportunitiesForYou(userId: string, params: OpportunitiesForYouParams = {}) {
     const {
         data: opportunitiesData,
         isLoading,
         error,
         refetch,
     } = useQuery({
-        queryKey: opportunitiesKeys.forYou(userId, paginationParams),
+        queryKey: opportunitiesKeys.forYou(userId, params),
         queryFn: async () => {
             if (!userId) throw new Error('User ID is required');
-            const response = await opportunitiesService.forYou(paginationParams);
+            const response = await opportunitiesService.forYou(params);
             if (!response.success) throw new Error(response.error);
             return response.data;
         },
@@ -46,14 +46,14 @@ export function useOpportunitiesForYou(userId: string, paginationParams: IOpport
             totalPages: opportunitiesData.total_pages,
             totalCount: opportunitiesData.total_count,
             pageSize: opportunitiesData.page_size,
-            currentPage: paginationParams.page || 1,
+            currentPage: params.page || 1,
         } : null,
         isLoading,
         error,
         refetch,
         isEmpty: !opportunitiesData || opportunitiesData.data.length === 0,
         hasNextPage: opportunitiesData ? 
-            (opportunitiesData.total_pages ? (paginationParams.page || 1) < opportunitiesData.total_pages : false) : 
+            (opportunitiesData.total_pages ? (params.page || 1) < opportunitiesData.total_pages : false) : 
             false,
     };
 }

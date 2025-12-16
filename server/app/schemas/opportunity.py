@@ -14,7 +14,7 @@ class OpportunitySchema(BaseSchema):
     platform_name: str
     deadline: datetime.datetime
     key_skills: t.List[str]
-    opportunity_type: t.Literal["job", "internship", "freelance", "hackathon", "scholarship", "fellowship", "grant", "other"]
+    opportunity_type: t.Literal["job", "internship", "freelance", "hackathon", "scholarship", "fellowship", "grant", "events", "other"]
     location: t.Optional[str] = "remote"
     reward_amount: t.Optional[float] = None
     currency: t.Optional[str] = "USD"
