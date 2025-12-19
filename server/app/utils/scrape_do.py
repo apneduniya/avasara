@@ -37,7 +37,11 @@ class ScrapeDoAPIService(APIService):
         self.target_base_url = base_url.value
 
         if not self.api_token:
-            logger.error("ScrapeDoAPIService API token is required. Set it via constructor or set_token() method")
+            logger.error(
+                f"❌ Missing API Token | Service: ScrapeDoAPIService | "
+                f"Error: SCRAPE_DO_TOKEN environment variable not set | "
+                f"Action: Set SCRAPE_DO_TOKEN in environment"
+            )
             raise ValueError("ScrapeDoAPIService API token is required. Set it via constructor or set_token() method")
 
 
@@ -71,5 +75,8 @@ class ScrapeDoAPIService(APIService):
             "url": target_url
         }
 
-        logger.debug(f"Scraping URL: {target_url}")
+        logger.debug(
+            f"🌐 Scraping via Scrape.do | Service: {self.service_name} | "
+            f"Target URL: {target_url}"
+        )
         return super().get(ScrapeDoAPIRoutes.SCRAPE, params=scrape_params)

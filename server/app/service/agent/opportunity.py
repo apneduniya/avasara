@@ -15,26 +15,35 @@ from app.helpers.json import default_encoder
 
 class OpportunityProcessor:
     """
-    Service class for processing opportunities.
+    Service class for processing opportunities with rate limit protection.
     """
     
-    def __init__(self, model: t.Optional[str] = None, chunk_size: int = 15):
+    def __init__(self, model: t.Optional[str] = None, chunk_size: int = 10, max_concurrent_requests: int = 2):
         """
         Initialize the OpportunityAgentService.
         
         Args:
             model (Optional[str]): LLM model to use. Defaults to DEFAULT_LLM_MODEL.
-            chunk_size (int): Default chunk size for batch processing. Defaults to 5.
+            chunk_size (int): Default chunk size for batch processing. Defaults to 10 (reduced for rate limit safety).
+            max_concurrent_requests (int): Maximum number of concurrent LLM requests. Defaults to 2.
         """
         self.model = model or DEFAULT_LLM_MODEL
         self.chunk_size = chunk_size
+        self.max_concurrent_requests = max_concurrent_requests
         self.llm = LLM(model=self.model)
+        
+        # Semaphore to limit concurrent API requests
+        self._semaphore = asyncio.Semaphore(max_concurrent_requests)
 
-        logger.info(f"Initialized OpportunityAgentService with model: {self.model}")
+        logger.info(
+            f"📊 OpportunityProcessor Initialized | Model: {self.model} | "
+            f"Chunk size: {chunk_size} opps/batch | Max concurrent: {max_concurrent_requests} requests | "
+            f"Rate limit protection: Active"
+        )
 
     async def process_opportunities(self, opportunities: t.List[t.Dict]) -> t.Optional[t.List[OpportunitySchema]]:
         """
-        Process opportunities asynchronously through the LLM.
+        Process opportunities asynchronously through the LLM with rate limit protection.
 
         Args:
             opportunities (List[Dict]): List of opportunity dictionaries containing details like title,
@@ -51,38 +60,55 @@ class OpportunityProcessor:
         if not opportunities:
             logger.warning("No opportunities provided for processing")
             return None
-            
-        try:
-            logger.info(f"Processing {len(opportunities)} opportunities through {self.model} LLM")
-            
-            # Make the API call with optimized parameters for speed
-            response = await self.llm.chat_completion(
-                messages=[
-                    {
-                        "role": "system",
-                        "content": SYSTEM_PROMPT.format(available_key_skills=AVAILABLE_KEY_SKILLS)
-                    },
-                    {
-                        "role": "user",
-                        "content": PROMPT.format(opportunities=json.dumps(opportunities, default=default_encoder))
-                    }
-                ],
-                temperature=0.1,  # Lower temperature for faster, more consistent responses
-                max_tokens=4096,  # Limit tokens for faster processing
-            )
+        
+        # Use semaphore to limit concurrent requests
+        async with self._semaphore:
+            try:
+                logger.info(
+                    f"🔄 Processing Batch | Opportunities: {len(opportunities)} | "
+                    f"Model: {self.model} | Semaphore: Acquired"
+                )
+                
+                # Make the API call with optimized parameters for speed
+                response = await self.llm.chat_completion(
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": SYSTEM_PROMPT.format(available_key_skills=AVAILABLE_KEY_SKILLS)
+                        },
+                        {
+                            "role": "user",
+                            "content": PROMPT.format(opportunities=json.dumps(opportunities, default=default_encoder))
+                        }
+                    ],
+                    temperature=0.1,  # Lower temperature for faster, more consistent responses
+                    max_tokens=4096,  # Limit tokens for faster processing
+                )
 
-            # Parse and validate the JSON response
-            return self._parse_llm_response(response.content)
+                # Parse and validate the JSON response
+                return self._parse_llm_response(response.content)
 
-        except json.JSONDecodeError as e:
-            logger.error(f"Error decoding JSON response from LLM: {e}")
-            raise
-        except KeyError as e:
-            logger.error(f"Missing key in opportunities: {e}")
-            raise
-        except Exception as e:
-            logger.error(f"Unexpected error processing opportunities: {e}")
-            raise
+            except json.JSONDecodeError as e:
+                logger.error(
+                    f"❌ JSON Parse Error | Model: {self.model} | "
+                    f"Batch size: {len(opportunities)} | Error: {str(e)[:200]} | "
+                    f"Action: Check LLM response format"
+                )
+                raise
+            except KeyError as e:
+                logger.error(
+                    f"❌ Missing Key Error | Model: {self.model} | "
+                    f"Missing field: {e} | Batch size: {len(opportunities)}"
+                )
+                raise
+            except Exception as e:
+                error_type = type(e).__name__
+                logger.error(
+                    f"❌ Batch Processing Error | Model: {self.model} | "
+                    f"Batch size: {len(opportunities)} | Error type: {error_type} | "
+                    f"Details: {str(e)[:300]}"
+                )
+                raise
 
     def _parse_llm_response(self, response_content: str) -> t.Optional[t.List[OpportunitySchema]]:
         """
@@ -195,7 +221,8 @@ class OpportunityProcessor:
 
     async def process_opportunities_by_chunk(self, opportunities: t.List[t.Dict]) -> t.Optional[t.List[OpportunitySchema]]:
         """
-        Process opportunities in chunks for large datasets using parallel processing.
+        Process opportunities in chunks for large datasets with rate limit protection.
+        Uses controlled parallelism via semaphore to avoid overwhelming the API.
 
         Args:
             opportunities (List[Dict]): List of opportunity dictionaries containing details like title,
@@ -217,9 +244,14 @@ class OpportunityProcessor:
         # Calculate the total number of chunks needed to process all opportunities.
         total_chunks = (len(opportunities) + self.chunk_size - 1) // self.chunk_size
 
-        logger.info(f"Processing {len(opportunities)} opportunities in {total_chunks} chunks of size {self.chunk_size} using parallel processing")
+        logger.info(
+            f"📦 Starting Chunked Processing | Total opportunities: {len(opportunities)} | "
+            f"Chunks: {total_chunks} | Chunk size: {self.chunk_size} opps/chunk | "
+            f"Max concurrent: {self.max_concurrent_requests} requests | "
+            f"Estimated time: ~{(total_chunks * 5) // self.max_concurrent_requests}-{(total_chunks * 10) // self.max_concurrent_requests}s"
+        )
 
-        # Create tasks for all chunks to process them in parallel
+        # Create tasks for all chunks - semaphore will limit actual concurrency
         tasks = []
         for i in range(0, len(opportunities), self.chunk_size):
             chunk = opportunities[i:i + self.chunk_size]
@@ -227,27 +259,50 @@ class OpportunityProcessor:
             logger.debug(f"Creating task for chunk {chunk_number}/{total_chunks}")
             tasks.append(self.process_opportunities(chunk))
 
-        # Process all chunks in parallel using asyncio.gather
+        # Process chunks with controlled parallelism using asyncio.gather
+        # The semaphore in process_opportunities limits actual concurrent requests
         try:
             chunk_results = await asyncio.gather(*tasks, return_exceptions=True)
             
             # Collect results and handle any exceptions
             results: t.List[OpportunitySchema] = []
+            failed_chunks = 0
             for i, chunk_result in enumerate(chunk_results):
                 if isinstance(chunk_result, Exception):
-                    logger.error(f"Error processing chunk {i + 1}: {chunk_result}")
+                    failed_chunks += 1
+                    error_type = type(chunk_result).__name__
+                    logger.error(
+                        f"❌ Chunk Failed | Chunk: {i + 1}/{total_chunks} | "
+                        f"Error: {error_type} | Details: {str(chunk_result)[:200]}"
+                    )
                     continue
                 elif chunk_result:
                     results.extend(chunk_result)
+                    logger.debug(
+                        f"✅ Chunk Success | Chunk: {i + 1}/{total_chunks} | "
+                        f"Processed: {len(chunk_result)} opportunities"
+                    )
 
             if not results:
-                logger.warning("No opportunities found after processing all chunks")
+                logger.warning(
+                    f"⚠️  No Results | All {total_chunks} chunks failed or returned empty | "
+                    f"Failed chunks: {failed_chunks}/{total_chunks}"
+                )
                 return None
 
-            logger.info(f"Completed processing all chunks in parallel. Total processed opportunities: {len(results)}")
+            success_rate = ((total_chunks - failed_chunks) / total_chunks) * 100
+            logger.info(
+                f"✅ Chunked Processing Complete | Total processed: {len(results)} opportunities | "
+                f"Success rate: {success_rate:.1f}% ({total_chunks - failed_chunks}/{total_chunks} chunks) | "
+                f"Failed chunks: {failed_chunks}"
+            )
             return results
             
         except Exception as e:
-            logger.error(f"Error in parallel processing: {e}")
+            error_type = type(e).__name__
+            logger.error(
+                f"❌ Fatal Error in Chunked Processing | Error type: {error_type} | "
+                f"Details: {str(e)[:300]} | Chunks attempted: {total_chunks}"
+            )
             raise
 

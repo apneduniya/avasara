@@ -86,6 +86,12 @@ class Config(BaseSettings):
     # Stats Configuration
     STATS_CACHE_TTL: int = 60 * 60 * 2  # 2 hours in seconds (cache stats to avoid repeated DB queries)
 
+    # LLM Rate Limiting Configuration
+    LLM_CHUNK_SIZE: int = 10  # Number of opportunities to process per LLM call
+    LLM_MAX_CONCURRENT_REQUESTS: int = 2  # Maximum concurrent LLM API requests
+    LLM_MAX_RETRIES: int = 5  # Maximum retries for rate limit errors
+    LLM_BASE_RETRY_DELAY: int = 2  # Base delay in seconds for exponential backoff
+
     def get_database_url(self) -> str:
         """
         Get the synchronous database connection URL.

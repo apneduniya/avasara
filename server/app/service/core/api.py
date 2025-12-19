@@ -108,7 +108,11 @@ class APIService(BaseAPIService[ApiRoute]):
 
         # Initialize session with retries
         self.session = self._create_session()
-        logger.info(f"Initialized {service_name} API service with base URL: {base_url.value}")
+        logger.info(
+            f"🌐 API Service Initialized | Service: {service_name} | "
+            f"Base URL: {base_url.value} | Rate limit: {max_requests_per_minute}/min | "
+            f"Retry attempts: {retry_attempts}"
+        )
 
     def _create_session(self) -> requests.Session:
         """Create and configure a requests session with retries"""
@@ -139,7 +143,10 @@ class APIService(BaseAPIService[ApiRoute]):
 
         if self.request_count >= self.max_requests_per_minute:
             wait_time = self.last_request_time + time_window - now
-            logger.warning(f"Rate limit exceeded for {self.service_name}. Waiting {wait_time:.2f} seconds")
+            logger.warning(
+                f"⚠️  Rate Limit Hit | Service: {self.service_name} | "
+                f"Limit: {self.max_requests_per_minute}/min | Wait: {wait_time:.2f}s"
+            )
             raise ApiError("RATE_LIMIT_EXCEEDED", "Rate limit exceeded", {"retry_after": wait_time})
 
         self.request_count += 1
@@ -199,15 +206,27 @@ class APIService(BaseAPIService[ApiRoute]):
         self._check_rate_limit()
         try:
             full_url = f"{self.base_url}{url.value}"
-            logger.debug(f"Making {method} request to {full_url}")
+            logger.debug(
+                f"🌐 API Request | Service: {self.service_name} | "
+                f"Method: {method} | URL: {full_url}"
+            )
             response = self.session.request(
                 method=method,
                 url=full_url,
                 **kwargs
             )
             response.raise_for_status()
+            logger.debug(
+                f"✅ API Response | Service: {self.service_name} | "
+                f"Status: {response.status_code} | Method: {method}"
+            )
             return response.json()
         except RequestException as error:
+            logger.error(
+                f"❌ API Error | Service: {self.service_name} | "
+                f"Method: {method} | URL: {full_url} | "
+                f"Error: {str(error)[:200]}"
+            )
             raise self._handle_http_error(error)
 
     def get(self, url: ApiRoute, params: dict | None = None) -> dict:
@@ -234,9 +253,9 @@ class APIService(BaseAPIService[ApiRoute]):
         """Set authentication token for requests"""
         if token:
             self.session.headers.update({"Authorization": f"Bearer {token}"})
-            logger.info(f"Auth token set for {self.service_name}")
+            logger.info(f"🔑 Auth Token Set | Service: {self.service_name}")
 
     def clear_auth_token(self) -> None:
         """Clear authentication token"""
         self.session.headers.pop("Authorization", None)
-        logger.info(f"Auth token cleared for {self.service_name}") 
+        logger.info(f"🔓 Auth Token Cleared | Service: {self.service_name}") 
