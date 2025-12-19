@@ -38,6 +38,7 @@ class LumaCalendarResourceHub(ResourceHub):
         return 60 * 60 * 24  # 1 day
 
     def fetch(self) -> t.List[t.Dict]:
+        start_time = time.time()
         try:
             logger.info(
                 f"📥 Fetching Events | Platform: Luma | "
@@ -87,18 +88,20 @@ class LumaCalendarResourceHub(ResourceHub):
                     )
                     continue
 
+            elapsed = time.time() - start_time
             logger.info(
                 f"✅ Fetch Complete | Platform: Luma | "
                 f"Total events fetched: {len(collected)} | "
-                f"Calendars processed: {len(self.calendar_ids)}"
+                f"Calendars processed: {len(self.calendar_ids)} | Duration: {elapsed:.2f}s"
             )
             self.raw_resource_data = collected
             return collected
         except Exception as e:
+            elapsed = time.time() - start_time
             error_type = type(e).__name__
             logger.error(
                 f"❌ Fetch Failed | Platform: Luma | Error type: {error_type} | "
-                f"Details: {str(e)[:300]}"
+                f"Duration: {elapsed:.2f}s | Details: {str(e)[:300]}"
             )
             raise
 

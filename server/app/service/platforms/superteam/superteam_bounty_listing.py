@@ -42,6 +42,7 @@ class SuperteamBountyListingResourceHub(ResourceHub):
         return 60 * 60 * 2  # 2 hours - less frequent fetching to avoid rate limits
 
     def fetch(self) -> t.List[t.Dict]:
+        start_time = time.time()
         try:
             logger.info(
                 f"📥 Fetching Bounties | Platform: Superteam | "
@@ -55,17 +56,19 @@ class SuperteamBountyListingResourceHub(ResourceHub):
                 )
                 return []
 
+            elapsed = time.time() - start_time
             logger.info(
                 f"✅ Fetch Complete | Platform: Superteam | "
-                f"Total bounties fetched: {len(data)}"
+                f"Total bounties fetched: {len(data)} | Duration: {elapsed:.2f}s"
             )
             self.raw_resource_data = data
             return data
         except Exception as e:
+            elapsed = time.time() - start_time
             error_type = type(e).__name__
             logger.error(
                 f"❌ Fetch Failed | Platform: Superteam | Error type: {error_type} | "
-                f"Details: {str(e)[:300]}"
+                f"Duration: {elapsed:.2f}s | Details: {str(e)[:300]}"
             )
             raise
 

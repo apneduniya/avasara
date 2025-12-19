@@ -1,4 +1,5 @@
 import typing as t
+import time
 import asyncio
 
 from app.core.logging import logger
@@ -86,41 +87,77 @@ class KarmaGrantsResourceHub(ResourceHub):
             # Fetch remaining pages (limit to reasonable amount to avoid excessive API calls)
             max_pages = min(total_pages, 5)  # Limit to first 5 pages (250 grants max)
             
+            # Track successful pages for logging
+            successful_pages = 0
+            
             if has_next and current_page < max_pages:
-                logger.debug(f"🔄 Fetching additional pages: {current_page + 1} to {max_pages}")
-                for page in range(current_page + 1, max_pages + 1):
+                pages_to_fetch = list(range(current_page + 1, min(max_pages + 1, total_pages + 1)))
+                logger.info(
+                    f"🔄 Fetching additional pages in parallel | Pages: {len(pages_to_fetch)} | "
+                    f"Range: {current_page + 1} to {pages_to_fetch[-1] if pages_to_fetch else current_page}"
+                )
+                
+                # Fetch all remaining pages in parallel using asyncio
+                async def fetch_page_async(page_num: int) -> t.Tuple[int, t.Optional[t.Dict]]:
+                    """Fetch a single page asynchronously"""
                     try:
-                        params["page"] = page
-                        data = self.api.get(KarmaAPIRoutes.REGISTRY, params=params)
-                        
-                        if isinstance(data, dict):
-                            programs = data.get("programs", [])
-                            if isinstance(programs, list):
-                                all_programs.extend(programs)
-                                logger.info(
-                                    f"📄 Page {page} Fetched | Programs: {len(programs)} | "
-                                    f"Running total: {len(all_programs)}"
-                                )
+                        page_params = params.copy()
+                        page_params["page"] = page_num
+                        # Run sync API call in thread pool to avoid blocking
+                        result = await asyncio.to_thread(
+                            self.api.get,
+                            KarmaAPIRoutes.REGISTRY,
+                            params=page_params
+                        )
+                        return page_num, result
                     except Exception as e:
                         logger.warning(
-                            f"⚠️  Page Fetch Failed | Page: {page}/{max_pages} | "
-                            f"Error: {str(e)[:200]} | Continuing with remaining pages..."
+                            f"⚠️  Page Fetch Failed | Page: {page_num}/{max_pages} | "
+                            f"Error: {str(e)[:200]}"
                         )
-                        continue
+                        return page_num, None
+                
+                async def fetch_all_pages():
+                    """Fetch all pages concurrently"""
+                    tasks = [fetch_page_async(page_num) for page_num in pages_to_fetch]
+                    return await asyncio.gather(*tasks, return_exceptions=False)
+                
+                # Run parallel fetching
+                page_results = asyncio.run(fetch_all_pages())
+                
+                # Process results
+                successful_pages = 0
+                for page_num, result in page_results:
+                    if result and isinstance(result, dict):
+                        programs = result.get("programs", [])
+                        if isinstance(programs, list):
+                            all_programs.extend(programs)
+                            successful_pages += 1
+                            logger.debug(
+                                f"📄 Page {page_num} Processed | Programs: {len(programs)} | "
+                                f"Running total: {len(all_programs)}"
+                            )
+                
+                logger.info(
+                    f"✅ Parallel Fetch Complete | Successful pages: {successful_pages}/{len(pages_to_fetch)}"
+                )
             
+            elapsed = time.time() - start_time
             logger.info(
                 f"✅ Fetch Complete | Platform: KarmaHQ | "
                 f"Total grants fetched: {len(all_programs)} | "
-                f"Pages processed: {min(current_page, max_pages)}/{total_pages}"
+                f"Pages processed: {min(current_page + (successful_pages if has_next else 0), max_pages)}/{total_pages} | "
+                f"Duration: {elapsed:.2f}s"
             )
             self.raw_resource_data = all_programs
             return all_programs
             
         except Exception as e:
+            elapsed = time.time() - start_time
             error_type = type(e).__name__
             logger.error(
                 f"❌ Fetch Failed | Platform: KarmaHQ | Error type: {error_type} | "
-                f"Details: {str(e)[:300]}"
+                f"Duration: {elapsed:.2f}s | Details: {str(e)[:300]}"
             )
             raise
 
