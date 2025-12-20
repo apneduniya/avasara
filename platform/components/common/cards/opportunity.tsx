@@ -45,7 +45,7 @@ export default function OpportunityCard({ opportunity }: { opportunity: IOpportu
 
                 { /** Right Side */}
                 <div className="w-fit flex-1 flex flex-col justify-between items-end">
-                    <span className="text-xl text-green-600">{opportunity.formatted_reward_amount}</span>
+                    <span className="text-xl text-green-600 whitespace-nowrap">{opportunity.formatted_reward_amount}</span>
                     <div className="w-fit flex flex-row gap-1">
                         <ThreeDotsMenu />
                         <LikeDislikeButtons />
