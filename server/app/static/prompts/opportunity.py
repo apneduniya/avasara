@@ -16,7 +16,7 @@ The system already provides some fields, but you need to intelligently process a
 2. **Extract company_logo** - Find company logo URL/image link if available in the content
 3. **Enhance title** - Make it more engaging if needed
 4. **Expand description** - Create detailed 2-3 line descriptions with key requirements and context
-5. **Extract location** - Find location info if mentioned
+5. **Extract location** - Find location info if mentioned, it shouldn't be too long. Should be either a name of a place or "remote"/"online".
 6. **Clean key_skills** - Remove extra spaces and normalize formatting
 
 ## OUTPUT SCHEMA:
@@ -59,7 +59,7 @@ The system already provides some fields, but you need to intelligently process a
 
 ## PROCESSING RULES:
 1. **Company Name Extraction**: Look for company/organization names in the title, description, or content. This is different from platform_name (which is where the opportunity is listed). Extract the actual company offering the job/opportunity. Set null if not found.
-2. **Company Logo Extraction**: Look for logo URLs, image links, or avatar URLs associated with the company. Extract the full URL if found. Set null if not available.
+2. **Company Logo Extraction**: Look for logo URLs, image links, or avatar URLs associated with the company (remember this is the logo of the company offering the job/opportunity, not the platform). Extract the full URL if found. Set null if not available.
 3. **Skills Mapping**: Look for technical terms, tools, languages, frameworks. Map to closest predefined skill. Remove extra spaces.
 3. **Opportunity Type**: 
    - "job" = Full-time employment
