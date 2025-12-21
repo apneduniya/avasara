@@ -618,7 +618,7 @@ uvicorn==0.35.0
     #   composio-core
 uvloop==0.21.0
     # via uvicorn
-watchfiles==1.1.0
+watchfiles==1.1.1
     # via uvicorn
 wcwidth==0.2.13
     # via prompt-toolkit
