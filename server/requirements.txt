@@ -17,7 +17,7 @@ alembic==1.16.5
     # via server (pyproject.toml)
 annotated-types==0.7.0
     # via pydantic
-anthropic==0.67.0
+anthropic==0.75.0
     # via server (pyproject.toml)
 anyio==4.10.0
     # via
