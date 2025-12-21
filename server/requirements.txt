@@ -289,7 +289,7 @@ oauthlib==3.3.1
     # via
     #   kubernetes
     #   requests-oauthlib
-onnxruntime==1.22.0
+onnxruntime==1.23.2
     # via
     #   chromadb
     #   crewai
