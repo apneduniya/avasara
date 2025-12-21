@@ -39,13 +39,20 @@ class KarmaGrantsResourceHub(ResourceHub):
         """Fetch interval: 6 hours (grants don't change very frequently)"""
         return 60 * 60 * 6  # 6 hours
 
-    def fetch(self, limit: int = 50, page: int = 1, status: t.Literal["active", "inactive"] = "active") -> t.List[t.Dict]:
+    def fetch(self, limit: int = 50, page: int = 1, next: bool = True, status: t.Literal["active", "inactive"] = "active") -> t.List[t.Dict]:
         """
-        Fetch grant programs from KarmaHQ API with pagination support.
+        Fetch grant programs from KarmaHQ API with pagination support. If next is True, it will fetch the next page of grants. If next is False, it will fetch the first page of grants.
+
+        Args:
+            limit (int): Number of grants to fetch per page
+            page (int): Page number to fetch
+            next (bool): Whether to fetch the next page of grants
+            status (str): Status of the grants to fetch (active/inactive)
         
         Returns:
             List of grant programs
         """
+        start_time = time.time()
         try:
             logger.info(
                 f"📥 Fetching Grants | Platform: KarmaHQ | "
@@ -90,7 +97,7 @@ class KarmaGrantsResourceHub(ResourceHub):
             # Track successful pages for logging
             successful_pages = 0
             
-            if has_next and current_page < max_pages:
+            if next and has_next and current_page < max_pages:
                 pages_to_fetch = list(range(current_page + 1, min(max_pages + 1, total_pages + 1)))
                 logger.info(
                     f"🔄 Fetching additional pages in parallel | Pages: {len(pages_to_fetch)} | "
@@ -303,7 +310,7 @@ if __name__ == "__main__":
             karma_grants = KarmaGrantsResourceHub()
 
             # Fetch and remove existing opportunities
-            karma_grants.fetch()
+            karma_grants.fetch(next=False)
             await karma_grants.remove_existing_opportunities()
             
             # Generate opportunities
