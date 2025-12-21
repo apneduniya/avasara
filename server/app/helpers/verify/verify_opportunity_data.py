@@ -74,6 +74,7 @@ def verify_and_format_opportunity_fields(data: t.Dict) -> OpportunitySchema | No
             title=data["title"],
             description=data["description"],
             platform_name=data["platform_name"],
+            company_name=data.get("company_name"),
             deadline=deadline,
             key_skills=key_skills,
             opportunity_type=opportunity_type,

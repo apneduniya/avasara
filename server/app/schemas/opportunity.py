@@ -12,6 +12,7 @@ class OpportunitySchema(BaseSchema):
     title: str
     description: str # short description
     platform_name: str
+    company_name: t.Optional[str] = None
     deadline: datetime.datetime
     key_skills: t.List[str]
     opportunity_type: t.Literal["job", "internship", "freelance", "hackathon", "scholarship", "fellowship", "grant", "events", "other"]

@@ -21,6 +21,7 @@ class OpportunityOrm(BaseOrm):
     title = Column(String, nullable=False)
     description = Column(Text, nullable=False)
     platform_name = Column(String, nullable=False)
+    company_name = Column(String, nullable=True)
     deadline = Column(DateTime(timezone=True), nullable=False)
     key_skills = Column(Text, nullable=True)  # Store as comma-separated string
     opportunity_type = Column(String, nullable=False)

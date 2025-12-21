@@ -12,10 +12,11 @@ The system already provides some fields, but you need to intelligently process a
 6. **Set boolean flags** - Determine exclusive/verified/featured status from context
 
 ### SECONDARY TASKS (Enhancement):
-1. **Enhance title** - Make it more engaging if needed
-2. **Expand description** - Create detailed 2-3 line descriptions with key requirements and context
-3. **Extract location** - Find location info if mentioned
-4. **Clean key_skills** - Remove extra spaces and normalize formatting
+1. **Extract company_name** - Identify the company/organization name offering this opportunity (distinct from platform_name)
+2. **Enhance title** - Make it more engaging if needed
+3. **Expand description** - Create detailed 2-3 line descriptions with key requirements and context
+4. **Extract location** - Find location info if mentioned
+5. **Clean key_skills** - Remove extra spaces and normalize formatting
 
 ## OUTPUT SCHEMA:
 {{
@@ -24,6 +25,7 @@ The system already provides some fields, but you need to intelligently process a
             "title": "str", # Enhanced title (use provided if good)
             "description": "str", # Cleaned description (use provided if good)
             "platform_name": "str", # Already provided by system
+            "company_name": "str|null", # Company/organization name offering the opportunity (extract from content)
             "deadline": "str", # ISO format datetime or null
             "key_skills": ["str"], # Mapped from: {available_key_skills}
             "opportunity_type": "str", # job/internship/freelance/hackathon/scholarship/fellowship/grant/events/other
@@ -54,8 +56,9 @@ The system already provides some fields, but you need to intelligently process a
 **Input Description**: "We're building a competitive FPS game..." → **Output**: "We're building a competitive FPS game with a Win-2-Earn model on Solana. This opportunity requires expertise in smart contract development and gaming protocols. Perfect for developers passionate about blockchain gaming and competitive mechanics."
 
 ## PROCESSING RULES:
-1. **Skills Mapping**: Look for technical terms, tools, languages, frameworks. Map to closest predefined skill. Remove extra spaces.
-2. **Opportunity Type**: 
+1. **Company Name Extraction**: Look for company/organization names in the title, description, or content. This is different from platform_name (which is where the opportunity is listed). Extract the actual company offering the job/opportunity. Set null if not found.
+2. **Skills Mapping**: Look for technical terms, tools, languages, frameworks. Map to closest predefined skill. Remove extra spaces.
+3. **Opportunity Type**: 
    - "job" = Full-time employment
    - "freelance" = Project-based work
    - "internship" = Learning/entry-level position
@@ -65,13 +68,13 @@ The system already provides some fields, but you need to intelligently process a
    - "grant" = Funding for projects
    - "events" = Events
    - "other" = Everything else
-3. **Deadline Parsing**: Look for dates in any format, convert to ISO. Set null if no deadline.
-4. **Reward Extraction**: Look for numbers with currency symbols ($, €, ₹, etc.) or words like "USD", "dollars". Extract the main amount as float.
-5. **Description Enhancement**: Create 2-3 line descriptions that include:
+4. **Deadline Parsing**: Look for dates in any format, convert to ISO. Set null if no deadline.
+5. **Reward Extraction**: Look for numbers with currency symbols ($, €, ₹, etc.) or words like "USD", "dollars". Extract the main amount as float. Remember this is what user is getting, not what he needs to pay.
+6. **Description Enhancement**: Create 2-3 line descriptions that include:
    - What the opportunity is about
    - Key requirements or skills needed
    - Important context or benefits
-6. **Boolean Flags**: 
+7. **Boolean Flags**: 
    - "exclusive" = premium, members-only, invite-only
    - "verified" = official, verified, trusted
    - "featured" = highlighted, promoted, special
@@ -91,13 +94,14 @@ PROMPT = """Process the following opportunity data and fill in the missing intel
 {opportunities}
 
 ## Your Tasks:
-1. **Map key_skills** to the predefined skill categories (remove extra spaces)
-2. **Determine opportunity_type** based on the content
-3. **Parse deadline** to ISO format (YYYY-MM-DDTHH:MM:SS) or null
-4. **Extract reward_amount** as float from compensation text (e.g., "750 USDC" → 750.0)
-5. **Identify currency** from compensation text (default USD)
-6. **Set boolean flags** (exclusive/verified/featured) based on context
-7. **Expand descriptions** to 2-3 lines with key requirements and context
-8. **Enhance title** if needed (keep original if good)
+1. **Extract company_name** from the content (the company/organization offering the opportunity, distinct from platform)
+2. **Map key_skills** to the predefined skill categories (remove extra spaces)
+3. **Determine opportunity_type** based on the content
+4. **Parse deadline** to ISO format (YYYY-MM-DDTHH:MM:SS) or null
+5. **Extract reward_amount** as float from compensation text (e.g., "750 USDC" → 750.0)
+6. **Identify currency** from compensation text (default USD)
+7. **Set boolean flags** (exclusive/verified/featured) based on context
+8. **Expand descriptions** to 2-3 lines with key requirements and context
+9. **Enhance title** if needed (keep original if good)
 
 Return a valid JSON array matching the schema exactly."""
