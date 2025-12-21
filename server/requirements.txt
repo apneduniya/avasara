@@ -331,7 +331,7 @@ opentelemetry-sdk==1.37.0
     #   opentelemetry-exporter-otlp-proto-http
 opentelemetry-semantic-conventions==0.58b0
     # via opentelemetry-sdk
-orjson==3.11.3
+orjson==3.11.5
     # via
     #   chromadb
     #   langsmith
