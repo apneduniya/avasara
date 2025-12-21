@@ -145,7 +145,7 @@ google-auth==2.40.3
     # via
     #   google-genai
     #   kubernetes
-google-genai==1.37.0
+google-genai==1.56.0
     # via server (pyproject.toml)
 googleapis-common-protos==1.70.0
     # via
