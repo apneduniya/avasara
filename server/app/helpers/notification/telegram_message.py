@@ -14,6 +14,7 @@ def format_opportunity(opportunity: OpportunitySchema):
     deadline = opportunity.deadline
     link = opportunity.know_more_link
     company_name = opportunity.company_name
+    company_logo = opportunity.company_logo
 
     message = (
         f"*{title}*\n"
@@ -23,6 +24,9 @@ def format_opportunity(opportunity: OpportunitySchema):
     
     if company_name:
         message += f"🏢 Company: {company_name}\n"
+    
+    if company_logo:
+        message += f"🖼️ [Logo]({company_logo})\n"
     
     message += (
         f"🌍 Location: {location}\n"

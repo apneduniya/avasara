@@ -13,10 +13,11 @@ The system already provides some fields, but you need to intelligently process a
 
 ### SECONDARY TASKS (Enhancement):
 1. **Extract company_name** - Identify the company/organization name offering this opportunity (distinct from platform_name)
-2. **Enhance title** - Make it more engaging if needed
-3. **Expand description** - Create detailed 2-3 line descriptions with key requirements and context
-4. **Extract location** - Find location info if mentioned
-5. **Clean key_skills** - Remove extra spaces and normalize formatting
+2. **Extract company_logo** - Find company logo URL/image link if available in the content
+3. **Enhance title** - Make it more engaging if needed
+4. **Expand description** - Create detailed 2-3 line descriptions with key requirements and context
+5. **Extract location** - Find location info if mentioned
+6. **Clean key_skills** - Remove extra spaces and normalize formatting
 
 ## OUTPUT SCHEMA:
 {{
@@ -26,6 +27,7 @@ The system already provides some fields, but you need to intelligently process a
             "description": "str", # Cleaned description (use provided if good)
             "platform_name": "str", # Already provided by system
             "company_name": "str|null", # Company/organization name offering the opportunity (extract from content)
+            "company_logo": "str|null", # Company logo URL/image link (extract from content if available)
             "deadline": "str", # ISO format datetime or null
             "key_skills": ["str"], # Mapped from: {available_key_skills}
             "opportunity_type": "str", # job/internship/freelance/hackathon/scholarship/fellowship/grant/events/other
@@ -57,7 +59,8 @@ The system already provides some fields, but you need to intelligently process a
 
 ## PROCESSING RULES:
 1. **Company Name Extraction**: Look for company/organization names in the title, description, or content. This is different from platform_name (which is where the opportunity is listed). Extract the actual company offering the job/opportunity. Set null if not found.
-2. **Skills Mapping**: Look for technical terms, tools, languages, frameworks. Map to closest predefined skill. Remove extra spaces.
+2. **Company Logo Extraction**: Look for logo URLs, image links, or avatar URLs associated with the company. Extract the full URL if found. Set null if not available.
+3. **Skills Mapping**: Look for technical terms, tools, languages, frameworks. Map to closest predefined skill. Remove extra spaces.
 3. **Opportunity Type**: 
    - "job" = Full-time employment
    - "freelance" = Project-based work
@@ -95,13 +98,14 @@ PROMPT = """Process the following opportunity data and fill in the missing intel
 
 ## Your Tasks:
 1. **Extract company_name** from the content (the company/organization offering the opportunity, distinct from platform)
-2. **Map key_skills** to the predefined skill categories (remove extra spaces)
-3. **Determine opportunity_type** based on the content
-4. **Parse deadline** to ISO format (YYYY-MM-DDTHH:MM:SS) or null
-5. **Extract reward_amount** as float from compensation text (e.g., "750 USDC" → 750.0)
-6. **Identify currency** from compensation text (default USD)
-7. **Set boolean flags** (exclusive/verified/featured) based on context
-8. **Expand descriptions** to 2-3 lines with key requirements and context
-9. **Enhance title** if needed (keep original if good)
+2. **Extract company_logo** URL if available in the content
+3. **Map key_skills** to the predefined skill categories (remove extra spaces)
+4. **Determine opportunity_type** based on the content
+5. **Parse deadline** to ISO format (YYYY-MM-DDTHH:MM:SS) or null
+6. **Extract reward_amount** as float from compensation text (e.g., "750 USDC" → 750.0)
+7. **Identify currency** from compensation text (default USD)
+8. **Set boolean flags** (exclusive/verified/featured) based on context
+9. **Expand descriptions** to 2-3 lines with key requirements and context
+10. **Enhance title** if needed (keep original if good)
 
 Return a valid JSON array matching the schema exactly."""
