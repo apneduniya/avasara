@@ -16,7 +16,7 @@ The system already provides some fields, but you need to intelligently process a
 2. **Extract company_logo** - Find company logo URL/image link if available in the content
 3. **Enhance title** - Make it more engaging if needed
 4. **Expand description** - Create detailed 2-3 line descriptions with key requirements and context
-5. **Extract location** - Find location info if mentioned, it shouldn't be too long. Should be either a name of a place or "remote"/"online".
+5. **Extract location** - Find location info (city name) if mentioned, it shouldn't be too long. Should be the name of the city or "remote"/"online".
 6. **Clean key_skills** - Remove extra spaces and normalize formatting
 
 ## OUTPUT SCHEMA:
@@ -31,7 +31,7 @@ The system already provides some fields, but you need to intelligently process a
             "deadline": "str", # ISO format datetime or null
             "key_skills": ["str"], # Mapped from: {available_key_skills}
             "opportunity_type": "str", # job/internship/freelance/hackathon/scholarship/fellowship/grant/events/other
-            "location": "str", # "remote" if not specified
+            "location": "str", # "remote" if not specified, city name if mentioned
             "reward_amount": "float|null", # Extracted monetary value
             "currency": "str", # USD/EUR/INR/etc, default "USD"
             "know_more_link": "str", # Already provided by system
