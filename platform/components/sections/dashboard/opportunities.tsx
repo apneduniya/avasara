@@ -23,7 +23,7 @@ export default function DashboardOpportunities({ type, heading }: DashboardOppor
 
     return (
         <>
-            <section id="dashboard-opportunities" className="w-[70%] flex-1 bg-[#F8F8F8] p-7 rounded-tl-4xl rounded-bl-4xl overflow-y-auto custom-scrollbar flex flex-col">
+            <section id="dashboard-opportunities" className="w-[70%] flex-1 p-7 pl-15 rounded-tl-4xl rounded-bl-4xl overflow-y-auto custom-scrollbar flex flex-col">
 
                 <h1 className="font-semibold text-4xl text-black">{heading || "Opportunities handpicked for you"}</h1>
 
@@ -35,7 +35,7 @@ export default function DashboardOpportunities({ type, heading }: DashboardOppor
                     <MicroCopy text="No opportunities found" />
                 </div>}
 
-                <div className="flex flex-col gap-6 mt-8">
+                <div className="flex flex-col gap-3 mt-7">
                     {
                         opportunities.map((opportunity) => (
                             <OpportunityCard key={opportunity.id} opportunity={opportunity} />

@@ -9,11 +9,11 @@ import { cn } from "@/lib/utils";
 export default function DashboardOutlet({ children, className }: { children: React.ReactNode, className?: string }) {
     return (
         <>
-            <div className="h-dvh w-dvw max-w-dvw max-h-dvh bg-black flex flex-col">
-                <nav className="w-full px-10 py-8 flex flex-row items-center justify-between">
+            <div className="h-dvh w-dvw max-w-dvw max-h-dvh flex flex-col">
+                <nav className="w-full px-16 py-4 flex flex-row items-center justify-between border border-gray-100">
                     <Link href="/dashboard">
                         <Image
-                            src={basicInfo.whiteLogo}
+                            src={basicInfo.logo}
                             alt={basicInfo.name}
                             width={44.43}
                             height={41.94}
@@ -25,13 +25,13 @@ export default function DashboardOutlet({ children, className }: { children: Rea
                     <div className="flex flex-row items-center gap-12">
                         {links.dashboardLinks.map((link, index) => (
                             <Link key={index} href={link.href}>
-                                <span className="text-white">{link.label}</span>
+                                <span className="">{link.label}</span>
                             </Link>
                         ))}
                     </div>
                     <ProfileNavDropdownMenu />
                 </nav>
-                <main className={cn("flex-1 bg-white mx-4 mb-4 rounded-4xl overflow-y-auto flex flex-row justify-end", className)}>
+                <main className={cn("flex-1 overflow-y-auto flex flex-row justify-end", className)}>
                     {children}
                 </main>
             </div>

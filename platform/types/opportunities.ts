@@ -7,6 +7,8 @@ export interface IOpportunity {
     updated_at: string;
     title: string;
     description: string;
+    company_name: string;
+    company_logo: string;
     platform_name: string;
     deadline: string;
     key_skills: string[];

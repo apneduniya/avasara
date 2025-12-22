@@ -192,6 +192,7 @@ class OpportunityService:
                         description=opportunity.description,
                         platform_name=opportunity.platform_name,
                         company_name=opportunity.company_name,
+                        company_logo=opportunity.company_logo,
                         deadline=opportunity.deadline,
                         reward_amount=opportunity.reward_amount,
                         currency=opportunity.currency,

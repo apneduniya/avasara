@@ -6,21 +6,29 @@ import getBadgeColorClasses from "@/utils/get-badge-color-classes";
 import { MapPin, CalendarIcon, ThumbsUpIcon, ThumbsDownIcon, ArrowUpIcon, EllipsisVerticalIcon } from "lucide-react";
 import Link from "next/link";
 import truncateString from "@/utils/truncate-string";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 
 
 export default function OpportunityCard({ opportunity }: { opportunity: IOpportunity }) {
     return (
         <>
-            <div className="w-full min-h-56 bg-white rounded-4xl p-7 flex gap-7">
+            <div className="w-full p-3 pb-6 flex gap-6 border-b border-gray-100">
                 { /** Left Side */}
-                <div className="flex flex-col justify-between">
+                <div>
+                    <Avatar className="w-16 h-16 rounded select-none">
+                        <AvatarImage src={opportunity.company_logo} alt={opportunity.company_name} />
+                        <AvatarFallback className="rounded">{truncateString(opportunity.company_name, 2)}</AvatarFallback>
+                    </Avatar>
+                </div>
+                { /** Middle Side */}
+                <div className="flex flex-col justify-between gap-7">
                     { /** Title and Description */}
                     <div className="flex flex-col gap-2.5">
                         <h1 className="font-medium text-xl text-black">{removeEmojis(opportunity.title)}</h1>
                         <p className="font-light text-sm text-black">{opportunity.description}</p>
                     </div>
-                    <div className="flex flex-row items-center gap-11">
+                    <div className="flex flex-row items-center gap-7">
                         { /** View Button */}
                         <Link href={opportunity.know_more_link} target="_blank" rel="noopener noreferrer">
                             <button className="bg-blue-primary text-white px-7 py-2.5 rounded-2xl flex items-center gap-1 cursor-pointer hover:bg-blue-primary/90 transition-colors">
@@ -30,9 +38,9 @@ export default function OpportunityCard({ opportunity }: { opportunity: IOpportu
                         </Link>
                         { /** Other Details */}
                         <div className="flex flex-row items-center gap-2">
-                            <Badge variant="outline" className={getBadgeColorClasses(opportunity.opportunity_type)}>
-                                <span className="font-light text-xs capitalize">{opportunity.opportunity_type}</span>
-                            </Badge>
+                            <span className="font-light text-xs capitalize">{opportunity.company_name}</span>
+                            <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
+                            <span className="font-light text-xs capitalize">{opportunity.opportunity_type}</span>
                             <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
                             <CalendarIcon className="w-3 h-3 text-black" />
                             <span className="font-light text-xs text-black">{formatDeadline(opportunity.deadline)}</span>
