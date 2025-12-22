@@ -27,17 +27,16 @@ class CurrencyConverter:
     API returns all exchange rates for a base currency in a single call.
     """
     
+    _cache: Dict[str, Dict] = {}
+    cache_ttl: int = config.CURRENCY_CACHE_TTL
+    
     def __init__(self):
-        """Initialize the converter with empty cache."""
-        # Cache structure: {base_currency: {rates: {...}, timestamp: ...}}
-        self._cache: Dict[str, Dict] = {}
-        
+        """Initialize the converter."""
         self.primary_url = config.CURRENCY_API_PRIMARY_URL
         self.fallback_url = config.CURRENCY_API_FALLBACK_URL
-        self.cache_ttl = config.CURRENCY_CACHE_TTL
         self.timeout = config.CURRENCY_API_TIMEOUT
         
-        logger.debug("Initialized CurrencyConverter with 24-hour cache TTL")
+        logger.debug(f"Initialized CurrencyConverter with {CurrencyConverter.cache_ttl}s cache TTL")
     
     async def convert(
         self, 
@@ -125,12 +124,12 @@ class CurrencyConverter:
             Dictionary of {currency_code: rate}
         """
         # Check cache first
-        if base_currency in self._cache:
-            cached_data = self._cache[base_currency]
+        if base_currency in CurrencyConverter._cache:
+            cached_data = CurrencyConverter._cache[base_currency]
             age = time.time() - cached_data['timestamp']
             
-            if age < self.cache_ttl:
-                logger.debug(f"Cache HIT for {base_currency} (age: {age:.0f}s / {self.cache_ttl}s)")
+            if age < CurrencyConverter.cache_ttl:
+                logger.debug(f"Cache HIT for {base_currency} (age: {age:.0f}s / {CurrencyConverter.cache_ttl}s)")
                 return cached_data['rates']
             else:
                 logger.debug(f"Cache EXPIRED for {base_currency} (age: {age:.0f}s)")
@@ -153,7 +152,7 @@ class CurrencyConverter:
         rates = data[base_currency]
         
         # Store in cache
-        self._cache[base_currency] = {
+        CurrencyConverter._cache[base_currency] = {
             'rates': rates,
             'timestamp': time.time()
         }
@@ -209,5 +208,5 @@ class CurrencyConverter:
     
     def clear_cache(self):
         """Clear all cached exchange rates."""
-        self._cache.clear()
+        CurrencyConverter._cache.clear()
         logger.info("Currency converter cache cleared")

@@ -22,8 +22,9 @@ engine = create_async_engine(
     async_url,
     pool_pre_ping=True,
     poolclass=AsyncAdaptedQueuePool,
-    pool_size=5,
-    max_overflow=10
+    pool_size=10,        # Increased from 5 for concurrent resource hubs (Karma, Superteam, Luma)
+    max_overflow=20,     # Increased from 10 for peak load handling
+    pool_recycle=3600,   # Recycle connections every hour to prevent stale connections
 )
 sessionmaker = async_sessionmaker(
     bind=engine,

@@ -1,0 +1,334 @@
+import typing as t
+import time
+import asyncio
+
+from app.core.logging import logger
+from app.service.core.resource_hub import ResourceHub
+from app.service.core.api import APIService
+from app.service.platforms.karma.routes import KarmaAPIRoutes
+from app.service.platforms.karma.helper.mapper import map_karma_grant_to_opportunity
+from app.repository.opportunity import OpportunityRepository
+
+
+class KarmaGrantsResourceHub(ResourceHub):
+    """
+    Resource hub for KarmaHQ grant programs.
+    Fetches and processes grant listings from KarmaHQ's API.
+    """
+    
+    def __init__(self):
+        self.api = APIService(
+            service_name="karma_grants",
+            base_url=KarmaAPIRoutes.BASE,
+            max_requests_per_minute=60,
+            retry_attempts=3,
+            retry_backoff_factor=2.0,
+        )
+        self.raw_resource_data = []
+        self.opportunity_repository = OpportunityRepository()
+        self.platform_name = "karma"
+
+        logger.info(
+            f"🎯 KarmaHQ Platform Initialized | "
+            f"Platform: karma | Interval: {60 * 60 * 6}s (6 hours) | "
+            f"API: {KarmaAPIRoutes.BASE.value}"
+        )
+
+    @property
+    def interval_time(self) -> int:
+        """Fetch interval: 6 hours (grants don't change very frequently)"""
+        return 60 * 60 * 6  # 6 hours
+
+    def fetch(self, limit: int = 50, page: int = 1, next: bool = True, status: t.Literal["active", "inactive"] = "active") -> t.List[t.Dict]:
+        """
+        Fetch grant programs from KarmaHQ API with pagination support. If next is True, it will fetch the next page of grants. If next is False, it will fetch the first page of grants.
+
+        Args:
+            limit (int): Number of grants to fetch per page
+            page (int): Page number to fetch
+            next (bool): Whether to fetch the next page of grants
+            status (str): Status of the grants to fetch (active/inactive)
+        
+        Returns:
+            List of grant programs
+        """
+        start_time = time.time()
+        try:
+            logger.info(
+                f"📥 Fetching Grants | Platform: KarmaHQ | "
+                f"Filter: status={status}, limit={limit}/page"
+            )
+            all_programs = []
+            
+            # Initial request to get first page and total info
+            params = {
+                "limit": limit,  # Fetch more per page to reduce API calls
+                "page": page,
+                "status": status  # Only fetch active grants
+            }
+            
+            data = self.api.get(KarmaAPIRoutes.REGISTRY, params=params)
+            
+            if not isinstance(data, dict):
+                logger.error(f"Unexpected response format: {type(data)}")
+                return []
+            
+            programs = data.get("programs", [])
+            if not isinstance(programs, list):
+                logger.error(f"Unexpected programs format: {type(programs)}")
+                return []
+            
+            all_programs.extend(programs)
+            
+            # Check if there are more pages
+            has_next = data.get("hasNext", False)
+            current_page = data.get("currentPage", 1)
+            total_pages = data.get("totalPages", 1)
+            total_count = data.get("count", 0)
+            
+            logger.info(
+                f"📄 Page 1 Fetched | Programs: {len(programs)} | "
+                f"Total available: {total_count} | Pages: {total_pages} | Has next: {has_next}"
+            )
+            
+            # Fetch remaining pages (limit to reasonable amount to avoid excessive API calls)
+            max_pages = min(total_pages, 5)  # Limit to first 5 pages (250 grants max)
+            
+            # Track successful pages for logging
+            successful_pages = 0
+            
+            if next and has_next and current_page < max_pages:
+                pages_to_fetch = list(range(current_page + 1, min(max_pages + 1, total_pages + 1)))
+                logger.info(
+                    f"🔄 Fetching additional pages in parallel | Pages: {len(pages_to_fetch)} | "
+                    f"Range: {current_page + 1} to {pages_to_fetch[-1] if pages_to_fetch else current_page}"
+                )
+                
+                # Fetch all remaining pages in parallel using asyncio
+                async def fetch_page_async(page_num: int) -> t.Tuple[int, t.Optional[t.Dict]]:
+                    """Fetch a single page asynchronously"""
+                    try:
+                        page_params = params.copy()
+                        page_params["page"] = page_num
+                        # Run sync API call in thread pool to avoid blocking
+                        result = await asyncio.to_thread(
+                            self.api.get,
+                            KarmaAPIRoutes.REGISTRY,
+                            params=page_params
+                        )
+                        return page_num, result
+                    except Exception as e:
+                        logger.warning(
+                            f"⚠️  Page Fetch Failed | Page: {page_num}/{max_pages} | "
+                            f"Error: {str(e)[:200]}"
+                        )
+                        return page_num, None
+                
+                async def fetch_all_pages():
+                    """Fetch all pages concurrently"""
+                    tasks = [fetch_page_async(page_num) for page_num in pages_to_fetch]
+                    return await asyncio.gather(*tasks, return_exceptions=False)
+                
+                # Run parallel fetching
+                page_results = asyncio.run(fetch_all_pages())
+                
+                # Process results
+                successful_pages = 0
+                for page_num, result in page_results:
+                    if result and isinstance(result, dict):
+                        programs = result.get("programs", [])
+                        if isinstance(programs, list):
+                            all_programs.extend(programs)
+                            successful_pages += 1
+                            logger.debug(
+                                f"📄 Page {page_num} Processed | Programs: {len(programs)} | "
+                                f"Running total: {len(all_programs)}"
+                            )
+                
+                logger.info(
+                    f"✅ Parallel Fetch Complete | Successful pages: {successful_pages}/{len(pages_to_fetch)}"
+                )
+            
+            elapsed = time.time() - start_time
+            logger.info(
+                f"✅ Fetch Complete | Platform: KarmaHQ | "
+                f"Total grants fetched: {len(all_programs)} | "
+                f"Pages processed: {min(current_page + (successful_pages if has_next else 0), max_pages)}/{total_pages} | "
+                f"Duration: {elapsed:.2f}s"
+            )
+            self.raw_resource_data = all_programs
+            return all_programs
+            
+        except Exception as e:
+            elapsed = time.time() - start_time
+            error_type = type(e).__name__
+            logger.error(
+                f"❌ Fetch Failed | Platform: KarmaHQ | Error type: {error_type} | "
+                f"Duration: {elapsed:.2f}s | Details: {str(e)[:300]}"
+            )
+            raise
+
+    async def remove_existing_opportunities(self) -> t.List[t.Dict]:
+        """
+        Remove grants that already exist in the database using batch query optimization.
+        
+        Returns:
+            Filtered list of new grants
+        """
+        if not self.raw_resource_data:
+            logger.warning("No raw data to filter")
+            return []
+        
+        # Extract all platform IDs from raw data
+        platform_ids = []
+        program_id_to_program = {}
+        
+        for program in self.raw_resource_data:
+            platform_id = program.get("programId")
+            if platform_id:
+                platform_ids.append(platform_id)
+                program_id_to_program[platform_id] = program
+            else:
+                logger.debug(f"Skipping program without programId: {program.get('name', 'Unknown')}")
+        
+        if not platform_ids:
+            logger.warning(
+                f"⚠️  No Valid IDs | Platform: karma | "
+                f"Raw data count: {len(self.raw_resource_data)} | Valid IDs: 0"
+            )
+            return []
+        
+        logger.debug(
+            f"🔍 Duplicate Check Starting | Platform: karma | "
+            f"Checking {len(platform_ids)} platform IDs against database"
+        )
+        
+        # Batch query: fetch all existing opportunities in one database call
+        existing_opportunities = await self.opportunity_repository.get_by_platform_name_and_multiple_platform_ids(
+            self.platform_name,
+            platform_ids
+        )
+        
+        # Create set of existing platform IDs for O(1) lookup
+        existing_platform_ids = {opp.platform_id for opp in existing_opportunities}
+        
+        # Filter out existing opportunities
+        filtered_data = []
+        for platform_id, program in program_id_to_program.items():
+            if platform_id in existing_platform_ids:
+                logger.debug(f"Removing existing opportunity: {program.get('name', platform_id)}")
+            else:
+                logger.debug(f"New opportunity found: {program.get('name', platform_id)}")
+                filtered_data.append(program)
+        
+        removed_count = len(existing_platform_ids)
+        self.raw_resource_data = filtered_data
+        
+        duplicate_rate = (removed_count / len(platform_ids)) * 100 if platform_ids else 0
+        logger.info(
+            f"✅ Duplicate Check Complete | Platform: karma | "
+            f"Total checked: {len(platform_ids)} | Existing: {removed_count} ({duplicate_rate:.1f}%) | "
+            f"New grants: {len(filtered_data)} | Status: Ready for processing"
+        )
+        return self.raw_resource_data
+
+    @property
+    def resource_data(self) -> t.List[t.Dict]:
+        """
+        Transform raw grant data into opportunity format.
+        
+        Returns:
+            List of processed opportunity dictionaries
+        """
+        if not self.raw_resource_data:
+            logger.warning("No raw data available for processing")
+            return []
+
+        try:
+            processed: list[dict] = []
+            skipped_invalid = 0
+            
+            logger.debug(
+                f"🔄 Transforming Data | Platform: karma | "
+                f"Grants to transform: {len(self.raw_resource_data)}"
+            )
+            
+            for program in self.raw_resource_data:
+                try:
+                    # Skip invalid programs
+                    if not program.get("isValid", True):
+                        skipped_invalid += 1
+                        logger.debug(
+                            f"⏭️  Skipped Invalid | ID: {program.get('programId')} | "
+                            f"Reason: isValid=False"
+                        )
+                        continue
+                    
+                    # Map to opportunity format
+                    opportunity_dict = map_karma_grant_to_opportunity(program)
+                    processed.append(opportunity_dict)
+                    
+                except Exception as exc:
+                    program_id = program.get('programId', 'unknown')
+                    logger.warning(
+                        f"⚠️  Transform Failed | Platform: karma | ID: {program_id} | "
+                        f"Error: {str(exc)[:200]}"
+                    )
+                    continue
+
+            success_rate = (len(processed) / len(self.raw_resource_data)) * 100 if self.raw_resource_data else 0
+            logger.info(
+                f"✅ Transformation Complete | Platform: karma | "
+                f"Successfully transformed: {len(processed)} | "
+                f"Skipped invalid: {skipped_invalid} | "
+                f"Failed: {len(self.raw_resource_data) - len(processed) - skipped_invalid} | "
+                f"Success rate: {success_rate:.1f}%"
+            )
+            return processed
+            
+        except Exception as e:
+            error_type = type(e).__name__
+            logger.error(
+                f"❌ Transformation Error | Platform: karma | Error type: {error_type} | "
+                f"Programs attempted: {len(self.raw_resource_data)} | "
+                f"Details: {str(e)[:300]}"
+            )
+            return []
+
+
+if __name__ == "__main__":
+    from dotenv import load_dotenv
+
+    from app.service.opportunity.data import OpportunityService
+    from app.helpers.json import pretty_json
+
+    load_dotenv()
+
+    async def main():
+        try:
+            opportunity_service = OpportunityService()
+            karma_grants = KarmaGrantsResourceHub()
+
+            # Fetch and remove existing opportunities
+            karma_grants.fetch(next=False)
+            await karma_grants.remove_existing_opportunities()
+            
+            # Generate opportunities
+            opportunities = await karma_grants.generate_opportunity()
+            if opportunities is None:
+                print("\nNo opportunities found\n")
+                return
+            
+            # Save opportunities to database
+            await opportunity_service.save_multiple(opportunities)
+
+            opportunities_dict = [opp.model_dump() for opp in opportunities] 
+            print(f"\n\nFetched {len(opportunities)} opportunities:")
+            print(pretty_json(opportunities_dict), "\n\n")
+            
+        except Exception as e:
+            logger.error(f"Error in main execution: {e}")
+            raise
+
+    # Run the async main function
+    asyncio.run(main())

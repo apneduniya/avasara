@@ -15,6 +15,8 @@ from app.repository.core.session import check_database_connection
 from app.service.scheduler.manager import SchedulerManager
 from app.service.scheduler.resource_hub_scheduler import ResourceHubScheduler
 from app.service.platforms.superteam.superteam_bounty_listing import SuperteamBountyListingResourceHub
+from app.service.platforms.luma.luma_calendar import LumaCalendarResourceHub
+from app.service.platforms.karma.karma_grants import KarmaGrantsResourceHub
 
 from app.controllers.chat import chat_router
 from app.controllers.agent import agent_router
@@ -22,10 +24,11 @@ from app.controllers.users_profile import users_profile_router
 from app.controllers.opportunity import opportunity_router
 from app.controllers.invite_code import invite_code_router
 from app.controllers.status import status_router
+from app.controllers.stats import stats_router
 
 
 if config.SENTRY_ENABLED:
-    logger.info("Initializing Sentry...")
+    logger.info(f"🔍 Sentry Enabled | Environment: {config.ENVIRONMENT}")
     sentry_sdk.init(
         dsn=config.SENTRY_DSN,
         # Add data like request headers and IP for users,
@@ -55,15 +58,19 @@ async def lifespan(app: FastAPI):
     
     if scheduler_enabled:
         # Check database connection before starting schedulers
-        logger.info("Checking database connection before starting schedulers...")
+        logger.info(f"🔌 Checking Database | Worker: {worker_id}")
         db_available = await check_database_connection()
         
         if not db_available:
-            logger.error("Database connection failed. Schedulers will not be started.")
-            logger.error("Please ensure PostgreSQL is running and the connection configuration is correct.")
+            logger.error(
+                f"❌ Database Unavailable | Worker: {worker_id} | "
+                f"Status: Schedulers disabled | Action: Check PostgreSQL connection"
+            )
         else:
+            logger.info(f"✅ Database Connected | Worker: {worker_id}")
+            
             # Initialize schedulers
-            logger.info(f"Initializing schedulers on worker {worker_id}...")
+            logger.info(f"⏰ Initializing Schedulers | Worker: {worker_id}")
             
             # Create scheduler manager
             scheduler_manager = SchedulerManager()
@@ -71,28 +78,33 @@ async def lifespan(app: FastAPI):
             # Initialize and configure resource hub scheduler
             resource_scheduler = ResourceHubScheduler()
             resource_scheduler.register_resource_hub(SuperteamBountyListingResourceHub)
+            resource_scheduler.register_resource_hub(LumaCalendarResourceHub)
+            resource_scheduler.register_resource_hub(KarmaGrantsResourceHub)
             scheduler_manager.register_scheduler(resource_scheduler)
             
             # Create and start all schedules
-            logger.info("Creating schedules...")
+            logger.info("⏰ Creating Job Schedules...")
             scheduler_manager.create_all_schedules()
             
-            logger.info("Starting schedulers...")
+            logger.info("▶️  Starting Schedulers...")
             scheduler_manager.start_all()
         
-        logger.info("S E R V E R   S T A R T I N G . . . . . . . . . .")
+        logger.info(f"🚀 SERVER STARTING | Environment: {config.ENVIRONMENT} | Worker: {worker_id}")
     else:
-        logger.info(f"Scheduler disabled or not running on designated worker. Worker ID: {worker_id}, Scheduler Worker ID: {config.APSCHEDULER_WORKER_ID}")
-        logger.info("S E R V E R   S T A R T I N G . . . . . . . . . .")
+        logger.info(
+            f"⏸️  Schedulers Disabled | Worker: {worker_id} | "
+            f"Designated worker: {config.APSCHEDULER_WORKER_ID} | Status: API-only mode"
+        )
+        logger.info(f"🚀 SERVER STARTING | Environment: {config.ENVIRONMENT} | Worker: {worker_id}")
     
     yield
 
     # Shut Down Event
     if scheduler_enabled:
-        logger.info("Shutting down schedulers...")
+        logger.info("⏹️  Shutting Down Schedulers...")
         scheduler_manager.shutdown_all()
     
-    logger.info("S E R V E R   S H U T D O W N . . . . . . . . . .")
+    logger.info("👋 SERVER SHUTDOWN COMPLETE")
 
 
 def create_application() -> FastAPI:
@@ -133,6 +145,7 @@ def create_application() -> FastAPI:
     #  I N C L U D E   R O U T E S 
 
     app.include_router(status_router, prefix="/status", tags=["status"])
+    app.include_router(stats_router, prefix="/stats", tags=["stats"])
     app.include_router(opportunity_router, prefix="/opportunities", tags=["opportunities"])
     app.include_router(chat_router, prefix="/chat", tags=["chat"])
     app.include_router(agent_router, prefix="/agent", tags=["agent"])

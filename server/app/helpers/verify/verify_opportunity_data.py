@@ -65,7 +65,7 @@ def verify_and_format_opportunity_fields(data: t.Dict) -> OpportunitySchema | No
             opportunity_type = OPPORTUNITY_TYPES[opportunity_type]
         
         # Validate opportunity_type is in allowed values
-        allowed_types = ["job", "internship", "freelance", "hackathon", "scholarship", "fellowship", "grant", "other"]
+        allowed_types = ["job", "internship", "freelance", "hackathon", "scholarship", "fellowship", "grant", "events", "other"]
         if opportunity_type not in allowed_types:
             logger.warning(f"VerifyOpportunity: Invalid opportunity_type '{opportunity_type}' for opportunity: {data.get('title')}. Using 'other' as fallback.")
             opportunity_type = "other"
@@ -74,6 +74,8 @@ def verify_and_format_opportunity_fields(data: t.Dict) -> OpportunitySchema | No
             title=data["title"],
             description=data["description"],
             platform_name=data["platform_name"],
+            company_name=data.get("company_name"),
+            company_logo=data.get("company_logo"),
             deadline=deadline,
             key_skills=key_skills,
             opportunity_type=opportunity_type,

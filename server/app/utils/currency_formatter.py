@@ -7,6 +7,7 @@ Handles both fiat currencies (with symbols) and cryptocurrencies (with codes).
 
 from typing import Optional
 from app.core.logging import logger
+from app.utils.currency_converter import CurrencyConverter
 
 
 class CurrencyFormatter:
@@ -112,15 +113,15 @@ class CurrencyFormatter:
         currency_upper = currency.upper().strip()
         symbol = CurrencyFormatter.get_currency_symbol(currency)
         
-        # Format number with thousand separators
-        formatted_amount = f"{amount:,.2f}" if amount % 1 else f"{amount:,.0f}"
+        # Format number with thousand separators (rounded, no decimals)
+        formatted_amount = f"{amount:,.0f}"
         
         # Crypto: put code after amount (e.g., "750 USDC")
         if CurrencyFormatter.is_crypto_currency(currency):
             return f"{formatted_amount} {symbol}"
         
         # Fiat: put symbol before amount (e.g., "$5,000")
-        return f"{symbol}{formatted_amount}"
+        return f"{symbol} {formatted_amount}"
     
     @staticmethod
     def format_with_conversion(
@@ -198,3 +199,49 @@ class CurrencyFormatter:
             return f"From {min_str}"
         else:
             return "Amount not specified"
+    
+    @staticmethod
+    async def validate_currency(currency: str, currency_converter: CurrencyConverter) -> None:
+        """
+        Validate that a currency is supported by checking if exchange rates are available.
+        
+        This is a static method that can be used anywhere to validate currency codes.
+        
+        Args:
+            currency: Currency code to validate (e.g., 'USD', 'INR', 'EUR', 'SOL', 'USDC')
+            currency_converter: Instance of CurrencyConverter to check exchange rates
+            
+        Raises:
+            ValueError: If currency is not supported/available
+            
+        Example:
+            >>> converter = CurrencyConverter()
+            >>> await CurrencyFormatter.validate_currency("USD", converter)  # Always valid
+            >>> await CurrencyFormatter.validate_currency("INR", converter)  # Valid if supported
+            >>> await CurrencyFormatter.validate_currency("INVALID", converter)  # Raises ValueError
+        """
+        currency_lower = currency.lower().strip()
+        
+        # USD is always supported (it's the base currency)
+        if currency_lower == "usd":
+            return
+        
+        try:
+            # Try to get exchange rate from USD to target currency
+            # This will fail if the currency is not supported
+            await currency_converter.get_exchange_rate("usd", currency_lower)
+            logger.debug(f"Currency {currency_lower.upper()} is valid and supported")
+        except ValueError as e:
+            # Currency not found in exchange rates - not supported
+            logger.warning(f"Currency {currency_lower.upper()} is not supported: {e}")
+            raise ValueError(
+                f"Currency '{currency.upper()}' is not supported or not available. "
+                f"Please use a valid currency code (e.g., USD, INR, EUR, SOL, USDC)."
+            )
+        except Exception as e:
+            # Other errors (network, API issues) - log but still raise as unsupported
+            logger.error(f"Error validating currency {currency_lower.upper()}: {e}")
+            raise ValueError(
+                f"Unable to validate currency '{currency.upper()}'. "
+                f"Please ensure the currency code is correct and try again later."
+            )

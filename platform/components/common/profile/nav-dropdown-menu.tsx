@@ -29,17 +29,12 @@ export default function ProfileDropdownMenu() {
                         <AvatarFallback className="rounded-lg">{user?.name?.split(" ")[0]?.charAt(0) || ""}</AvatarFallback>
                     </Avatar>
                     <div className="flex flex-col text-left">
-                        <span className="font-medium text-white">{user?.name || ""}</span>
-                        <span className="text-sm text-white truncate">{truncateString(user?.email || "", 20)}</span>
+                        <span className="font-medium">{user?.name || ""}</span>
+                        <span className="text-sm truncate">{truncateString(user?.email || "", 20)}</span>
                     </div>
-                <ChevronDownIcon fill="white" className="w-7 h-7" />
+                <ChevronDownIcon className="w-7 h-7" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent>
-                    <DropdownMenuItem className="cursor-pointer">
-                        <UserIcon className="w-4 h-4" />
-                        Account
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
+                <DropdownMenuContent className="w-44">
                     <DropdownMenuItem onClick={handleLogout} variant="destructive" className="cursor-pointer">
                         <LogOutIcon className="w-4 h-4" />
                         Logout

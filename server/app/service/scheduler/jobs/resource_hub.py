@@ -23,7 +23,10 @@ async def create_resource_hub_background_job(resource_hub_class: t.Type[Resource
     Args:
         resource_hub_class (Type[ResourceHub]): The resource hub class to process
     """
-    logger.info(f"Starting background job for {resource_hub_class.__name__}")
+    logger.info(
+        f"▶️  Job Started | Hub: {resource_hub_class.__name__} | "
+        f"Action: Fetch → Filter → Transform → Process"
+    )
     
     try:
         # Initialize services
@@ -36,23 +39,37 @@ async def create_resource_hub_background_job(resource_hub_class: t.Type[Resource
         try:
             await hub.remove_existing_opportunities()
         except (OperationalError, OSError) as db_error:
-            logger.error(f"Database connection error while removing existing opportunities: {db_error}")
-            logger.warning("Continuing without checking for existing opportunities. This may result in duplicates.")
+            logger.error(
+                f"❌ Database Error | Hub: {resource_hub_class.__name__} | "
+                f"Operation: Remove duplicates | Error: {str(db_error)[:200]}"
+            )
+            logger.warning(
+                f"⚠️  Skipping Duplicate Check | May create duplicates | Continuing..."
+            )
             # Continue processing even if we can't check for existing opportunities
 
         opportunities = await hub.generate_opportunity()
         if opportunities is None:
-            logger.warning("No opportunities found")
+            logger.warning(
+                f"⚠️  No Opportunities | Hub: {resource_hub_class.__name__} | "
+                f"Status: Job complete (nothing to save)"
+            )
             return
         
-        logger.info(f"Generated {len(opportunities)} opportunities")
+        logger.info(
+            f"💾 Saving to Database | Hub: {resource_hub_class.__name__} | "
+            f"Opportunities: {len(opportunities)}"
+        )
 
         # Save opportunities to database - handle connection errors gracefully
         try:
             await opportunity_service.save_multiple(opportunities)
         except (OperationalError, OSError) as db_error:
-            logger.error(f"Database connection error while saving opportunities: {db_error}")
-            logger.error("Failed to save opportunities to database. Skipping opportunity processing.")
+            logger.error(
+                f"❌ Database Save Failed | Hub: {resource_hub_class.__name__} | "
+                f"Lost: {len(opportunities)} opportunities | Error: {str(db_error)[:200]} | "
+                f"Action: Check database connection"
+            )
             return  # Exit early if we can't save to database
 
         # Process each opportunity
@@ -71,20 +88,20 @@ async def create_resource_hub_background_job(resource_hub_class: t.Type[Resource
                         print(" - " * 20)
                     print("-"*100)
                 
-                # Publish opportunity data to Telegram Bot Server
-                for user in capable_users:
-                    publisher = TelegramPublisher()
+                # TODO: Publish opportunity data to Telegram Bot Server
+                # for user in capable_users:
+                #     publisher = TelegramPublisher()
 
-                    try:
-                        await publisher.send_notification(
-                            username=user.opportunity_delivery_channel.telegram_username,
-                            message=format_opportunity(opportunity)
-                        )
-                    except Exception as e:
-                        logger.error(f"Error sending notification to {user.opportunity_delivery_channel.telegram_username}: {e}")
+                #     try:
+                #         await publisher.send_notification(
+                #             username=user.opportunity_delivery_channel.telegram_username,
+                #             message=format_opportunity(opportunity)
+                #         )
+                #     except Exception as e:
+                #         logger.error(f"Error sending notification to {user.opportunity_delivery_channel.telegram_username}: {e}")
 
-                    finally:
-                        await publisher.close()
+                #     finally:
+                #         await publisher.close()
                 
                 logger.debug(f"Processed opportunity: {opportunity.title}")
                 logger.debug(f"Found {len(capable_users)} capable users")
@@ -93,12 +110,20 @@ async def create_resource_hub_background_job(resource_hub_class: t.Type[Resource
                 logger.error(f"Error processing opportunity {opportunity.title}: {e}")
                 continue
 
-        logger.info(f"Completed background job for {resource_hub_class.__name__}")
+        logger.info(
+            f"✅ Job Complete | Hub: {resource_hub_class.__name__} | "
+            f"Processed: {len(opportunities)} opportunities | Status: Success"
+        )
         
     except (OperationalError, OSError) as db_error:
-        logger.error(f"Database connection error in resource hub background job: {db_error}")
-        logger.error("Job failed due to database connection issue. It will be retried on the next scheduled run.")
+        logger.error(
+            f"❌ Job Failed (Database) | Hub: {resource_hub_class.__name__} | "
+            f"Error: {str(db_error)[:200]} | Retry: Next scheduled run"
+        )
         # Don't re-raise database connection errors - let the scheduler retry on next run
     except Exception as e:
-        logger.error(f"Error in resource hub background job: {e}")
+        logger.error(
+            f"❌ Job Failed | Hub: {resource_hub_class.__name__} | "
+            f"Error: {str(e)[:300]}"
+        )
         raise  # Re-raise other exceptions 

@@ -20,6 +20,7 @@ twitter_opportunity_agent = Agent(
             - Scholarships (coming soon)
             - Grants
             - Internships
+            - Events
         """
     ),
     verbose=True,

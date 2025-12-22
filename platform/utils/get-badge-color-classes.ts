@@ -9,6 +9,7 @@ const OPPORTUNITY_TYPE_COLORS = {
     'scholarship': 'border border-violet-400 text-violet-700 bg-violet-50', // Purple for education
     'fellowship': 'border border-cyan-400 text-cyan-700 bg-cyan-50', // Cyan for community
     'grant': 'border border-pink-400 text-pink-700 bg-pink-50', // Pink for funding
+    'events': 'border border-orange-400 text-orange-700 bg-orange-50', // Orange for events 
     'other': 'border border-slate-400 text-slate-700 bg-slate-50' // Neutral gray
 } as const;
 

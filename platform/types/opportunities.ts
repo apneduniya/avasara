@@ -1,4 +1,4 @@
-import { IPlatformLogo } from "@/types/common";
+import { IPlatformLogo, IPaginationParams } from "@/types/common";
 
 
 export interface IOpportunity {
@@ -7,13 +7,16 @@ export interface IOpportunity {
     updated_at: string;
     title: string;
     description: string;
+    company_name: string;
+    company_logo: string;
     platform_name: string;
     deadline: string;
     key_skills: string[];
-    opportunity_type: "job" | "internship" | "freelance" | "hackathon" | "scholarship" | "fellowship" | "grant" | "other";
+    opportunity_type: "job" | "internship" | "freelance" | "hackathon" | "scholarship" | "fellowship" | "grant" | "events" | "other";
     location: string;
     reward_amount: number;
     currency: string;
+    formatted_reward_amount: number;
     know_more_link: string;
     platform_id: string;
     exclusive: boolean;
@@ -21,6 +24,16 @@ export interface IOpportunity {
     is_verified: boolean;
     is_featured: boolean;
     platform_logo: IPlatformLogo;
+}
+
+
+export type OpportunityDeadlineFilter = "day" | "week" | "month" | "year";
+
+export type OpportunityTypeFilter = "bounties" | "projects" | "grants" | "events";
+
+export interface OpportunitiesForYouParams extends IPaginationParams {
+    deadline?: OpportunityDeadlineFilter;
+    type?: OpportunityTypeFilter;
 }
 
 
