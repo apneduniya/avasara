@@ -182,6 +182,7 @@ def map_karma_grant_to_opportunity(program: dict) -> OpportunityDict:
         Dictionary formatted for OpportunityProcessor
     """
     metadata = program.get("metadata", {})
+    communities = program.get("communities", []) or []
     
     start_dt = _parse_datetime(metadata.get("startsAt"))
     end_dt = _parse_datetime(metadata.get("endsAt"))
@@ -199,11 +200,19 @@ def map_karma_grant_to_opportunity(program: dict) -> OpportunityDict:
     reward_amount = _determine_reward_amount(metadata)
     categories = _extract_categories(metadata)
     location = _get_location(program)
+
+    company_logo = None
+    if communities:
+        first = communities[0] or {}
+        company_logo = first.get("imageUrl") or first.get("logo") or first.get("avatarUrl")
+    if not company_logo:
+        company_logo = metadata.get("logoImg") or metadata.get("imageUrl")
     
     return {
         "title": title,
         "description": description,
         "platform_name": "karma",
+        "company_logo": company_logo,
         "platform_id": platform_id,
         "platform_raw": program,
         "deadline": deadline,

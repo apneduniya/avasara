@@ -97,6 +97,7 @@ def map_luma_calendar_entry_to_opportunity(entry: dict) -> OpportunityDict:
     event = entry.get("event", {}) or {}
     calendar = entry.get("calendar", {}) or {}
     ticket_info = entry.get("ticket_info", {}) or {}
+    hosts = entry.get("hosts", []) or []
 
     start_dt = _parse_datetime(event.get("start_at"))
     end_dt = _parse_datetime(event.get("end_at"))
@@ -107,6 +108,8 @@ def map_luma_calendar_entry_to_opportunity(entry: dict) -> OpportunityDict:
     know_more_link = f"https://lu.ma/{url_slug}" if url_slug else None
 
     platform_id = event.get("api_id") or entry.get("api_id")
+
+    company_logo = calendar.get("avatar_url") or hosts[0].get("avatar_url")
 
     description = _build_description(
         event=event,
@@ -124,6 +127,7 @@ def map_luma_calendar_entry_to_opportunity(entry: dict) -> OpportunityDict:
         "platform_id": platform_id,
         "platform_raw": entry,
         "deadline": end_dt or start_dt,
+        "company_logo": company_logo,
         "start_time": start_dt,
         "end_time": end_dt,
         "timezone": event.get("timezone") or calendar.get("timezone"),

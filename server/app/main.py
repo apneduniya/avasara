@@ -15,7 +15,7 @@ from app.repository.core.session import check_database_connection
 from app.service.scheduler.manager import SchedulerManager
 from app.service.scheduler.resource_hub_scheduler import ResourceHubScheduler
 from app.service.platforms.superteam.superteam_bounty_listing import SuperteamBountyListingResourceHub
-from app.service.platforms.luma.calendar import LumaCalendarResourceHub
+from app.service.platforms.luma.luma_calendar import LumaCalendarResourceHub
 from app.service.platforms.karma.karma_grants import KarmaGrantsResourceHub
 
 from app.controllers.chat import chat_router

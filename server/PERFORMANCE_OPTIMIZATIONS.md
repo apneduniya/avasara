@@ -165,7 +165,7 @@ Added timing to ALL platform fetch operations.
 **Files Updated:**
 - `app/service/platforms/karma/karma_grants.py`
 - `app/service/platforms/superteam/superteam_bounty_listing.py`
-- `app/service/platforms/luma/calendar.py`
+- `app/service/platforms/luma/luma_calendar.py`
 
 ### **Example Logs:**
 

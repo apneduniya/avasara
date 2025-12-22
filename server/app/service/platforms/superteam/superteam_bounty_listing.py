@@ -216,6 +216,8 @@ class SuperteamBountyListingResourceHub(ResourceHub):
                 item["bounty_link"] = f"https://earn.superteam.fun/listing/{item['slug']}"
                 item["platform_name"] = self.platform_name
                 item["fetched_at"] = datetime.datetime.now(datetime.UTC) # Just for helping LLM to understand the data better
+                item["company_logo"] = item.get("sponsor", {}).get("logo") 
+                item["company_name"] = item.get("sponsor", {}).get("name")
                 
                 # Remove unnecessary fields
                 item.pop("slug", None)

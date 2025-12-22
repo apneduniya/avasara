@@ -1,4 +1,5 @@
 import typing as t
+import time
 
 from app.core.logging import logger
 from app.config.platforms.luma import get_luma_calendar_ids
@@ -54,7 +55,7 @@ class LumaCalendarResourceHub(ResourceHub):
                         "period": "future",
                     }
                     data = self.api.get(LumaAPIRoutes.CALENDAR_ITEMS, params=params)
-                    
+
                     if not isinstance(data, dict):
                         logger.error(
                             f"❌ Invalid Response Format | Platform: Luma | "
@@ -76,7 +77,7 @@ class LumaCalendarResourceHub(ResourceHub):
                         f"Progress: {idx}/{len(self.calendar_ids)} | Calendar: {calendar_id} | "
                         f"Events: {len(entries)}"
                     )
-                    
+
                     for entry in entries:
                         entry["calendar_api_id"] = calendar_id
                     collected.extend(entries)
@@ -108,7 +109,7 @@ class LumaCalendarResourceHub(ResourceHub):
     async def remove_existing_opportunities(self) -> t.List[t.Dict]:
         """
         Remove events that already exist in the database using batch query optimization.
-        
+
         Returns:
             Filtered list of new events
         """
@@ -118,12 +119,12 @@ class LumaCalendarResourceHub(ResourceHub):
                 f"Status: Nothing to filter"
             )
             return []
-        
+
         # Extract all platform IDs from raw data
         platform_ids = []
         item_id_to_item = {}
         items_without_id = []
-        
+
         for item in self.raw_resource_data:
             platform_id = (item.get("event") or {}).get("api_id") or item.get("api_id")
             if platform_id:
@@ -132,7 +133,7 @@ class LumaCalendarResourceHub(ResourceHub):
             else:
                 logger.debug("⏭️  Skipped (no ID) | Cannot check for duplicates")
                 items_without_id.append(item)
-        
+
         if not platform_ids:
             logger.warning(
                 f"⚠️  No Valid IDs | Platform: luma | "
@@ -141,22 +142,22 @@ class LumaCalendarResourceHub(ResourceHub):
             )
             # Return items without IDs if any
             return items_without_id
-        
+
         logger.debug(
             f"🔍 Duplicate Check Starting | Platform: luma | "
             f"Checking {len(platform_ids)} platform IDs against database | "
             f"Items without ID: {len(items_without_id)} (will be included)"
         )
-        
+
         # Batch query: fetch all existing opportunities in one database call
         existing_opportunities = await self.opportunity_repository.get_by_platform_name_and_multiple_platform_ids(
             self.platform_name,
             platform_ids
         )
-        
+
         # Create set of existing platform IDs for O(1) lookup
         existing_platform_ids = {opp.platform_id for opp in existing_opportunities}
-        
+
         # Filter out existing opportunities
         filtered_data = []
         for platform_id, item in item_id_to_item.items():
@@ -165,13 +166,13 @@ class LumaCalendarResourceHub(ResourceHub):
             else:
                 logger.debug(f"No existing opportunity found: {platform_id}")
                 filtered_data.append(item)
-        
+
         # Add items without IDs (they can't be duplicates since they can't be tracked)
         filtered_data.extend(items_without_id)
-        
+
         removed_count = len(existing_platform_ids)
         self.raw_resource_data = filtered_data
-        
+
         duplicate_rate = (removed_count / len(platform_ids)) * 100 if platform_ids else 0
         logger.info(
             f"✅ Duplicate Check Complete | Platform: luma | "
@@ -193,12 +194,12 @@ class LumaCalendarResourceHub(ResourceHub):
         try:
             processed: list[dict] = []
             failed_count = 0
-            
+
             logger.debug(
                 f"🔄 Transforming Data | Platform: luma | "
                 f"Events to transform: {len(self.raw_resource_data)}"
             )
-            
+
             for entry in self.raw_resource_data:
                 try:
                     processed.append(map_luma_calendar_entry_to_opportunity(entry))
@@ -227,4 +228,43 @@ class LumaCalendarResourceHub(ResourceHub):
                 f"Details: {str(e)[:300]}"
             )
             return []
+
+
+if __name__ == "__main__":
+    import asyncio
+    from dotenv import load_dotenv
+
+    from app.service.opportunity.data import OpportunityService
+    from app.helpers.json import pretty_json
+
+    load_dotenv()
+
+    async def main():
+        try:
+            opportunity_service = OpportunityService()
+            luma_calendar = LumaCalendarResourceHub()
+
+            # Fetch and remove existing opportunities
+            luma_calendar.fetch()
+            await luma_calendar.remove_existing_opportunities()
+
+            # Generate opportunities
+            opportunities = await luma_calendar.generate_opportunity()
+            if opportunities is None:
+                print("\nNo opportunities found\n")
+                return
+
+            # Save opportunities to database
+            await opportunity_service.save_multiple(opportunities)
+
+            opportunities_dict = [opp.model_dump() for opp in opportunities]
+            print(f"\n\nFetched {len(opportunities)} opportunities:")
+            print(pretty_json(opportunities_dict), "\n\n")
+
+        except Exception as e:
+            logger.error(f"Error in main execution: {e}")
+            raise
+
+    asyncio.run(main())
+
 
