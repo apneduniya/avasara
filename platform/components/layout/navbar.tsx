@@ -80,8 +80,8 @@ export default function Navbar() {
         <div className="flex flex-col items-center justify-center gap-12 h-dvh w-dvw bg-white fixed top-0 right-0 z-50">
             <div className="flex flex-col gap-8 items-center justify-center">
                 {links.quickLinks.map((link, index) => (
-                    <Link key={index} href={link.href}>
-                        <span className="text-sm font-medium hover:text-blue-primary transition-colors text-center">{link.label}</span>
+                    <Link key={index} href={link.href} onClick={handleClick}>
+                        <span className="text-sm font-medium hover:text-blue-primary transition-colors text-center text-slate-600">{link.label}</span>
                     </Link>
                 ))}
             </div>

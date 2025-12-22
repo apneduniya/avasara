@@ -1,7 +1,6 @@
 import { constructMetaData } from "@/utils/create-metadata";
 import { Metadata } from "next";
 import DashboardOutlet from "@/components/layout/dashboard";
-import DashboardSidebar from "@/components/sections/dashboard/sidebar";
 
 
 export const metadata: Metadata = constructMetaData({
@@ -13,7 +12,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <>
             <DashboardOutlet>
                 {children}
-                <DashboardSidebar />
             </DashboardOutlet>
         </>
     );

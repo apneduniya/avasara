@@ -1,63 +1,112 @@
-import { Badge } from "@/components/ui/badge";
+"use client";
+
 import { IOpportunity } from "@/types/opportunities";
 import removeEmojis from "@/utils/remove-emojis";
 import formatDeadline from "@/utils/format-deadline";
-import getBadgeColorClasses from "@/utils/get-badge-color-classes";
 import { MapPin, CalendarIcon, ThumbsUpIcon, ThumbsDownIcon, ArrowUpIcon, EllipsisVerticalIcon } from "lucide-react";
 import Link from "next/link";
 import truncateString from "@/utils/truncate-string";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import useMediaQuery from "@/hooks/use-media-query";
+import { cn } from "@/lib/utils";
 
 
 
 export default function OpportunityCard({ opportunity }: { opportunity: IOpportunity }) {
+    const isMobile = useMediaQuery("(max-width: 768px)");
+    const isTablet = useMediaQuery("(max-width: 1024px)");
+    const isSmallLaptop = useMediaQuery("(max-width: 1280px)");
+
     return (
         <>
-            <div className="w-full p-3 pb-6 flex gap-6 border-b border-gray-100">
+            <div className="w-full p-3 pb-6 flex gap-4 md:gap-6 border-b border-slate-200">
                 { /** Left Side */}
                 <div>
-                    <Avatar className="w-16 h-16 rounded select-none">
+                    <Avatar className="w-14 h-14 md:w-16 md:h-16 rounded select-none">
                         <AvatarImage src={opportunity.company_logo} alt={opportunity.company_name} />
                         <AvatarFallback className="rounded">{truncateString(opportunity.company_name, 2)}</AvatarFallback>
                     </Avatar>
                 </div>
                 { /** Middle Side */}
-                <div className="flex flex-col justify-between gap-7">
+                <div className="flex flex-col justify-between gap-3 md:gap-7">
                     { /** Title and Description */}
                     <div className="flex flex-col gap-2.5">
-                        <h1 className="font-medium text-xl text-black">{removeEmojis(opportunity.title)}</h1>
-                        <p className="font-light text-sm text-black">{opportunity.description}</p>
+                        <h2 className="font-medium text-base md:text-xl text-black line-clamp-2 max-w-lg lg:max-w-2xl">{removeEmojis(opportunity.title)}</h2>
+                        <p className="font-light text-xs md:text-sm text-black max-w-2xl">{opportunity.description}</p>
                     </div>
-                    <div className="flex flex-row items-center gap-7">
+                    <div className={cn("flex", isMobile ? "flex-col-reverse gap-3" : "flex-row gap-7 items-center")}>
                         { /** View Button */}
-                        <Link href={opportunity.know_more_link} target="_blank" rel="noopener noreferrer">
-                            <button className="bg-blue-primary text-white px-7 py-2.5 rounded-2xl flex items-center gap-1 cursor-pointer hover:bg-blue-primary/90 transition-colors">
-                                <span className="text-sm">View</span>
-                                <ArrowUpIcon className="w-4 h-4 rotate-45" />
-                            </button>
-                        </Link>
-                        { /** Other Details */}
-                        <div className="flex flex-row items-center gap-2">
-                            <span className="font-light text-xs capitalize">{opportunity.company_name}</span>
-                            <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
-                            <span className="font-light text-xs capitalize">{opportunity.opportunity_type}</span>
-                            <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
-                            <CalendarIcon className="w-3 h-3 text-black" />
-                            <span className="font-light text-xs text-black">{formatDeadline(opportunity.deadline)}</span>
-                            <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
-                            <MapPin className="w-3 h-3 text-black" />
-                            <span className="font-light text-xs text-black capitalize">{opportunity.location || "No location specified"}</span>
+                        <div className={cn(isMobile && "w-full flex flex-row justify-between")}>
+                            <Link href={opportunity.know_more_link} target="_blank" rel="noopener noreferrer">
+                                <button className="bg-blue-primary text-white px-7 py-2.5 rounded-2xl flex items-center gap-1 cursor-pointer hover:bg-blue-primary/90 transition-colors">
+                                    <span className="text-xs md:text-sm">View</span>
+                                    <ArrowUpIcon className="w-3 h-3 md:w-4 md:h-4 rotate-45" />
+                                </button>
+                            </Link>
+                            {
+                                isMobile && (
+                                    <div className="flex flex-row gap-1">
+                                        <ThreeDotsMenu />
+                                        <LikeDislikeButtons />
+                                    </div>
+                                )
+                            }
                         </div>
+                        { /** Other Details */}
+                        <OtherDetails
+                            formattedRewardAmount={isMobile ? opportunity.formatted_reward_amount?.toString() : undefined}
+                            companyName={opportunity.company_name}
+                            opportunityType={opportunity.opportunity_type}
+                            deadline={opportunity.deadline}
+                            location={opportunity.location || "No location specified"}
+                        />
                     </div>
                 </div>
 
                 { /** Right Side */}
-                <div className="w-fit flex-1 flex flex-col justify-between items-end">
-                    <span className="text-xl text-green-600 whitespace-nowrap">{opportunity.formatted_reward_amount}</span>
-                    <div className="w-fit flex flex-row gap-1">
-                        <ThreeDotsMenu />
-                        <LikeDislikeButtons />
-                    </div>
+                {
+                    !isMobile && (
+                        <div className="w-fit flex-1 flex flex-col justify-between items-end">
+                            <span className="text-base md:text-xl text-green-600 whitespace-nowrap">{opportunity.formatted_reward_amount}</span>
+                            <div className="w-fit flex flex-row gap-1">
+                                <ThreeDotsMenu />
+                                <LikeDislikeButtons />
+                            </div>
+                        </div>
+                    )
+                }
+            </div>
+        </>
+    )
+}
+
+
+function OtherDetails({ formattedRewardAmount, companyName, opportunityType, deadline, location }: { formattedRewardAmount?: string, companyName: string, opportunityType: string, deadline: string, location: string }) {
+    return (
+        <>
+            <div className="flex flex-row items-center gap-2 flex-wrap">
+                {
+                    formattedRewardAmount && (
+                        <>
+                            <div className="flex gap-1 items-center">
+                                <span className="font-base text-sm text-green-600">{formattedRewardAmount}</span>
+                            </div>
+                            <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
+                        </>
+                    )
+                }
+                <span className="font-light text-xs capitalize">{companyName}</span>
+                <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
+                <span className="font-light text-xs capitalize">{opportunityType}</span>
+                <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
+                <div className="flex gap-1 items-center">
+                    <CalendarIcon className="w-3 h-3 text-black" />
+                    <span className="font-light text-xs text-black">{formatDeadline(deadline)}</span>
+                </div>
+                <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
+                <div className="flex gap-1 items-center">
+                    <MapPin className="w-3 h-3 text-black" />
+                    <span className="font-light text-xs text-black capitalize">{location}</span>
                 </div>
             </div>
         </>
