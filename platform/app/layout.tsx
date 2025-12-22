@@ -4,6 +4,7 @@ import "./globals.css";
 import { fontClassName } from "@/components/fonts";
 import { constructMetaData } from "@/utils/create-metadata";
 import Providers from "@/providers";
+import { Analytics } from '@vercel/analytics/next';
 
 
 export const metadata: Metadata = constructMetaData();
@@ -25,6 +26,7 @@ export default function RootLayout({
         <Providers>
           {children}
         </Providers>
+        <Analytics />
       </body>
     </html>
   );
