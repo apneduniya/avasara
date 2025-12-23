@@ -12,7 +12,7 @@
     "email": {
         "name": "email",
         "logo": "/assets/logo/platform/mail.webp",
-        "description": "Email is a digital communication method."
+        "description": "Email is a digital system for sending messages and files over the internet or a network."
     },
     "superteam": {
         "name": "earn",

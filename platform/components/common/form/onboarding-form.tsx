@@ -74,7 +74,7 @@ export default function OnboardingForm({ user_id, full_name, email, invited_by_u
         if (selectedSkills.includes(skill)) {
             const newSkills = selectedSkills.filter(s => s !== skill);
             setSelectedSkills(newSkills);
-            setValue("keySkills", newSkills);
+            setValue("keySkills", newSkills.map(s => s));
             setTouchedFields(prev => ({ ...prev, keySkills: true }));
             return;
         }
@@ -86,7 +86,7 @@ export default function OnboardingForm({ user_id, full_name, email, invited_by_u
 
         const newSkills = [...selectedSkills, skill];
         setSelectedSkills(newSkills);
-        setValue("keySkills", newSkills);
+        setValue("keySkills", newSkills.map(s => s));
         setTouchedFields(prev => ({ ...prev, keySkills: true }));
     };
 
@@ -108,17 +108,17 @@ export default function OnboardingForm({ user_id, full_name, email, invited_by_u
             const mapRoleToBackend = (role: ProfessionalStatus): 'student' | 'employed' | 'freelancer' | 'intern' | 'indie hacker' | 'other' => {
                 switch (role) {
                     case 'student':
-                        return 'student' as const;
+                        return 'student';
                     case 'employed':
-                        return 'employed' as const;
+                        return 'employed';
                     case 'freelancer':
-                        return 'freelancer' as const;
+                        return 'freelancer';
                     case 'intern':
-                        return 'intern' as const;
+                        return 'intern';
                     case 'indie_hacker':
-                        return 'indie hacker' as const;  // Backend expects space, not underscore
+                        return 'indie hacker';  // Backend expects space, not underscore
                     default:
-                        return 'other' as const;
+                        return 'other';
                 }
             };
 
@@ -126,7 +126,7 @@ export default function OnboardingForm({ user_id, full_name, email, invited_by_u
                 full_name: full_name,
                 email: email,
                 professional_status: mapRoleToBackend(data.role),
-                key_skills: data.keySkills,
+                key_skills: data.keySkills.map(s => s),
                 delivery_channel: {
                     is_telegram: data.deliveryChannels.includes("Telegram"),
                     is_mail: data.deliveryChannels.includes("Email"),
@@ -179,12 +179,12 @@ export default function OnboardingForm({ user_id, full_name, email, invited_by_u
                     <div className="grid xs:grid-cols-2 md:grid-cols-3 gap-3">
                         {PROFESSIONAL_STATUS.map(status => (
                             <SelectableOption
-                                key={status}
-                                selected={selectedRole === status}
-                                onSelect={() => handleRoleSelect(status)}
+                                key={status.label}
+                                selected={selectedRole === status.label}
+                                onSelect={() => handleRoleSelect(status.label)}
                                 className="px-4 py-3 text-sm"
                             >
-                                {status.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase())}
+                                {status.label.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase())}
                             </SelectableOption>
                         ))}
                     </div>
@@ -199,13 +199,13 @@ export default function OnboardingForm({ user_id, full_name, email, invited_by_u
                     <div className="grid xs:grid-cols-2 md:grid-cols-3 gap-3">
                         {AVAILABLE_KEY_SKILLS.map(skill => (
                             <SelectableOption
-                                key={skill}
-                                selected={selectedSkills.includes(skill)}
-                                onSelect={() => handleSkillToggle(skill)}
+                                key={skill.label}
+                                selected={selectedSkills.includes(skill.label)}
+                                onSelect={() => handleSkillToggle(skill.label)}
                                 className="px-4 py-3 text-sm"
-                                disabled={!selectedSkills.includes(skill) && selectedSkills.length >= 3}
+                                disabled={!selectedSkills.includes(skill.label) && selectedSkills.length >= 3}
                             >
-                                {skill.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase())}
+                                {skill.title}
                             </SelectableOption>
                         ))}
                     </div>

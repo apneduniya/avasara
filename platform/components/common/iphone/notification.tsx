@@ -43,7 +43,7 @@ export default function IphoneNotification({ title = "", description = "", platf
                         <p className={cn("md:text-sm text-xs font-semibold font-open-sans text-[#222222] truncate max-w-[200px]", titleClassName)}>{title}</p>
                         <p className={cn("md:text-sm text-xs font-open-sans text-[#3F3F3F]", timestampClassName)}>{relativeTimeString(timestamp)}</p>
                     </div>
-                    <p className={cn("md:text-sm text-xs font-open-sans text-[#3F3F3F] truncate max-w-[240px]", descriptionClassName)}>{description}</p>
+                    <p className={cn("md:text-xs text-[10px] font-open-sans text-[#3F3F3F] truncate max-w-[240px]", descriptionClassName)}>{description}</p>
                 </div>
             </div>
         </>

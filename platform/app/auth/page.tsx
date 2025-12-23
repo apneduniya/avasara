@@ -116,6 +116,11 @@ function AuthPageContent() {
             router.push(destination);
             return;
         }
+        
+        // Redirect authenticated users who haven't completed onboarding
+        if (isAuthenticated && !isOnboardingCompleted) {
+            router.replace("/onboarding");
+        }
     }, [isAuthenticated, isOnboardingCompleted, isLoading, router, redirectTo]);
 
     // Redirect to dashboard after onboarding is completed
@@ -139,6 +144,11 @@ function AuthPageContent() {
         return <Loading description="Redirecting to dashboard" />;
     }
 
+    // If user is authenticated but hasn't completed onboarding, show loading while redirecting
+    if (isAuthenticated && !isOnboardingCompleted) {
+        return <Loading description="Redirecting to onboarding" />;
+    }
+    
     if (isOnboardingCompleted) {
         return (
             <StatusSection title="Onboarding Completed" success={true}>

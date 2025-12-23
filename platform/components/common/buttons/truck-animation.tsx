@@ -54,7 +54,7 @@ export default function TruckAnimationButton({
             ref={btnRef}
             className={cn(styles.order, "rounded-xl", className)}
             type={type}
-            onClick={type === "submit" ? handleClick : undefined}
+            onClick={type === "button" ? handleClick : undefined}
             disabled={isDisabled}
         >
             {

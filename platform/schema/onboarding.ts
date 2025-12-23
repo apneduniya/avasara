@@ -3,8 +3,8 @@ import { AVAILABLE_DELIVERY_CHANNELS, AVAILABLE_KEY_SKILLS, PROFESSIONAL_STATUS 
 
 
 // Create proper enum types
-const ProfessionalStatusEnum = z.enum(PROFESSIONAL_STATUS as [string, ...string[]]);
-const KeySkillsEnum = z.enum(AVAILABLE_KEY_SKILLS as [string, ...string[]]);
+const ProfessionalStatusEnum = z.enum(PROFESSIONAL_STATUS.map(status => status.label) as [string, ...string[]]);
+const KeySkillsEnum = z.enum(AVAILABLE_KEY_SKILLS.map(skill => skill.label) as [string, ...string[]]);
 const DeliveryChannelsEnum = z.enum(AVAILABLE_DELIVERY_CHANNELS.map(channel => channel.name) as [string, ...string[]]);
 
 

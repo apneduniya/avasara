@@ -2,28 +2,63 @@ import platformLogoData from "@/data/platform-logo.json";
 
 
 export const PROFESSIONAL_STATUS = [
-  "student",
-  "employed",
-  "freelancer",
-  "intern",
-  "indie_hacker",
-  "other"
+  {
+    icon: "/assets/icons/open-book.svg",
+    color: "#3474FF",
+    bgColor: "#C6D8FF",
+    title: "Student",
+    label: "student"
+  },
+  {
+    icon: "/assets/icons/id-card.svg",
+    color: "#741307",
+    bgColor: "#FEEEEC",
+    title: "Employed",
+    label: "employed"
+  },
+  {
+    icon: "/assets/icons/briefcase.svg",
+    color: "#7A5400",
+    bgColor: "#FFF2D7",
+    title: "Freelancer",
+    label: "freelancer"
+  },
+  {
+    icon: "/assets/icons/tree.svg",
+    color: "#F4533E",
+    bgColor: "#FDDDD9",
+    title: "Intern",
+    label: "intern"
+  },
+  {
+    icon: "/assets/icons/coffee-cup.svg",
+    color: "#328054",
+    bgColor: "#D7F4E4",
+    title: "Indie Hacker",
+    label: "indie_hacker"
+  },
+  {
+    color: "#8E8E93",
+    bgColor: "#E5E5E5",
+    title: "Other",
+    label: "other"
+  }
 ];
 
 
 export const AVAILABLE_KEY_SKILLS = [
-  'full_stack_development',
-  'blockchain',
-  'ui_ux_design',
-  'cybersecurity',
-  'game_development',
-  'artificial_intelligence',
-  'technical_writing',
-  'content_creation',
-  'digital_marketing',
-  'graphic_design',
-  'video_editing',
-  'community_manager'
+  { title: "Full Stack Development", label: "full_stack_development" },
+  { title: "Blockchain", label: "blockchain" },
+  { title: "UI/UX Design", label: "ui_ux_design" },
+  { title: "Cybersecurity", label: "cybersecurity" },
+  { title: "Game Development", label: "game_development" },
+  { title: "Artificial Intelligence", label: "artificial_intelligence" },
+  { title: "Technical Writing", label: "technical_writing" },
+  { title: "Content Creation", label: "content_creation" },
+  { title: "Digital Marketing", label: "digital_marketing" },
+  { title: "Graphic Design", label: "graphic_design" },
+  { title: "Video Editing", label: "video_editing" },
+  { title: "Community Manager", label: "community_manager" }
 ];
 
 
