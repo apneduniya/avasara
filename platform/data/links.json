@@ -20,7 +20,7 @@
     "connectLinks": [
         {
             "label": "Contact Us",
-            "href": "#",
+            "href": "mailto:adarsh@useavasara.com",
             "target": "_blank",
             "rel": "noopener noreferrer"
         },
@@ -29,6 +29,16 @@
             "href": "https://x.com/get_avasara",
             "target": "_blank",
             "rel": "noopener noreferrer"
+        }
+    ],
+    "aboutLinks": [
+        {
+            "label": "Privacy Policy",
+            "href": "/privacy-policy.pdf"
+        },
+        {
+            "label": "Terms & Conditions",
+            "href": "/terms-and-conditions.pdf"
         }
     ],
     "dashboardLinks": [

@@ -9,9 +9,9 @@ export default function Footer() {
     return (
         <footer className="w-full bg-gray-50 border-t border-gray-200 xl:mt-2 mt-16">
             <div className="max-w-7xl mx-auto px-12 py-12">
-                <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+                <div className="grid grid-cols-1 lg:grid-cols-6 gap-8">
                     {/* Logo and Description */}
-                    <div className="col-span-1 lg:col-span-2">
+                    <div className="col-span-1 lg:col-span-3">
                         <LogoWithText className="h-24 w-auto mb-4" />
                         <p className="text-gray-600 text-sm leading-relaxed max-w-md">
                             {basicInfo.footerDescription}
@@ -45,6 +45,25 @@ export default function Footer() {
                                         href={link.href}
                                         target={link.target}
                                         rel={link.rel}
+                                        className="text-gray-600 hover:text-blue-primary text-sm transition-colors"
+                                    >
+                                        {link.label}
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+
+                    {/* About */}
+                    <div>
+                        <h3 className="font-semibold text-gray-900 mb-4">About</h3>
+                        <ul className="space-y-2">
+                            {links.aboutLinks.map((link, index) => (
+                                <li key={index}>
+                                    <Link
+                                        href={link.href}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
                                         className="text-gray-600 hover:text-blue-primary text-sm transition-colors"
                                     >
                                         {link.label}
