@@ -8,6 +8,7 @@ import IphoneNotification from "./notification";
 import { cn } from "@/lib/utils";
 import platformLogoData from "@/data/platform-logo.json";
 import styles from "@/styles/iphone-notification.module.css";
+import useMediaQuery from "@/hooks/use-media-query";
 
 
 export default function IphoneMockup({ className }: { className?: string }) {
@@ -15,6 +16,9 @@ export default function IphoneMockup({ className }: { className?: string }) {
     const [visibleNotifications, setVisibleNotifications] = useState<MockOpportunity[]>([]);
     const pointerRef = useRef(0);
     const opportunityService = new OpportunitiesService();
+
+    const isTablet = useMediaQuery("(max-width: 1024px)");
+
 
     const fallbackNotifications = useMemo<MockOpportunity[]>(() => ([
         {
@@ -126,6 +130,16 @@ export default function IphoneMockup({ className }: { className?: string }) {
                             />
                         </div>
                     ))}
+                    {pointerRef.current >= 5 && !isTablet && (
+                        <div className={cn("absolute top-0 -right-80", styles.commentReveal)}>
+                            <Image
+                                src="/assets/images/iphone-mockup-handwritten-comment.svg"
+                                alt="Iphone Mockup Handwritten Comment"
+                                width={231}
+                                height={94}
+                            />
+                        </div>
+                    )}
                 </div>
             </div>
         </>
