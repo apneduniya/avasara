@@ -12,6 +12,11 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   const [posthogClient, setPosthogClient] = useState<typeof posthog | null>(null);
 
   useEffect(() => {
+    // Skip PostHog initialization in development
+    if (process.env.NODE_ENV === "development") {
+      return;
+    }
+
     if (typeof window !== "undefined") {
       const posthogKey = process.env.NEXT_PUBLIC_POSTHOG_KEY;
       // Use reverse proxy to bypass ad blockers
@@ -23,26 +28,28 @@ export default function Providers({ children }: { children: React.ReactNode }) {
           capture_pageview: false,
           capture_pageleave: true,
           loaded: (posthog) => {
-            if (process.env.NODE_ENV === "development") {
-              console.log("✅ PostHog initialized successfully");
-            }
             setPosthogClient(posthog);
           },
         });
-      } else {
-        if (process.env.NODE_ENV === "development") {
-          console.warn("⚠️ PostHog key not found. Set NEXT_PUBLIC_POSTHOG_KEY in your .env file");
-        }
       }
     }
   }, []);
 
-  return (
-    <PostHogProvider client={posthogClient || posthog}>
-      <QueryClientProvider client={queryClient}>
-        {children}
-        {/* <ReactQueryDevtools initialIsOpen={false} /> */}
-      </QueryClientProvider>
-    </PostHogProvider>
+  const isProduction = process.env.NODE_ENV === "production";
+  const content = (
+    <QueryClientProvider client={queryClient}>
+      {children}
+      {/* <ReactQueryDevtools initialIsOpen={false} /> */}
+    </QueryClientProvider>
   );
+
+  if (isProduction && (posthogClient || posthog)) {
+    return (
+      <PostHogProvider client={posthogClient || posthog}>
+        {content}
+      </PostHogProvider>
+    );
+  }
+
+  return content;
 }
