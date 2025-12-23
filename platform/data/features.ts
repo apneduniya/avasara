@@ -44,9 +44,6 @@ export const availablePlatformsMarqueeData: IPlatformLogo[] = [
     platformLogoData.superteam,
     platformLogoData.karmahq,
     platformLogoData.luma,
-    platformLogoData.x,
-    platformLogoData.x,
-    platformLogoData.x,
 ]
 
 
