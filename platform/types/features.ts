@@ -1,14 +1,8 @@
-
 export interface IFeatureCard {
-    id: string;
-    className: string;
-    title: string;
-    titleColor: string;
-    description: string;
-    descriptionColor: string;
+  id: string;
+  className: string;
+  title: string;
+  titleColor: string;
+  description: string;
+  descriptionColor: string;
 }
-
-
-
-
-

@@ -1,66 +1,66 @@
 {
-    "quickLinks": [
-        {
-            "label": "Home",
-            "href": "#hero"
-        },
-        {
-            "label": "Features",
-            "href": "#features"
-        },
-        {
-            "label": "FAQs",
-            "href": "#faqs"
-        },
-        {
-            "label": "Free stuff",
-            "href": "/free-stuff"
-        }
-    ],
-    "connectLinks": [
-        {
-            "label": "Contact Us",
-            "href": "mailto:adarsh@useavasara.com",
-            "target": "_blank",
-            "rel": "noopener noreferrer"
-        },
-        {
-            "label": "X",
-            "href": "https://x.com/get_avasara",
-            "target": "_blank",
-            "rel": "noopener noreferrer"
-        }
-    ],
-    "aboutLinks": [
-        {
-            "label": "Privacy Policy",
-            "href": "/privacy-policy"
-        },
-        {
-            "label": "Terms & Conditions",
-            "href": "/terms-and-conditions"
-        }
-    ],
-    "dashboardLinks": [
-        {
-            "label": "For you",
-            "href": "/dashboard"
-        },
-        {
-            "label": "Bounties",
-            "href": "/dashboard/bounties"
-        },
-        {
-            "label": "Projects",
-            "href": "/dashboard/projects"
-        },
-        {
-            "label": "Grants",
-            "href": "/dashboard/grants"
-        },
-        {
-            "label": "Events",
-            "href": "/dashboard/events"
-        }
-    ]
+  "quickLinks": [
+    {
+      "label": "Home",
+      "href": "#hero"
+    },
+    {
+      "label": "Features",
+      "href": "#features"
+    },
+    {
+      "label": "FAQs",
+      "href": "#faqs"
+    },
+    {
+      "label": "Free stuff",
+      "href": "/free-stuff"
+    }
+  ],
+  "connectLinks": [
+    {
+      "label": "Contact Us",
+      "href": "mailto:adarsh@useavasara.com",
+      "target": "_blank",
+      "rel": "noopener noreferrer"
+    },
+    {
+      "label": "X",
+      "href": "https://x.com/get_avasara",
+      "target": "_blank",
+      "rel": "noopener noreferrer"
+    }
+  ],
+  "aboutLinks": [
+    {
+      "label": "Privacy Policy",
+      "href": "/privacy-policy"
+    },
+    {
+      "label": "Terms & Conditions",
+      "href": "/terms-and-conditions"
+    }
+  ],
+  "dashboardLinks": [
+    {
+      "label": "For you",
+      "href": "/dashboard"
+    },
+    {
+      "label": "Bounties",
+      "href": "/dashboard/bounties"
+    },
+    {
+      "label": "Projects",
+      "href": "/dashboard/projects"
+    },
+    {
+      "label": "Grants",
+      "href": "/dashboard/grants"
+    },
+    {
+      "label": "Events",
+      "href": "/dashboard/events"
+    }
+  ]
 }

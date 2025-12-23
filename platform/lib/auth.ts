@@ -1,16 +1,15 @@
 import { betterAuth } from "better-auth";
 import { Pool } from "pg";
 
-
 const config = {
-    user: "avnadmin",
-    password: "AVNS_1XYl9rTX2cUKkgO7BnR",
-    host: "avasara-avasara.k.aivencloud.com",
-    port: 15988,
-    database: "defaultdb",
-    ssl: {
-        rejectUnauthorized: true,
-        ca: `-----BEGIN CERTIFICATE-----
+  user: "avnadmin",
+  password: "AVNS_1XYl9rTX2cUKkgO7BnR",
+  host: "avasara-avasara.k.aivencloud.com",
+  port: 15988,
+  database: "defaultdb",
+  ssl: {
+    rejectUnauthorized: true,
+    ca: `-----BEGIN CERTIFICATE-----
 MIIETTCCArWgAwIBAgIUHX6WOHe7Tt9IPzwsYAD/ukTEIO8wDQYJKoZIhvcNAQEM
 BQAwQDE+MDwGA1UEAww1ZTY1MTQ4NzEtYWJlYi00Y2UxLTgzNzMtZmYyYjFiM2Vk
 Y2FkIEdFTiAxIFByb2plY3QgQ0EwHhcNMjUwNDEwMTAyMTU2WhcNMzUwNDA4MTAy
@@ -36,20 +35,19 @@ Rpn2wu6HJX6Ds3VEOKrNnvDKLf/iPxp/OUtd+tYWijEyTW4MagHI9xU1QpCsUmtF
 wdvbrYO7w1fYCiS+mnjEhej+LqgBbqEXkNwX+UjByqEVR3rHE8IxiEV6iVFO07eE
 Jg==
 -----END CERTIFICATE-----`,
-    },
+  },
 };
 
-
 export const auth = betterAuth({
-    database: new Pool({
-        ...config,
-    }),
-    socialProviders: {
-        google: {
-            accessType: "offline", 
-            prompt: "select_account consent", 
-            clientId: process.env.GOOGLE_CLIENT_ID as string,
-            clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
-        },
+  database: new Pool({
+    ...config,
+  }),
+  socialProviders: {
+    google: {
+      accessType: "offline",
+      prompt: "select_account consent",
+      clientId: process.env.GOOGLE_CLIENT_ID as string,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
     },
+  },
 });

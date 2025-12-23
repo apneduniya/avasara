@@ -88,11 +88,11 @@
   --sidebar-ring: oklch(0.708 0 0);
 
   /* custom */
-  --blue-primary: #3474FF;
+  --blue-primary: #3474ff;
 
-  --faq-general: #F4533D;
-  --faq-product: #E09A00;
-  --faq-account: #CC019E;
+  --faq-general: #f4533d;
+  --faq-product: #e09a00;
+  --faq-account: #cc019e;
 
   --truck-animation-primary: #275efe;
   --truck-animation-primary-light: #7699ff;
@@ -104,7 +104,6 @@
   --truck-animation-green: #16bf78;
   --truck-animation-sand: #dcb773;
   --truck-animation-sand-light: #edd9a9;
-
 }
 
 .dark {
@@ -215,7 +214,8 @@ html::-webkit-scrollbar-thumb {
 
 /* Floating animation for mascot logo */
 @keyframes float {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateY(0px);
   }
   50% {
@@ -226,5 +226,3 @@ html::-webkit-scrollbar-thumb {
 .animate-float {
   animation: float 3s ease-in-out infinite;
 }
-
-

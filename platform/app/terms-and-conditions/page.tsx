@@ -2,7 +2,8 @@ import { constructMetaData } from "@/utils/create-metadata";
 
 export const metadata = constructMetaData({
   title: "Terms and Conditions | Avasara",
-  description: "Terms and Conditions for Avasara - Opportunity aggregation platform",
+  description:
+    "Terms and Conditions for Avasara - Opportunity aggregation platform",
 });
 
 export default function TermsAndConditions() {
@@ -13,37 +14,45 @@ export default function TermsAndConditions() {
         <p className="text-gray-600 mb-8">Effective Date: 23 December 2025</p>
 
         <p>
-          These Terms and Conditions (&quot;Terms&quot;) govern access to and use of the website,
-          applications, tools, and services (&quot;Services&quot;) provided by Avasara (&quot;we&quot;,
-          &quot;us&quot;, &quot;our&quot;), an independently operated project based in India.
+          These Terms and Conditions (&quot;Terms&quot;) govern access to and
+          use of the website, applications, tools, and services
+          (&quot;Services&quot;) provided by Avasara (&quot;we&quot;,
+          &quot;us&quot;, &quot;our&quot;), an independently operated project
+          based in India.
         </p>
 
         <p>
-          By accessing or using the Services, you agree to be bound by these Terms and our Privacy
-          Policy.
+          By accessing or using the Services, you agree to be bound by these
+          Terms and our Privacy Policy.
         </p>
 
-        <h2 className="text-2xl font-semibold mt-8 mb-4">1. NATURE OF THE PLATFORM</h2>
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          1. NATURE OF THE PLATFORM
+        </h2>
         <p>
-          Avasara is an opportunity aggregation platform that collects, curates, and presents
-          opportunities sourced from third-party platforms.
+          Avasara is an opportunity aggregation platform that collects, curates,
+          and presents opportunities sourced from third-party platforms.
         </p>
         <p>Avasara does not:</p>
         <ul className="list-disc pl-6 mb-4">
           <li>Act as an employer, recruiter, agent, or broker</li>
           <li>Guarantee outcomes, selection, or compensation</li>
-          <li>Participate in agreements between users and opportunity providers</li>
+          <li>
+            Participate in agreements between users and opportunity providers
+          </li>
         </ul>
 
-        <h2 className="text-2xl font-semibold mt-8 mb-4">2. USER ELIGIBILITY</h2>
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          2. USER ELIGIBILITY
+        </h2>
         <p>You must:</p>
         <ul className="list-disc pl-6 mb-4">
           <li>Be legally capable of entering into a binding agreement</li>
           <li>Use the Services in compliance with applicable laws</li>
         </ul>
         <p>
-          If you are accessing on behalf of an organization, you represent that you have authority to
-          bind such organization.
+          If you are accessing on behalf of an organization, you represent that
+          you have authority to bind such organization.
         </p>
 
         <h2 className="text-2xl font-semibold mt-8 mb-4">3. USER ACCOUNTS</h2>
@@ -54,7 +63,9 @@ export default function TermsAndConditions() {
           <li>All activity conducted through your account</li>
         </ul>
 
-        <h2 className="text-2xl font-semibold mt-8 mb-4">4. USER RESPONSIBILITIES</h2>
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          4. USER RESPONSIBILITIES
+        </h2>
         <p>You agree not to:</p>
         <ul className="list-disc pl-6 mb-4">
           <li>Misrepresent identity or qualifications</li>
@@ -63,8 +74,13 @@ export default function TermsAndConditions() {
           <li>Interfere with platform security or functionality</li>
         </ul>
 
-        <h2 className="text-2xl font-semibold mt-8 mb-4">5. THIRD-PARTY OPPORTUNITIES</h2>
-        <p>Opportunities displayed on Avasara originate from third-party platforms.</p>
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          5. THIRD-PARTY OPPORTUNITIES
+        </h2>
+        <p>
+          Opportunities displayed on Avasara originate from third-party
+          platforms.
+        </p>
         <p>Avasara is not responsible for:</p>
         <ul className="list-disc pl-6 mb-4">
           <li>Opportunity accuracy</li>
@@ -73,7 +89,9 @@ export default function TermsAndConditions() {
         </ul>
         <p>All engagements occur directly between users and third parties.</p>
 
-        <h2 className="text-2xl font-semibold mt-8 mb-4">6. FEES AND AVAILABILITY</h2>
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          6. FEES AND AVAILABILITY
+        </h2>
         <p>Certain features may be offered free or paid.</p>
         <p>Unless stated otherwise:</p>
         <ul className="list-disc pl-6 mb-4">
@@ -81,9 +99,12 @@ export default function TermsAndConditions() {
           <li>Platform availability is not guaranteed</li>
         </ul>
 
-        <h2 className="text-2xl font-semibold mt-8 mb-4">7. INTELLECTUAL PROPERTY</h2>
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          7. INTELLECTUAL PROPERTY
+        </h2>
         <p>
-          All platform content, software, branding, and designs belong to Avasara or its licensors.
+          All platform content, software, branding, and designs belong to
+          Avasara or its licensors.
         </p>
         <p>User-submitted feedback may be used without compensation.</p>
 
@@ -95,21 +116,34 @@ export default function TermsAndConditions() {
           <li>For operational or legal reasons</li>
         </ul>
 
-        <h2 className="text-2xl font-semibold mt-8 mb-4">9. DISCLAIMER OF WARRANTIES</h2>
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          9. DISCLAIMER OF WARRANTIES
+        </h2>
         <p>
-          The Services are provided on an &quot;as-is&quot; and &quot;as-available&quot; basis.
+          The Services are provided on an &quot;as-is&quot; and
+          &quot;as-available&quot; basis.
         </p>
-        <p>We make no warranties regarding accuracy, reliability, or availability.</p>
+        <p>
+          We make no warranties regarding accuracy, reliability, or
+          availability.
+        </p>
 
-        <h2 className="text-2xl font-semibold mt-8 mb-4">10. LIMITATION OF LIABILITY</h2>
-        <p>To the maximum extent permitted by law, Avasara shall not be liable for:</p>
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          10. LIMITATION OF LIABILITY
+        </h2>
+        <p>
+          To the maximum extent permitted by law, Avasara shall not be liable
+          for:
+        </p>
         <ul className="list-disc pl-6 mb-4">
           <li>Indirect or consequential damages</li>
           <li>Loss of opportunities, data, or reputation</li>
           <li>Actions or omissions of third parties</li>
         </ul>
 
-        <h2 className="text-2xl font-semibold mt-8 mb-4">11. INDEMNIFICATION</h2>
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          11. INDEMNIFICATION
+        </h2>
         <p>You agree to indemnify Avasara from claims arising out of:</p>
         <ul className="list-disc pl-6 mb-4">
           <li>Your use of the Services</li>
@@ -119,22 +153,40 @@ export default function TermsAndConditions() {
 
         <h2 className="text-2xl font-semibold mt-8 mb-4">12. GOVERNING LAW</h2>
         <p>
-          These Terms shall be governed by and construed in accordance with the laws of India.
+          These Terms shall be governed by and construed in accordance with the
+          laws of India.
         </p>
 
         <h2 className="text-2xl font-semibold mt-8 mb-4">13. MODIFICATIONS</h2>
         <p>
-          We may update these Terms at any time. Continued use constitutes acceptance of the revised
-          Terms.
+          We may update these Terms at any time. Continued use constitutes
+          acceptance of the revised Terms.
         </p>
 
-        <h2 className="text-2xl font-semibold mt-8 mb-4">14. CONTACT INFORMATION</h2>
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          14. CONTACT INFORMATION
+        </h2>
         <p>Project Name: Avasara</p>
-        <p>Website: <a href="https://useavasara.com/" className="text-blue-600 hover:underline">https://useavasara.com/</a></p>
-        <p>Email: <a href="mailto:adarsh@useavasara.com" className="text-blue-600 hover:underline">adarsh@useavasara.com</a></p>
+        <p>
+          Website:{" "}
+          <a
+            href="https://useavasara.com/"
+            className="text-blue-600 hover:underline"
+          >
+            https://useavasara.com/
+          </a>
+        </p>
+        <p>
+          Email:{" "}
+          <a
+            href="mailto:adarsh@useavasara.com"
+            className="text-blue-600 hover:underline"
+          >
+            adarsh@useavasara.com
+          </a>
+        </p>
         <p>Location: India</p>
       </div>
     </div>
   );
 }
-

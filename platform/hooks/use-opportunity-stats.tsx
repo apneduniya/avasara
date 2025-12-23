@@ -1,18 +1,17 @@
-'use client';
+"use client";
 
 import { useQuery } from "@tanstack/react-query";
 import { StatsService } from "@/services/stats";
 import type { PublicOpportunitiesStats } from "@/types/stats";
 
-
 // Query keys for consistent caching
 export const opportunityStatsKeys = {
-    all: ['opportunity-stats'] as const,
-    byCurrency: (currency: string) => [...opportunityStatsKeys.all, currency.toLowerCase()] as const,
+  all: ["opportunity-stats"] as const,
+  byCurrency: (currency: string) =>
+    [...opportunityStatsKeys.all, currency.toLowerCase()] as const,
 };
 
 const statsService = new StatsService();
-
 
 /**
  * Hook for fetching public opportunity stats (total value + count).
@@ -21,33 +20,27 @@ const statsService = new StatsService();
  * (e.g. "inr", "eur", "sol") which will be validated by the backend.
  */
 export function useOpportunityStats(currency: string = "usd") {
-    const {
-        data,
-        isLoading,
-        error,
-        refetch,
-    } = useQuery({
-        queryKey: opportunityStatsKeys.byCurrency(currency),
-        queryFn: async () => {
-            const response = await statsService.getPublicOpportunitiesStats(currency);
-            if (!response.success || !response.data) {
-                throw new Error(response.error || "Failed to fetch opportunity stats");
-            }
-            return response.data as PublicOpportunitiesStats;
-        },
-        staleTime: 2 * 60 * 60 * 1000, // 2 hours
-        retry: 1,
-    });
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: opportunityStatsKeys.byCurrency(currency),
+    queryFn: async () => {
+      const response = await statsService.getPublicOpportunitiesStats(currency);
+      if (!response.success || !response.data) {
+        throw new Error(response.error || "Failed to fetch opportunity stats");
+      }
+      return response.data as PublicOpportunitiesStats;
+    },
+    staleTime: 2 * 60 * 60 * 1000, // 2 hours
+    retry: 1,
+  });
 
-    return {
-        stats: data ?? null,
-        isLoading,
-        error,
-        refetch,
-        hasData: !!data,
-        totalValueSymbol: data?.total_opportunity_value.symbol ?? "",
-        totalValueAmount: data?.total_opportunity_value.amount ?? 0,
-        opportunityListed: data?.opportunity_listed ?? 0,
-    };
+  return {
+    stats: data ?? null,
+    isLoading,
+    error,
+    refetch,
+    hasData: !!data,
+    totalValueSymbol: data?.total_opportunity_value.symbol ?? "",
+    totalValueAmount: data?.total_opportunity_value.amount ?? 0,
+    opportunityListed: data?.opportunity_listed ?? 0,
+  };
 }
-

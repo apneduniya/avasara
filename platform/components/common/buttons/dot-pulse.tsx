@@ -62,9 +62,7 @@ export default function DotPulse({
       <div className={cn(getOrderClass(), getColorClass(), getSizeClass())}>
         <div className={styles.dot}></div>
       </div>
-      {showText && text && (
-        <span className="text-sm font-medium">{text}</span>
-      )}
+      {showText && text && <span className="text-sm font-medium">{text}</span>}
     </div>
   );
 }

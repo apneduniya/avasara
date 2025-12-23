@@ -1,19 +1,17 @@
-'use client';
+"use client";
 
 import { useQuery } from "@tanstack/react-query";
 import { OpportunitiesService } from "@/services/opportunities";
 import type { OpportunitiesForYouParams } from "@/types/opportunities";
 
-
 // Query keys for consistent caching
 export const opportunitiesKeys = {
-    all: ['opportunities'] as const,
-    forYou: (userId: string, params: OpportunitiesForYouParams) => 
-        [...opportunitiesKeys.all, 'forYou', userId, params] as const,
+  all: ["opportunities"] as const,
+  forYou: (userId: string, params: OpportunitiesForYouParams) =>
+    [...opportunitiesKeys.all, "forYou", userId, params] as const,
 };
 
 const opportunitiesService = new OpportunitiesService();
-
 
 /**
  * Hook for fetching personalized opportunities for a user
@@ -21,39 +19,46 @@ const opportunitiesService = new OpportunitiesService();
  * @param params - Parameters for fetching opportunities
  * @returns object containing opportunities data, loading states, and helper methods
  */
-export function useOpportunitiesForYou(userId: string, params: OpportunitiesForYouParams = {}) {
-    const {
-        data: opportunitiesData,
-        isLoading,
-        error,
-        refetch,
-    } = useQuery({
-        queryKey: opportunitiesKeys.forYou(userId, params),
-        queryFn: async () => {
-            if (!userId) throw new Error('User ID is required');
-            const response = await opportunitiesService.forYou(params);
-            if (!response.success) throw new Error(response.error);
-            return response.data;
-        },
-        enabled: !!userId,
-        staleTime: 5 * 60 * 1000, // 5 minutes
-        retry: 2,
-    });
+export function useOpportunitiesForYou(
+  userId: string,
+  params: OpportunitiesForYouParams = {},
+) {
+  const {
+    data: opportunitiesData,
+    isLoading,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: opportunitiesKeys.forYou(userId, params),
+    queryFn: async () => {
+      if (!userId) throw new Error("User ID is required");
+      const response = await opportunitiesService.forYou(params);
+      if (!response.success) throw new Error(response.error);
+      return response.data;
+    },
+    enabled: !!userId,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    retry: 2,
+  });
 
-    return {
-        opportunities: opportunitiesData?.data || [],
-        pagination: opportunitiesData ? {
-            totalPages: opportunitiesData.total_pages,
-            totalCount: opportunitiesData.total_count,
-            pageSize: opportunitiesData.page_size,
-            currentPage: params.page || 1,
-        } : null,
-        isLoading,
-        error,
-        refetch,
-        isEmpty: !opportunitiesData || opportunitiesData.data.length === 0,
-        hasNextPage: opportunitiesData ? 
-            (opportunitiesData.total_pages ? (params.page || 1) < opportunitiesData.total_pages : false) : 
-            false,
-    };
+  return {
+    opportunities: opportunitiesData?.data || [],
+    pagination: opportunitiesData
+      ? {
+          totalPages: opportunitiesData.total_pages,
+          totalCount: opportunitiesData.total_count,
+          pageSize: opportunitiesData.page_size,
+          currentPage: params.page || 1,
+        }
+      : null,
+    isLoading,
+    error,
+    refetch,
+    isEmpty: !opportunitiesData || opportunitiesData.data.length === 0,
+    hasNextPage: opportunitiesData
+      ? opportunitiesData.total_pages
+        ? (params.page || 1) < opportunitiesData.total_pages
+        : false
+      : false,
+  };
 }

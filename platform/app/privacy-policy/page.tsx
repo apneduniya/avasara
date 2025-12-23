@@ -14,35 +14,43 @@ export default function PrivacyPolicy() {
 
         <p>
           This Privacy Policy (&quot;Privacy Policy&quot;) explains how Avasara
-          (&quot;Avasara&quot;, &quot;we&quot;, &quot;us&quot;, &quot;our&quot;), an independently
-          operated project based in India, collects, uses, stores, shares, and protects information
-          relating to users (&quot;User(s)&quot;, &quot;you&quot;, &quot;your&quot;) who access or
-          use our website, applications, tools, social platforms, and related services (collectively,
-          the &quot;Platform(s)&quot;).
+          (&quot;Avasara&quot;, &quot;we&quot;, &quot;us&quot;,
+          &quot;our&quot;), an independently operated project based in India,
+          collects, uses, stores, shares, and protects information relating to
+          users (&quot;User(s)&quot;, &quot;you&quot;, &quot;your&quot;) who
+          access or use our website, applications, tools, social platforms, and
+          related services (collectively, the &quot;Platform(s)&quot;).
         </p>
 
         <p>
-          Avasara is an opportunity aggregation and discovery platform that aggregates opportunities
-          from third-party platforms and uses user-provided and system-generated data to help connect
-          users with relevant opportunities.
+          Avasara is an opportunity aggregation and discovery platform that
+          aggregates opportunities from third-party platforms and uses
+          user-provided and system-generated data to help connect users with
+          relevant opportunities.
         </p>
 
         <p>
-          This Privacy Policy applies to all information collected through the Platforms and Services
-          and must be read together with our Terms and Conditions.
+          This Privacy Policy applies to all information collected through the
+          Platforms and Services and must be read together with our Terms and
+          Conditions.
         </p>
 
         <p>
-          By accessing or using the Services, you consent to the practices described in this Privacy
-          Policy. If you do not agree, you must immediately discontinue use of the Services.
+          By accessing or using the Services, you consent to the practices
+          described in this Privacy Policy. If you do not agree, you must
+          immediately discontinue use of the Services.
         </p>
 
-        <h2 className="text-2xl font-semibold mt-8 mb-4">1. COLLECTION OF INFORMATION</h2>
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          1. COLLECTION OF INFORMATION
+        </h2>
 
-        <h3 className="text-xl font-semibold mt-6 mb-3">1.1 Information Collected Automatically</h3>
+        <h3 className="text-xl font-semibold mt-6 mb-3">
+          1.1 Information Collected Automatically
+        </h3>
         <p>
-          When you access or use the Services, we may automatically collect certain information,
-          including but not limited to:
+          When you access or use the Services, we may automatically collect
+          certain information, including but not limited to:
         </p>
         <ul className="list-disc pl-6 mb-4">
           <li>Internet Protocol (IP) address</li>
@@ -52,20 +60,31 @@ export default function PrivacyPolicy() {
           <li>Referral URLs and session data</li>
         </ul>
 
-        <h3 className="text-xl font-semibold mt-6 mb-3">1.2 Information You Provide</h3>
-        <p>We may collect personal information that you voluntarily provide, including:</p>
+        <h3 className="text-xl font-semibold mt-6 mb-3">
+          1.2 Information You Provide
+        </h3>
+        <p>
+          We may collect personal information that you voluntarily provide,
+          including:
+        </p>
         <ul className="list-disc pl-6 mb-4">
           <li>Name</li>
           <li>Email address</li>
-          <li>Profile information (skills, interests, experience, preferences)</li>
-          <li>Links to third-party profiles (e.g., GitHub, LinkedIn, portfolios)</li>
+          <li>
+            Profile information (skills, interests, experience, preferences)
+          </li>
+          <li>
+            Links to third-party profiles (e.g., GitHub, LinkedIn, portfolios)
+          </li>
           <li>Communication data when you contact us</li>
         </ul>
 
-        <h3 className="text-xl font-semibold mt-6 mb-3">1.3 Information from Third-Party Platforms</h3>
+        <h3 className="text-xl font-semibold mt-6 mb-3">
+          1.3 Information from Third-Party Platforms
+        </h3>
         <p>
-          Avasara aggregates opportunities and related information from third-party platforms. We may
-          also receive limited data:
+          Avasara aggregates opportunities and related information from
+          third-party platforms. We may also receive limited data:
         </p>
         <ul className="list-disc pl-6 mb-4">
           <li>From publicly available sources</li>
@@ -73,19 +92,29 @@ export default function PrivacyPolicy() {
           <li>From partners or service providers</li>
         </ul>
         <p>
-          We do not control third-party platforms and are not responsible for their privacy practices.
+          We do not control third-party platforms and are not responsible for
+          their privacy practices.
         </p>
 
-        <h3 className="text-xl font-semibold mt-6 mb-3">1.4 AI-Generated and Inferred Data</h3>
-        <p>We may generate inferred data using automated or AI-based systems, such as:</p>
+        <h3 className="text-xl font-semibold mt-6 mb-3">
+          1.4 AI-Generated and Inferred Data
+        </h3>
+        <p>
+          We may generate inferred data using automated or AI-based systems,
+          such as:
+        </p>
         <ul className="list-disc pl-6 mb-4">
           <li>Opportunity recommendations</li>
           <li>Matching scores</li>
           <li>Categorization or tagging of opportunities</li>
         </ul>
-        <p>Such data is used solely to improve relevance and user experience.</p>
+        <p>
+          Such data is used solely to improve relevance and user experience.
+        </p>
 
-        <h2 className="text-2xl font-semibold mt-8 mb-4">2. USE OF INFORMATION</h2>
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          2. USE OF INFORMATION
+        </h2>
         <p>We use collected information for the following purposes:</p>
         <ol className="list-decimal pl-6 mb-4">
           <li>Operating and maintaining the Platform</li>
@@ -100,30 +129,50 @@ export default function PrivacyPolicy() {
         </ol>
         <p>We do not sell personal data.</p>
 
-        <h2 className="text-2xl font-semibold mt-8 mb-4">3. SHARING OF INFORMATION</h2>
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          3. SHARING OF INFORMATION
+        </h2>
         <p>We may share information in limited circumstances, including:</p>
         <ul className="list-disc pl-6 mb-4">
-          <li>With service providers assisting in hosting, analytics, communications, or security</li>
-          <li>With third-party platforms when you explicitly choose to engage with an opportunity</li>
+          <li>
+            With service providers assisting in hosting, analytics,
+            communications, or security
+          </li>
+          <li>
+            With third-party platforms when you explicitly choose to engage with
+            an opportunity
+          </li>
           <li>With legal or regulatory authorities when required by law</li>
-          <li>In connection with a business transfer, restructuring, or acquisition</li>
+          <li>
+            In connection with a business transfer, restructuring, or
+            acquisition
+          </li>
         </ul>
-        <p>All service providers are required to process information only on our instructions.</p>
+        <p>
+          All service providers are required to process information only on our
+          instructions.
+        </p>
 
-        <h2 className="text-2xl font-semibold mt-8 mb-4">4. THIRD-PARTY OPPORTUNITIES &amp; PLATFORMS</h2>
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          4. THIRD-PARTY OPPORTUNITIES &amp; PLATFORMS
+        </h2>
         <p>Avasara acts as an aggregator and discovery layer.</p>
         <p>We do not:</p>
         <ul className="list-disc pl-6 mb-4">
           <li>Create or own third-party opportunities</li>
-          <li>Guarantee accuracy, availability, or legitimacy of opportunities</li>
+          <li>
+            Guarantee accuracy, availability, or legitimacy of opportunities
+          </li>
           <li>Control third-party hiring, selection, or payments</li>
         </ul>
         <p>
-          Users are responsible for conducting their own due diligence before engaging with any
-          opportunity.
+          Users are responsible for conducting their own due diligence before
+          engaging with any opportunity.
         </p>
 
-        <h2 className="text-2xl font-semibold mt-8 mb-4">5. AI AND AUTOMATED SYSTEMS</h2>
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          5. AI AND AUTOMATED SYSTEMS
+        </h2>
         <p>We may use automated systems and artificial intelligence to:</p>
         <ul className="list-disc pl-6 mb-4">
           <li>Recommend opportunities</li>
@@ -131,11 +180,13 @@ export default function PrivacyPolicy() {
           <li>Improve matching accuracy</li>
         </ul>
         <p>
-          AI-generated outputs may be inaccurate or incomplete. Users should independently verify any
-          information before relying on it.
+          AI-generated outputs may be inaccurate or incomplete. Users should
+          independently verify any information before relying on it.
         </p>
 
-        <h2 className="text-2xl font-semibold mt-8 mb-4">6. COOKIES AND TRACKING TECHNOLOGIES</h2>
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          6. COOKIES AND TRACKING TECHNOLOGIES
+        </h2>
         <p>We may use cookies and similar technologies to:</p>
         <ul className="list-disc pl-6 mb-4">
           <li>Remember user preferences</li>
@@ -143,10 +194,13 @@ export default function PrivacyPolicy() {
           <li>Improve performance</li>
         </ul>
         <p>
-          You may disable cookies via browser settings, though some features may not function correctly.
+          You may disable cookies via browser settings, though some features may
+          not function correctly.
         </p>
 
-        <h2 className="text-2xl font-semibold mt-8 mb-4">7. DATA PROTECTION &amp; USER RIGHTS</h2>
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          7. DATA PROTECTION &amp; USER RIGHTS
+        </h2>
         <p>We comply with applicable data protection laws, including:</p>
         <ul className="list-disc pl-6 mb-4">
           <li>India&apos;s Digital Personal Data Protection Act, 2023</li>
@@ -161,31 +215,60 @@ export default function PrivacyPolicy() {
         </ul>
         <p>Requests can be made via the contact details below.</p>
 
-        <h2 className="text-2xl font-semibold mt-8 mb-4">8. DATA SECURITY &amp; RETENTION</h2>
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          8. DATA SECURITY &amp; RETENTION
+        </h2>
         <p>We implement reasonable administrative and technical safeguards.</p>
         <p>However, no system can guarantee absolute security.</p>
         <p>
-          Personal data is retained only as long as necessary for the purposes outlined or as required
-          by law.
+          Personal data is retained only as long as necessary for the purposes
+          outlined or as required by law.
         </p>
 
-        <h2 className="text-2xl font-semibold mt-8 mb-4">9. CHILDREN&apos;S PRIVACY</h2>
-        <p>The Services are not intended for individuals under the age of 13.</p>
-        <p>If we become aware of such data, we will take reasonable steps to delete it.</p>
-
-        <h2 className="text-2xl font-semibold mt-8 mb-4">10. CHANGES TO THIS PRIVACY POLICY</h2>
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          9. CHILDREN&apos;S PRIVACY
+        </h2>
         <p>
-          We reserve the right to update this Privacy Policy at any time. Continued use of the Services
-          constitutes acceptance of the revised policy.
+          The Services are not intended for individuals under the age of 13.
+        </p>
+        <p>
+          If we become aware of such data, we will take reasonable steps to
+          delete it.
         </p>
 
-        <h2 className="text-2xl font-semibold mt-8 mb-4">11. CONTACT INFORMATION</h2>
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          10. CHANGES TO THIS PRIVACY POLICY
+        </h2>
+        <p>
+          We reserve the right to update this Privacy Policy at any time.
+          Continued use of the Services constitutes acceptance of the revised
+          policy.
+        </p>
+
+        <h2 className="text-2xl font-semibold mt-8 mb-4">
+          11. CONTACT INFORMATION
+        </h2>
         <p>Project Name: Avasara</p>
-        <p>Website: <a href="https://useavasara.com/" className="text-blue-600 hover:underline">https://useavasara.com/</a></p>
-        <p>Email: <a href="mailto:adarsh@useavasara.com" className="text-blue-600 hover:underline">adarsh@useavasara.com</a></p>
+        <p>
+          Website:{" "}
+          <a
+            href="https://useavasara.com/"
+            className="text-blue-600 hover:underline"
+          >
+            https://useavasara.com/
+          </a>
+        </p>
+        <p>
+          Email:{" "}
+          <a
+            href="mailto:adarsh@useavasara.com"
+            className="text-blue-600 hover:underline"
+          >
+            adarsh@useavasara.com
+          </a>
+        </p>
         <p>Location: India</p>
       </div>
     </div>
   );
 }
-

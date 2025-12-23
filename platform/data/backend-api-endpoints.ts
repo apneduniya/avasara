@@ -1,16 +1,12 @@
-
-
 export enum BackendApiEndpoint {
-    USERS_ONBOARDING = '/users/onboarding',
-    USERS_PROFILE = '/users/profile',
-    USERS_ONBOARDING_STATUS = '/users/onboarding-status',
+  USERS_ONBOARDING = "/users/onboarding",
+  USERS_PROFILE = "/users/profile",
+  USERS_ONBOARDING_STATUS = "/users/onboarding-status",
 
-    OPPORTUNITIES_FOR_YOU = '/opportunities/for-you',
+  OPPORTUNITIES_FOR_YOU = "/opportunities/for-you",
 
-    STATS_PUBLIC_OPPORTUNITIES = '/stats/public/opportunities',
+  STATS_PUBLIC_OPPORTUNITIES = "/stats/public/opportunities",
 
-    INVITE_CODES_VALIDATE = '/invite-codes/validate',
-    INVITE_CODES_REDEEM = '/invite-codes/redeem',
+  INVITE_CODES_VALIDATE = "/invite-codes/validate",
+  INVITE_CODES_REDEEM = "/invite-codes/redeem",
 }
-
-

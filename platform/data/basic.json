@@ -1,19 +1,19 @@
 {
-    "name": "Avasara",
-    "whiteLogo": "/assets/ava/white-logo.svg",
-    "logo": "/assets/ava/logo.svg",
-    "title": "Let the opportunity find you",
-    "description": "Real-time opportunity aggregator that gathers opportunities from various platforms and matches them to users based on their skills and profiles.",
-    "altDescription": "Never miss an opportunity - we scan Twitter, LinkedIn, and top platforms to send the best hackathons, gigs, tech events, etc. straight to your DMs.",
-    "footerDescription": "One platform for every opportunity - jobs, internships, freelancing, hackathons, scholarships, grants, and more - tailored to what fits you best.",
-    "website": "https://useavasara.com",
-    "authors": {
-        "name": "Adarsh",
-        "url": "https://thatsmeadarsh.com"
-    },
-    "socials": {
-        "twitter": "https://x.com/get_avasara",
-        "twitter_handle": "@get_avasara",
-        "telegram": "https://t.me/thatsmeadarsh"
-    }
+  "name": "Avasara",
+  "whiteLogo": "/assets/ava/white-logo.svg",
+  "logo": "/assets/ava/logo.svg",
+  "title": "Let the opportunity find you",
+  "description": "Real-time opportunity aggregator that gathers opportunities from various platforms and matches them to users based on their skills and profiles.",
+  "altDescription": "Never miss an opportunity - we scan Twitter, LinkedIn, and top platforms to send the best hackathons, gigs, tech events, etc. straight to your DMs.",
+  "footerDescription": "One platform for every opportunity - jobs, internships, freelancing, hackathons, scholarships, grants, and more - tailored to what fits you best.",
+  "website": "https://useavasara.com",
+  "authors": {
+    "name": "Adarsh",
+    "url": "https://thatsmeadarsh.com"
+  },
+  "socials": {
+    "twitter": "https://x.com/get_avasara",
+    "twitter_handle": "@get_avasara",
+    "telegram": "https://t.me/thatsmeadarsh"
+  }
 }

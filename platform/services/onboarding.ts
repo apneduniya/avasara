@@ -4,38 +4,55 @@ import { BackendApiEndpoint } from "@/data/backend-api-endpoints";
 import { callBackendApi } from "@/utils/backend-api";
 import { KeySkill } from "@/types/default";
 
-
 interface IBackendOnboardingData {
-    user_id?: string;
-    full_name: string;
-    email: string;
-    professional_status: 'student' | 'employed' | 'freelancer' | 'intern' | 'indie hacker' | 'other';  // Backend expects these exact values
-    key_skills: KeySkill[];
-    delivery_channel: {
-        is_telegram: boolean;
-        is_mail: boolean;
-        telegram_username: string;
-    };
-    invited_by_user_id?: string;
+  user_id?: string;
+  full_name: string;
+  email: string;
+  professional_status:
+    | "student"
+    | "employed"
+    | "freelancer"
+    | "intern"
+    | "indie hacker"
+    | "other"; // Backend expects these exact values
+  key_skills: KeySkill[];
+  delivery_channel: {
+    is_telegram: boolean;
+    is_mail: boolean;
+    telegram_username: string;
+  };
+  invited_by_user_id?: string;
 }
 
 export class OnboardingService {
-    async submitOnboarding(data: IBackendOnboardingData): Promise<ApiResponse> {
-        try {
-            const response = await callBackendApi({ method: "POST", endpoint: BackendApiEndpoint.USERS_ONBOARDING, data });
+  async submitOnboarding(data: IBackendOnboardingData): Promise<ApiResponse> {
+    try {
+      const response = await callBackendApi({
+        method: "POST",
+        endpoint: BackendApiEndpoint.USERS_ONBOARDING,
+        data,
+      });
 
-            if (!response.success) {
-                return buildApiResponse({ success: false, error: response.error || "Failed to submit onboarding" });
-            }
+      if (!response.success) {
+        return buildApiResponse({
+          success: false,
+          error: response.error || "Failed to submit onboarding",
+        });
+      }
 
-            return buildApiResponse({ success: true, message: "Onboarding completed successfully" });
-
-        } catch (error) {
-            console.error("Onboarding service error:", error);
-            return buildApiResponse({ 
-                success: false, 
-                error: error instanceof Error ? error.message : "Network error. Please try again." 
-            });
-        }
+      return buildApiResponse({
+        success: true,
+        message: "Onboarding completed successfully",
+      });
+    } catch (error) {
+      console.error("Onboarding service error:", error);
+      return buildApiResponse({
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Network error. Please try again.",
+      });
     }
+  }
 }

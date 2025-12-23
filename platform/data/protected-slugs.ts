@@ -1,5 +1,1 @@
-export const dashboardProtectedSlugs: string[] = [
-    "/dashboard",
-];
-
-
+export const dashboardProtectedSlugs: string[] = ["/dashboard"];
