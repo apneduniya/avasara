@@ -15,6 +15,10 @@
         {
             "label": "Free stuff",
             "href": "/free-stuff"
+        },
+        {
+            "label": "Privacy Policy",
+            "href": "/privacy-policy.pdf"
         }
     ],
     "connectLinks": [
