@@ -15,10 +15,6 @@
         {
             "label": "Free stuff",
             "href": "/free-stuff"
-        },
-        {
-            "label": "Privacy Policy",
-            "href": "/privacy-policy.pdf"
         }
     ],
     "connectLinks": [
@@ -38,11 +34,11 @@
     "aboutLinks": [
         {
             "label": "Privacy Policy",
-            "href": "/privacy-policy.pdf"
+            "href": "/privacy-policy"
         },
         {
             "label": "Terms & Conditions",
-            "href": "/terms-and-conditions.pdf"
+            "href": "/terms-and-conditions"
         }
     ],
     "dashboardLinks": [

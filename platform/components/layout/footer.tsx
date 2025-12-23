@@ -62,8 +62,6 @@ export default function Footer() {
                                 <li key={index}>
                                     <Link
                                         href={link.href}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
                                         className="text-gray-600 hover:text-blue-primary text-sm transition-colors"
                                     >
                                         {link.label}
