@@ -7,10 +7,10 @@ import { IPlatformLogo } from "@/types/common";
 
 
 interface IphoneNotificationProps {
-    title: string;
-    description: string;
+    title?: string;
+    description?: string;
     platform: IPlatformLogo;
-    timestamp: Date;
+    timestamp?: Date;
     className?: string;
     titleClassName?: string;
     descriptionClassName?: string;
@@ -18,7 +18,7 @@ interface IphoneNotificationProps {
 }
 
 
-export default function IphoneNotification({ title, description, platform, timestamp, className, titleClassName, descriptionClassName, timestampClassName }: IphoneNotificationProps) {
+export default function IphoneNotification({ title = "", description = "", platform, timestamp = new Date(), className, titleClassName, descriptionClassName, timestampClassName }: IphoneNotificationProps) {
     return (
         <>
             <div className={cn("md:w-[411px] w-[340px] rounded-2xl h-fit flex gap-2 p-2 pr-3 bg-white/80 backdrop-blur-xl", className)}>
@@ -40,10 +40,10 @@ export default function IphoneNotification({ title, description, platform, times
                 </div>
                 <div className="flex flex-col w-9/10 h-full">
                     <div className="flex justify-between">
-                        <p className={cn("md:text-sm text-xs font-semibold font-open-sans text-[#222222]", titleClassName)}>{truncateString(title, 26)}</p>
+                        <p className={cn("md:text-sm text-xs font-semibold font-open-sans text-[#222222] truncate max-w-[200px]", titleClassName)}>{title}</p>
                         <p className={cn("md:text-sm text-xs font-open-sans text-[#3F3F3F]", timestampClassName)}>{relativeTimeString(timestamp)}</p>
                     </div>
-                    <p className={cn("md:text-sm text-xs font-open-sans text-[#3F3F3F]", descriptionClassName)}>{truncateString(description, 38)}</p>
+                    <p className={cn("md:text-sm text-xs font-open-sans text-[#3F3F3F] truncate max-w-[240px]", descriptionClassName)}>{description}</p>
                 </div>
             </div>
         </>
