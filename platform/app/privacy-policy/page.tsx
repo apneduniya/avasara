@@ -1,9 +1,9 @@
-import type { Metadata } from "next";
+import { constructMetaData } from "@/utils/create-metadata";
 
-export const metadata: Metadata = {
+export const metadata = constructMetaData({
   title: "Privacy Policy | Avasara",
   description: "Privacy Policy for Avasara - Opportunity aggregation platform",
-};
+});
 
 export default function PrivacyPolicy() {
   return (
