@@ -2,7 +2,7 @@
     "x": {
         "name": "twitter",
         "logo": "/assets/logo/platform/x.webp",
-        "description": "A social media platform"
+        "description": "A social media platform for sharing your ideas and thoughts."
     },
     "telegram": {
         "name": "telegram",
@@ -15,8 +15,18 @@
         "description": "Email is a digital communication method."
     },
     "superteam": {
-        "name": "superteam-earn",
+        "name": "earn",
         "logo": "/assets/logo/platform/superteam-earn.svg",
-        "description": "A Web3 platform for crypto gigs and bounties"
+        "description": "A web3 platform for crypto gigs and bounties."
+    },
+    "karmahq": {
+        "name": "karmahq",
+        "logo": "/assets/logo/platform/karmahq.webp",
+        "description": "A platform for funding and building reputation."
+    },
+    "luma": {
+        "name": "luma",
+        "logo": "/assets/logo/platform/luma.webp",
+        "description": "Find popular upcoming tech, crypto, wellness, and social events around you."
     }
 }

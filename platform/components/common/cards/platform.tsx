@@ -10,7 +10,7 @@ export default function PlatformCard({ platform }: { platform: IPlatformLogo }) 
                     <Image className="rounded xs:w-[24px] w-[20px] xs:h-[24px] h-[20px]" src={platform.logo} alt={platform.name} width={24} height={24} />
                     <h1 className="xs:text-base text-sm leading-6 text-[#0c1937] font-bold capitalize">{platform.name}</h1>
                 </div>
-                <p className="xs:text-base text-sm text-[#6d6d6d] leading-6">{platform.description}</p>
+                <p className="xs:text-base text-sm text-[#6d6d6d] leading-6 max-w-[306px]">{platform.description}</p>
             </div>
         </>
     )

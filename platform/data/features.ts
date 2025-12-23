@@ -41,11 +41,9 @@ export const featuresData: IFeatureCard[] = [
 
 export const availablePlatformsMarqueeData: IPlatformLogo[] = [
     platformLogoData.x,
-    platformLogoData.x,
-    platformLogoData.x,
-    platformLogoData.x,
-    platformLogoData.x,
-    platformLogoData.x,
+    platformLogoData.superteam,
+    platformLogoData.karmahq,
+    platformLogoData.luma,
     platformLogoData.x,
     platformLogoData.x,
     platformLogoData.x,
