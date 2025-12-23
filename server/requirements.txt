@@ -609,7 +609,7 @@ urllib3==2.5.0
     #   kubernetes
     #   requests
     #   sentry-sdk
-uv==0.8.17
+uv==0.9.6
     # via crewai
 uvicorn==0.35.0
     # via
