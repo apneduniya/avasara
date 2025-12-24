@@ -5,8 +5,8 @@ const config = {
   user: "doadmin",
   password: process.env.PG_PASSWORD || "",
   host: "db-postgresql-nyc3-71827-do-user-30928862-0.i.db.ondigitalocean.com",
-  port: 25060,
-  database: "defaultdb",
+  port: 25061,
+  database: "avasara-pool",
   ssl: {
     rejectUnauthorized: true,
     ca: process.env.PG_CA || ``,
