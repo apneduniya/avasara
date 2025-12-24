@@ -248,7 +248,7 @@ langchain-core==0.3.81
     #   langchain-text-splitters
 langchain-openai==0.3.33
     # via server (pyproject.toml)
-langchain-text-splitters==0.3.11
+langchain-text-splitters==1.1.0
     # via langchain
 langsmith==0.4.28
     # via
