@@ -11,6 +11,7 @@ from app.utils.scrape_do import ScrapeDoAPIService
 from app.service.core.resource_hub import ResourceHub
 from app.service.platforms.superteam.routes import SuperteamAPIRoutes
 from app.repository.opportunity import OpportunityRepository
+from app.utils.scraping_ant import ScrapingAntAPIService
 
 
 class SuperteamBountyListingResourceHub(ResourceHub):
@@ -20,7 +21,7 @@ class SuperteamBountyListingResourceHub(ResourceHub):
     """
     
     def __init__(self):
-        self.api = ScrapeDoAPIService(
+        self.api = ScrapingAntAPIService(
             service_name="superteam_bounty_listing",
             base_url=SuperteamAPIRoutes.BASE,
             max_requests_per_minute=60,  # Reasonable rate limit (we control timing manually)
