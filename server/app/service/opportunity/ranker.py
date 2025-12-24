@@ -8,22 +8,24 @@ from app.schemas.opportunity import OpportunitySchema
 
 class OpportunityRanker:
     """
-    Production-grade opportunity ranking system for personalized recommendations.
+    Opportunity ranking system for personalized recommendations.
     
     Scoring Factors:
-    1. Skill Match (40%) - How well user skills align with opportunity requirements
-    2. Freshness (15%) - Newer opportunities ranked higher
-    3. Deadline Urgency (15%) - Opportunities expiring soon get priority
-    4. Quality Signals (20%) - Featured, verified, exclusive opportunities
+    1. Skill Match (38%) - How well user skills align with opportunity requirements
+    2. Freshness (14%) - Newer opportunities ranked higher
+    3. Deadline Urgency (14%) - Opportunities expiring soon get priority
+    4. Quality Signals (19%) - Featured, verified, exclusive opportunities
     5. Reward Value (10%) - Normalized reward amount consideration
+    6. Company Logo (5%) - Opportunities with company logos get slight boost
     """
     
     # Scoring weights (must sum to 1.0)
-    WEIGHT_SKILL_MATCH = 0.40
-    WEIGHT_FRESHNESS = 0.15
-    WEIGHT_DEADLINE = 0.15
-    WEIGHT_QUALITY = 0.20
+    WEIGHT_SKILL_MATCH = 0.38
+    WEIGHT_FRESHNESS = 0.14
+    WEIGHT_DEADLINE = 0.14
+    WEIGHT_QUALITY = 0.19
     WEIGHT_REWARD = 0.10
+    WEIGHT_COMPANY_LOGO = 0.05
     
     # Quality signal multipliers
     BOOST_FEATURED = 1.5
@@ -35,7 +37,8 @@ class OpportunityRanker:
         logger.debug(
             f"Scoring weights - Skill: {self.WEIGHT_SKILL_MATCH}, "
             f"Freshness: {self.WEIGHT_FRESHNESS}, Deadline: {self.WEIGHT_DEADLINE}, "
-            f"Quality: {self.WEIGHT_QUALITY}, Reward: {self.WEIGHT_REWARD}"
+            f"Quality: {self.WEIGHT_QUALITY}, Reward: {self.WEIGHT_REWARD}, "
+            f"Logo: {self.WEIGHT_COMPANY_LOGO}"
         )
     
     def rank_opportunities(
@@ -140,20 +143,24 @@ class OpportunityRanker:
             reward_stats
         )
         
+        # 6. Company Logo Score (5%)
+        logo_score = self._calculate_company_logo_score(opportunity.company_logo)
+        
         # Weighted combination
         total_score = (
             self.WEIGHT_SKILL_MATCH * skill_score +
             self.WEIGHT_FRESHNESS * freshness_score +
             self.WEIGHT_DEADLINE * deadline_score +
             self.WEIGHT_QUALITY * quality_score +
-            self.WEIGHT_REWARD * reward_score
+            self.WEIGHT_REWARD * reward_score +
+            self.WEIGHT_COMPANY_LOGO * logo_score
         )
         
         logger.debug(
             f"Score breakdown for '{opportunity.title[:30]}...' - "
             f"Skill: {skill_score:.2f}, Fresh: {freshness_score:.2f}, "
             f"Deadline: {deadline_score:.2f}, Quality: {quality_score:.2f}, "
-            f"Reward: {reward_score:.2f}, Total: {total_score:.3f}"
+            f"Reward: {reward_score:.2f}, Logo: {logo_score:.2f}, Total: {total_score:.3f}"
         )
         
         return total_score
@@ -344,6 +351,26 @@ class OpportunityRanker:
         except Exception as e:
             logger.warning(f"Error calculating reward score: {e}")
             return 0.5
+    
+    def _calculate_company_logo_score(self, company_logo: Optional[str]) -> float:
+        """
+        Calculate company logo score.
+        
+        Opportunities with company logos get a boost as they indicate
+        more professional/complete listings.
+        
+        Args:
+            company_logo: Company logo URL or None
+            
+        Returns:
+            Score: 1.0 if logo exists, 0.0 if not
+        """
+        if company_logo and company_logo.strip():
+            # Logo exists and is not empty
+            return 1.0
+        else:
+            # No logo - neutral/low score
+            return 0.0
     
     def _calculate_reward_statistics(
         self,

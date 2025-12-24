@@ -26,17 +26,18 @@ This document describes the production-grade personalization system for the "For
 
 ### Scoring Factors
 
-The ranker uses **5 weighted factors** to calculate relevance scores:
+The ranker uses **6 weighted factors** to calculate relevance scores:
 
 | Factor | Weight | Description |
 |--------|--------|-------------|
-| **Skill Match** | 40% | How well user skills align with opportunity requirements |
-| **Freshness** | 15% | Newer opportunities ranked higher |
-| **Deadline Urgency** | 15% | Opportunities expiring soon get priority |
-| **Quality Signals** | 20% | Featured, verified, exclusive opportunities |
+| **Skill Match** | 38% | How well user skills align with opportunity requirements |
+| **Freshness** | 14% | Newer opportunities ranked higher |
+| **Deadline Urgency** | 14% | Opportunities expiring soon get priority |
+| **Quality Signals** | 19% | Featured, verified, exclusive opportunities |
 | **Reward Value** | 10% | Normalized reward amount consideration |
+| **Company Logo** | 5% | Opportunities with company logos get slight boost |
 
-### 1. Skill Match Score (40%)
+### 1. Skill Match Score (38%)
 
 Most important factor. Considers:
 
@@ -57,7 +58,7 @@ skill_score = (0.6 × coverage) + (0.3 × utilization) + (0.1 × match_bonus)
 - Coverage: 67%, Utilization: 50%
 - Score: ~0.71
 
-### 2. Freshness Score (15%)
+### 2. Freshness Score (14%)
 
 Uses **exponential decay** with 7-day half-life:
 
@@ -68,7 +69,7 @@ Uses **exponential decay** with 7-day half-life:
 
 Ensures users see new opportunities first, while not completely ignoring older relevant ones.
 
-### 3. Deadline Urgency Score (15%)
+### 3. Deadline Urgency Score (14%)
 
 Time-sensitive opportunities get priority:
 
@@ -81,7 +82,7 @@ Time-sensitive opportunities get priority:
 | 30+ days | Baseline | 0.30 |
 | No deadline | Neutral | 0.50 |
 
-### 4. Quality Signal Score (20%)
+### 4. Quality Signal Score (19%)
 
 Multiplicative boosts for quality indicators:
 
@@ -109,6 +110,15 @@ Uses **statistical normalization** with logarithmic scaling:
 3. Calculate z-score
 4. Convert to 0-1 range using sigmoid function
 
+### 6. Company Logo Score (5%)
+
+Simple binary scoring that boosts opportunities with company logos:
+
+- **Has logo**: 1.0 (full boost)
+- **No logo**: 0.0 (no boost)
+
+This factor rewards more professional/complete listings. Opportunities with company logos indicate better data quality and more established organizations, making them slightly more trustworthy and appealing to users.
+
 ## Configuration
 
 ### Tuning Weights
@@ -118,11 +128,12 @@ To adjust factor importance, modify constants in `OpportunityRanker`:
 ```python
 # In app/service/opportunity/ranker.py
 
-WEIGHT_SKILL_MATCH = 0.40  # 40% - Most important
-WEIGHT_FRESHNESS = 0.15    # 15%
-WEIGHT_DEADLINE = 0.15     # 15%
-WEIGHT_QUALITY = 0.20      # 20%
+WEIGHT_SKILL_MATCH = 0.38  # 38% - Most important
+WEIGHT_FRESHNESS = 0.14    # 14%
+WEIGHT_DEADLINE = 0.14     # 14%
+WEIGHT_QUALITY = 0.19      # 19%
 WEIGHT_REWARD = 0.10       # 10%
+WEIGHT_COMPANY_LOGO = 0.05  # 5% - Company logo boost
 ```
 
 **Requirements:**
@@ -245,7 +256,7 @@ logger.debug(
     f"Score breakdown for '{opportunity.title[:30]}...' - "
     f"Skill: {skill_score:.2f}, Fresh: {freshness_score:.2f}, "
     f"Deadline: {deadline_score:.2f}, Quality: {quality_score:.2f}, "
-    f"Reward: {reward_score:.2f}, Total: {total_score:.3f}"
+    f"Reward: {reward_score:.2f}, Logo: {logo_score:.2f}, Total: {total_score:.3f}"
 )
 ```
 
@@ -258,9 +269,9 @@ To optimize the algorithm further:
 ### Test 1: Weight Adjustments
 - **Hypothesis**: Increasing skill weight improves relevance
 - **Variants**:
-  - Control: Current weights (40/15/15/20/10)
-  - Variant A: Skill-heavy (50/10/10/20/10)
-  - Variant B: Balanced (35/20/15/20/10)
+  - Control: Current weights (38/14/14/19/10/5)
+  - Variant A: Skill-heavy (45/12/12/18/8/5)
+  - Variant B: Balanced (35/15/15/20/10/5)
 - **Metrics**: CTR, application rate, user satisfaction
 
 ### Test 2: Freshness Decay Rate
@@ -362,7 +373,7 @@ To optimize the algorithm further:
 
 This personalization system provides:
 
-✅ **Multi-factor relevance scoring** - Considers skills, freshness, urgency, quality, reward  
+✅ **Multi-factor relevance scoring** - Considers skills, freshness, urgency, quality, reward, and company logo  
 ✅ **Production-ready** - Comprehensive error handling and logging  
 ✅ **Performant** - O(n log n) complexity with async operations  
 ✅ **Tunable** - Easy to adjust weights and parameters  
