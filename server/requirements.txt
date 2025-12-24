@@ -151,7 +151,7 @@ googleapis-common-protos==1.70.0
     # via
     #   opentelemetry-exporter-otlp-proto-grpc
     #   opentelemetry-exporter-otlp-proto-http
-greenlet==3.2.4
+greenlet==3.3.0
     # via server (pyproject.toml)
 grpcio==1.75.0
     # via
