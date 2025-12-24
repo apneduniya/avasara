@@ -6,7 +6,7 @@ from fastapi_restful.cbv import cbv
 
 from app.core.logging import logger
 from app.config.settings import config
-from app.repository.core.session import check_database_connection
+from app.repository.core.session import check_database_connection, get_pool_status
 from app.schemas.status import StatusSchema
 from app.types.base import BackendAPIResponse
 
@@ -39,9 +39,13 @@ class StatusController:
             logger.debug("Checking database connection...")
             db_available = await check_database_connection()
             
+            # Get connection pool status
+            pool_status = await get_pool_status()
+            
             database_status = {
                 "connected": db_available,
-                "status": "healthy" if db_available else "unhealthy"
+                "status": "healthy" if db_available else "unhealthy",
+                "pool": pool_status
             }
             
             # Check scheduler status if enabled

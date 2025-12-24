@@ -22,9 +22,17 @@ engine = create_async_engine(
     async_url,
     pool_pre_ping=True,
     poolclass=AsyncAdaptedQueuePool,
-    pool_size=10,        # Increased from 5 for concurrent resource hubs (Karma, Superteam, Luma)
-    max_overflow=20,     # Increased from 10 for peak load handling
+    pool_size=5,         # Base pool size - conservative to avoid exhausting PostgreSQL connections
+    max_overflow=10,     # Additional connections for burst capacity (total max: 15)
     pool_recycle=3600,   # Recycle connections every hour to prevent stale connections
+    pool_timeout=30,     # Wait up to 30 seconds for a connection from the pool
+    connect_args={
+        "server_settings": {
+            "application_name": "avasara_server",
+        },
+        "command_timeout": 60,  # Connection timeout in seconds
+    },
+    echo=False,  # Set to True for SQL query logging (useful for debugging)
 )
 sessionmaker = async_sessionmaker(
     bind=engine,
@@ -40,16 +48,49 @@ async def get_db_session() -> AsyncSession:  # type: ignore
     try:
         yield session
         await session.commit()
-    except Exception:
+    except Exception as e:
         await session.rollback()
+        # Log connection pool errors specifically
+        if "TooManyConnections" in str(e) or "connection" in str(e).lower():
+            pool = engine.pool
+            logger.error(
+                f"❌ Connection Pool Error | "
+                f"Pool size: {pool.size()}, Checked out: {pool.checkedout()}, "
+                f"Overflow: {pool.overflow()}, Error: {str(e)[:200]}"
+            )
         raise
     finally:
         await session.close()
 
 
+async def get_pool_status() -> dict:
+    """
+    Get current connection pool status for monitoring.
+    
+    Returns:
+        dict: Pool status information including size, checked out, and overflow connections
+    """
+    pool = engine.pool
+    max_overflow = getattr(pool, '_max_overflow', 10)  # Default to 10 if not accessible
+    return {
+        "pool_size": pool.size(),
+        "checked_out": pool.checkedout(),
+        "overflow": pool.overflow(),
+        "max_overflow": max_overflow,
+        "pool_max_size": pool.size() + max_overflow,
+    }
+
+
 async def shutdown() -> None:
+    """Shutdown the database engine and close all connections."""
     if engine is not None:
+        pool_status = await get_pool_status()
+        logger.info(
+            f"Shutting down database engine | "
+            f"Pool status: {pool_status}"
+        )
         await engine.dispose()
+        logger.info("Database engine shutdown complete")
 
 
 async def check_database_connection() -> bool:
@@ -62,8 +103,21 @@ async def check_database_connection() -> bool:
     try:
         async with engine.begin() as conn:
             await conn.execute(text("SELECT 1"))
+        
+        # Log pool status for monitoring
+        pool = engine.pool
+        logger.debug(
+            f"Database connection pool status | "
+            f"Size: {pool.size()}, Checked out: {pool.checkedout()}, "
+            f"Overflow: {pool.overflow()}"
+        )
         logger.info("Database connection check successful")
         return True
     except Exception as e:
-        logger.error(f"Database connection check failed: {e}")
+        pool = engine.pool
+        logger.error(
+            f"Database connection check failed | "
+            f"Pool size: {pool.size()}, Checked out: {pool.checkedout()}, "
+            f"Overflow: {pool.overflow()}, Error: {e}"
+        )
         return False
