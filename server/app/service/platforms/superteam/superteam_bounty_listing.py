@@ -40,7 +40,7 @@ class SuperteamBountyListingResourceHub(ResourceHub):
 
     @property
     def interval_time(self) -> int:
-        return 60 * 60 * 2  # 2 hours - less frequent fetching to avoid rate limits
+        return 60 * 60 * 12  # 12 hours - less frequent fetching to avoid rate limits
 
     def fetch(self) -> t.List[t.Dict]:
         start_time = time.time()
