@@ -10,6 +10,11 @@ from app.service.core.resource_hub import ResourceHub
 from app.service.opportunity.data import OpportunityService
 from app.service.opportunity.matcher import OpportunityMatcher
 from app.utils.telegram_publisher import TelegramPublisher
+from app.utils.sentry import (
+    get_monitor_slug,
+    start_sentry_checkin,
+    report_sentry_checkin,
+)
 
 
 opportunity_matcher = OpportunityMatcher()
@@ -23,14 +28,19 @@ async def create_resource_hub_background_job(resource_hub_class: t.Type[Resource
     Args:
         resource_hub_class (Type[ResourceHub]): The resource hub class to process
     """
+    # Initialize hub instance
+    hub = resource_hub_class()
+    monitor_slug = get_monitor_slug(resource_hub_class)
+    
+    # Sentry cron monitoring (only in production)
+    check_in_id = start_sentry_checkin(monitor_slug, hub.interval_time)
+    
     logger.info(
         f"▶️  Job Started | Hub: {resource_hub_class.__name__} | "
         f"Action: Fetch → Filter → Transform → Process"
     )
     
     try:
-        # Initialize services
-        hub = resource_hub_class()
 
         # Fetch and generate opportunities - remove existing opportunities from the list.
         hub.fetch()
@@ -54,6 +64,8 @@ async def create_resource_hub_background_job(resource_hub_class: t.Type[Resource
                 f"⚠️  No Opportunities | Hub: {resource_hub_class.__name__} | "
                 f"Status: Job complete (nothing to save)"
             )
+            # Report success to Sentry (no opportunities is a valid completion)
+            report_sentry_checkin(check_in_id, monitor_slug, "ok")
             return
         
         logger.info(
@@ -70,6 +82,8 @@ async def create_resource_hub_background_job(resource_hub_class: t.Type[Resource
                 f"Lost: {len(opportunities)} opportunities | Error: {str(db_error)[:200]} | "
                 f"Action: Check database connection"
             )
+            # Report error to Sentry
+            report_sentry_checkin(check_in_id, monitor_slug, "error")
             return  # Exit early if we can't save to database
 
         # Process each opportunity
@@ -115,15 +129,26 @@ async def create_resource_hub_background_job(resource_hub_class: t.Type[Resource
             f"Processed: {len(opportunities)} opportunities | Status: Success"
         )
         
+        # Report success to Sentry
+        report_sentry_checkin(check_in_id, monitor_slug, "ok")
+        
     except (OperationalError, OSError) as db_error:
         logger.error(
             f"❌ Job Failed (Database) | Hub: {resource_hub_class.__name__} | "
             f"Error: {str(db_error)[:200]} | Retry: Next scheduled run"
         )
+        
+        # Report error to Sentry
+        report_sentry_checkin(check_in_id, monitor_slug, "error")
+        
         # Don't re-raise database connection errors - let the scheduler retry on next run
     except Exception as e:
         logger.error(
             f"❌ Job Failed | Hub: {resource_hub_class.__name__} | "
             f"Error: {str(e)[:300]}"
         )
+        
+        # Report error to Sentry
+        report_sentry_checkin(check_in_id, monitor_slug, "error")
+        
         raise  # Re-raise other exceptions 
