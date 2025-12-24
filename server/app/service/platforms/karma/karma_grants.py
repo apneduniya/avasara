@@ -129,8 +129,26 @@ class KarmaGrantsResourceHub(ResourceHub):
                     tasks = [fetch_page_async(page_num) for page_num in pages_to_fetch]
                     return await asyncio.gather(*tasks, return_exceptions=False)
                 
-                # Run parallel fetching
-                page_results = asyncio.run(fetch_all_pages())
+                # Run parallel fetching - handle both sync and async contexts
+                try:
+                    # Check if we're in an async context (event loop already running)
+                    loop = asyncio.get_running_loop()
+                    # If there's a running loop, create a new one in a thread
+                    import concurrent.futures
+                    def run_in_thread():
+                        new_loop = asyncio.new_event_loop()
+                        asyncio.set_event_loop(new_loop)
+                        try:
+                            return new_loop.run_until_complete(fetch_all_pages())
+                        finally:
+                            new_loop.close()
+                    
+                    with concurrent.futures.ThreadPoolExecutor() as executor:
+                        future = executor.submit(run_in_thread)
+                        page_results = future.result()
+                except RuntimeError:
+                    # No running loop, safe to use asyncio.run()
+                    page_results = asyncio.run(fetch_all_pages())
                 
                 # Process results
                 successful_pages = 0
