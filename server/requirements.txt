@@ -563,7 +563,7 @@ traitlets==5.14.3
     # via
     #   ipython
     #   matplotlib-inline
-typer==0.17.4
+typer==0.20.1
     # via
     #   chromadb
     #   instructor
