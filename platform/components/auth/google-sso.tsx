@@ -29,6 +29,8 @@ export default function GoogleSSO({
         callbackURL: callbackURL,
       });
 
+      // Better-auth automatically uses redirects on mobile browsers
+      // iOS Safari blocks pop-ups, so redirect mode is used automatically
       await authClient.signIn.social({
         provider: "google",
         callbackURL: callbackURL,
