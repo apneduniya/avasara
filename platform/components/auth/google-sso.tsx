@@ -33,7 +33,6 @@ export default function GoogleSSO({
       await authClient.signIn.social({
         provider: "google",
         callbackURL: callbackURL,
-        redirect: true, // Explicitly force redirect (not popup)
       });
     } catch (error) {
       // Surfaceably log; UI is minimal by design
