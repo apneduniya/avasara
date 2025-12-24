@@ -42,6 +42,10 @@ export const auth = betterAuth({
   database: new Pool({
     ...config,
   }),
+  baseURL: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
+  trustedOrigins: [
+    process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
+  ],
   socialProviders: {
     google: {
       accessType: "offline",
@@ -49,5 +53,23 @@ export const auth = betterAuth({
       clientId: process.env.GOOGLE_CLIENT_ID as string,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
     },
+  },
+  session: {
+    cookieCache: {
+      enabled: true,
+      maxAge: 5 * 60, // 5 minutes 
+    },
+    expiresIn: 60 * 60 * 24 * 7 * 4,
+    updateAge: 60 * 60 * 24 * 7, 
+  },
+  advanced: {
+    cookiePrefix: "better-auth",
+    crossSubDomainCookies: {
+      enabled: false, // Disable cross-subdomain cookies to prevent security issues
+    },
+  },
+  rateLimit: {
+    window: 60,
+    max: 10,
   },
 });
