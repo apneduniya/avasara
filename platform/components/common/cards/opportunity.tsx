@@ -17,6 +17,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import useMediaQuery from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import posthog from "posthog-js";
+import { useState } from "react";
+import { toast } from "sonner";
 
 export default function OpportunityCard({
   opportunity,
@@ -88,7 +90,7 @@ export default function OpportunityCard({
               </Link>
               {isMobile && (
                 <div className="flex flex-row gap-1">
-                  <ThreeDotsMenu />
+                  {/* <ThreeDotsMenu /> */}
                   <LikeDislikeButtons opportunity={opportunity} />
                 </div>
               )}
@@ -115,7 +117,7 @@ export default function OpportunityCard({
               {opportunity.formatted_reward_amount}
             </span>
             <div className="w-fit flex flex-row gap-1">
-              <ThreeDotsMenu />
+              {/* <ThreeDotsMenu /> */}
               <LikeDislikeButtons opportunity={opportunity} />
             </div>
           </div>
@@ -184,22 +186,34 @@ function ThreeDotsMenu() {
 }
 
 function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
+  const [hasInteracted, setHasInteracted] = useState(false);
+
   const handleLike = () => {
+    setHasInteracted(true);
+    if (hasInteracted) return;
+
     posthog.capture("opportunity_liked", {
       opportunity_id: opportunity.id,
       opportunity_title: opportunity.title,
       company_name: opportunity.company_name,
       opportunity_type: opportunity.opportunity_type,
     });
+
+    toast.success("You liked this opportunity!");
   };
 
   const handleDislike = () => {
+    setHasInteracted(true);
+    if (hasInteracted) return;
+
     posthog.capture("opportunity_disliked", {
       opportunity_id: opportunity.id,
       opportunity_title: opportunity.title,
       company_name: opportunity.company_name,
       opportunity_type: opportunity.opportunity_type,
     });
+
+    toast.info("We will consider your feedback :)");
   };
 
   return (
@@ -207,15 +221,17 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
       <div className="flex flex-row items-center gap-3.5 pl-3.5 bg-[#F0F0F0] rounded-2xl hover:bg-[#E0E0E0] transition-colors cursor-pointer relative z-10 [&:has(button:hover)]:bg-[#F0F0F0]">
         <button
           onClick={handleDislike}
-          className="cursor-pointer relative z-10"
+          disabled={hasInteracted}
+          className="cursor-pointer relative z-10 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          <ThumbsDownIcon className="w-4 h-4 text-black" />
+          <ThumbsDownIcon className="w-4 h-4 text-black disabled:text-gray-300" />
         </button>
         <button
           onClick={handleLike}
-          className="cursor-pointer p-2 rounded-full h-8 w-8 bg-black text-white flex items-center justify-center hover:bg-black/90 transition-colors active:scale-95 relative z-20"
+          disabled={hasInteracted}
+          className="cursor-pointer p-2 rounded-full h-8 w-8 bg-black text-white flex items-center justify-center hover:bg-black/90 transition-colors active:scale-95 relative z-20 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          <ThumbsUpIcon className="w-4 h-4 text-white" />
+          <ThumbsUpIcon className="w-4 h-4 text-white disabled:text-gray-300" />
         </button>
       </div>
     </>
