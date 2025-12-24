@@ -44,8 +44,4 @@ export const auth = betterAuth({
       enabled: false, // Disable cross-subdomain cookies to prevent security issues
     },
   },
-  rateLimit: {
-    window: 60,
-    max: 10,
-  },
 });
