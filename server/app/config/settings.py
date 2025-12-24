@@ -75,6 +75,9 @@ class Config(BaseSettings):
 
     # Scrape.do Configuration
     SCRAPE_DO_TOKEN: str = ""
+    
+    # ScrapingAnt Configuration
+    SCRAPINGANT_API_KEY: str = ""
 
     # Currency Conversion Configuration
     CURRENCY_API_PRIMARY_URL: str = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies"
