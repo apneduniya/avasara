@@ -5,9 +5,10 @@
  * @returns The truncated string
  */
 export default function truncateString(
-  str: string,
+  str: string | null | undefined,
   maxLength: number = 100,
 ): string {
+  if (!str) return "";
   if (str.length <= maxLength) return str;
   let truncated = str.slice(0, maxLength);
   if (truncated.endsWith(" ")) {

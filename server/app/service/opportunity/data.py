@@ -6,6 +6,7 @@ from app.repository.opportunity import OpportunityRepository
 from app.core.logging import logger
 from app.utils.currency_converter import CurrencyConverter
 from app.utils.currency_formatter import CurrencyFormatter
+from app.service.opportunity.ranker import OpportunityRanker
 
 
 class OpportunityService:
@@ -15,7 +16,8 @@ class OpportunityService:
 
     def __init__(self):
         self.opportunity_repository = OpportunityRepository()
-        logger.debug("Initialized OpportunityService")
+        self.ranker = OpportunityRanker()
+        logger.debug("Initialized OpportunityService with OpportunityRanker")
 
     async def save(self, opportunity: OpportunitySchema):
         """
@@ -215,6 +217,14 @@ class OpportunityService:
             
             total_pages = (total_count + pageable.size - 1) // pageable.size
             logger.info(f"OpportunityService: Found {len(opportunities_schema_list)} opportunities matching user skills out of {total_count} total")
+            
+            # Rank opportunities by relevance (before currency conversion for accurate reward scoring)
+            logger.info("Applying personalization ranking algorithm")
+            opportunities_schema_list = self.ranker.rank_opportunities(
+                opportunities_schema_list,
+                user_skills
+            )
+            logger.info(f"Ranking complete - opportunities sorted by relevance")
             
             # Convert and format currency amounts
             opportunities_schema_list = await self._convert_and_format_opportunities(

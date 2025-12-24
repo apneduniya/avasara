@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useOpportunitiesForYou } from "@/hooks/use-opportunities";
 import Loading from "@/components/common/loading";
@@ -8,6 +8,8 @@ import OpportunityCard from "@/components/common/cards/opportunity";
 import { OpportunityTypeFilter } from "@/types/opportunities";
 import MicroCopy from "@/components/common/micro-copy";
 import posthog from "posthog-js";
+import TransparentButton from "@/components/common/buttons/transparent";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
 interface DashboardOpportunitiesProps {
   type?: OpportunityTypeFilter;
@@ -19,14 +21,30 @@ export default function DashboardOpportunities({
   heading,
 }: DashboardOpportunitiesProps) {
   const { userId, isLoading: isAuthLoading } = useAuth();
+  const [currentPage, setCurrentPage] = useState(1);
   const {
     opportunities,
+    pagination,
     isLoading: isOpportunitiesLoading,
     error,
-  } = useOpportunitiesForYou(userId!, { type });
+    hasNextPage,
+  } = useOpportunitiesForYou(userId!, { type, page: currentPage });
 
   const sessionStartRef = useRef<number>(Date.now());
   const opportunitiesViewedRef = useRef<Set<string>>(new Set());
+
+  // Reset to page 1 when type changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [type]);
+
+  // Scroll to top when page changes
+  useEffect(() => {
+    const section = document.getElementById("dashboard-opportunities");
+    if (section) {
+      section.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [currentPage]);
 
   // Track dashboard section view
   useEffect(() => {
@@ -34,9 +52,10 @@ export default function DashboardOpportunities({
       posthog.capture("dashboard_section_viewed", {
         section: type || "for-you",
         opportunities_count: opportunities.length,
+        page: currentPage,
       });
     }
-  }, [type, isAuthLoading, isOpportunitiesLoading, opportunities.length]);
+  }, [type, isAuthLoading, isOpportunitiesLoading, opportunities.length, currentPage]);
 
   // Track errors
   useEffect(() => {
@@ -64,7 +83,7 @@ export default function DashboardOpportunities({
 
   if (isAuthLoading || isOpportunitiesLoading)
     return (
-      <div className="flex-1 flex items-center justify-center">
+      <div className="flex-1 flex items-center justify-center max-h-dvh">
         <Loading
           description="Finding personalized opportunities just for you"
           className="!relative"
@@ -99,6 +118,52 @@ export default function DashboardOpportunities({
             <OpportunityCard key={opportunity.id} opportunity={opportunity} />
           ))}
         </div>
+
+        {pagination && pagination.totalPages && pagination.totalPages > 1 && (
+          <div className="w-full flex items-center justify-center py-6">
+            <div className="w-full flex items-center justify-around gap-2">
+              {/** Previous Button */}
+              <TransparentButton
+                onClick={() => {
+                  if (currentPage > 1) {
+                    setCurrentPage((prev) => prev - 1);
+                  }
+                }}
+                className={
+                  currentPage === 1
+                    ? "opacity-50 cursor-not-allowed"
+                    : ""
+                }
+              >
+                <ChevronLeftIcon className="w-3 h-3 md:w-4 md:h-4" />
+                <span className="text-center text-xs md:text-sm">Previous</span>
+              </TransparentButton>
+
+              {/** Page Number */}
+              <div className="text-center text-xs md:text-sm text-gray-600">
+                Page {pagination.currentPage} of {pagination.totalPages} (
+                {pagination.totalCount} total)
+              </div>
+
+              {/** Next Button */}
+              <TransparentButton
+                onClick={() => {
+                  if (hasNextPage) {
+                    setCurrentPage((prev) => prev + 1);
+                  }
+                }}
+                className={
+                  !hasNextPage
+                    ? "opacity-50 cursor-not-allowed"
+                    : ""
+                }
+              >
+                <span className="text-center text-xs md:text-sm">Next</span>
+                <ChevronRightIcon className="w-3 h-3 md:w-4 md:h-4" />
+              </TransparentButton>
+            </div>
+          </div>
+        )}
       </section>
     </>
   );
