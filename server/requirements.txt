@@ -467,7 +467,7 @@ referencing==0.36.2
     # via
     #   jsonschema
     #   jsonschema-specifications
-regex==2025.9.1
+regex==2025.11.3
     # via
     #   crewai
     #   tiktoken
