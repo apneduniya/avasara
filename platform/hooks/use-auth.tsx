@@ -66,7 +66,8 @@ export function useAuth() {
         // If profile exists, merge it; else provide sensible defaults
         user_id: profileData?.user_id ?? userId,
         full_name: profileData?.full_name ?? (session!.user!.name || ""),
-        location: profileData?.location ?? "",
+        city: profileData?.city ?? undefined,
+        country: profileData?.country ?? undefined,
         professional_status: profileData?.professional_status ?? "other",
         years_of_experience: profileData?.years_of_experience ?? undefined,
         key_skills: profileData?.key_skills ?? [],
@@ -108,7 +109,8 @@ export function useAuth() {
         full_name: user.full_name,
         professional_status: user.professional_status,
         skills: user.key_skills,
-        location: user.location,
+        city: user.city,
+        country: user.country,
         onboarding_completed: user.onboarding_status,
         years_of_experience: user.years_of_experience,
       });

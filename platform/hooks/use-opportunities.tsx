@@ -37,7 +37,10 @@ export function useOpportunitiesForYou(
       return response.data;
     },
     enabled: !!userId,
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: 60_000, // 1 minute (was 5 minutes) - for stale data. When the data is not used for 1 minute, it will be considered stale and a new request will be made.
+    gcTime: 5 * 60_000, // 5 minutes - for garbage collection. When the data is not used for 5 minutes, it will be removed from the cache.
+    refetchOnWindowFocus: false,
+    refetchOnMount: false, // Don't refetch aggressively
     retry: 2,
   });
 

@@ -183,4 +183,114 @@ class OpportunityMatcher:
                 f"Skills: {len(user_skill_map.get(user_scores[0][0].id, []))}"
             )
         
-        return [user for user, _ in user_scores] 
+        return [user for user, _ in user_scores]
+    
+    async def match_opportunity_with_users_and_skills(
+        self,
+        opportunity: OpportunitySchema,
+        min_skill_overlap: int = 1,
+        rank_by_relevance: bool = True
+    ) -> List[Tuple[UserProfileSchema, List[str]]]:
+        """
+        Match an opportunity with capable users and return matched skills for each user.
+        
+        Args:
+            opportunity: The opportunity to match
+            min_skill_overlap: Minimum number of matching skills required (default: 1)
+            rank_by_relevance: If True, rank users by number of matching skills (default: True)
+            
+        Returns:
+            List of tuples (user, matched_skills), optionally ranked by relevance
+        """
+        logger.info(
+            f"Matching opportunity '{opportunity.title}' with users (with skills) "
+            f"(min_overlap: {min_skill_overlap}, ranked: {rank_by_relevance})"
+        )
+        
+        # Validate and normalize key skills
+        validated_key_skills = self._validate_and_normalize_skills(opportunity.key_skills)
+        opportunity.key_skills = validated_key_skills
+        
+        if not validated_key_skills:
+            logger.warning(f"No valid skills for opportunity '{opportunity.title}', returning empty list")
+            return []
+        
+        # Get users for each key skill (with deduplication)
+        user_skill_map: Dict[str, List[str]] = {}  # user_id -> list of matching skills
+        
+        for key_skill in validated_key_skills:
+            try:
+                users = await self.users_profile_service.get_users_by_skill(key_skill)
+                logger.debug(f"Found {len(users)} users for skill '{key_skill}'")
+                
+                for user in users:
+                    if user.id not in user_skill_map:
+                        user_skill_map[user.id] = []
+                    user_skill_map[user.id].append(key_skill)
+                    
+            except Exception as e:
+                logger.error(f"Error fetching users for skill '{key_skill}': {e}")
+                continue
+        
+        # Filter users by minimum skill overlap
+        qualified_user_ids = [
+            user_id for user_id, skills in user_skill_map.items()
+            if len(skills) >= min_skill_overlap
+        ]
+        
+        logger.info(
+            f"Found {len(user_skill_map)} unique users, "
+            f"{len(qualified_user_ids)} meet minimum overlap requirement"
+        )
+        
+        if not qualified_user_ids:
+            return []
+        
+        # Fetch full user profiles with matched skills
+        user_skill_pairs: List[Tuple[UserProfileSchema, List[str]]] = []
+        for user_id in qualified_user_ids:
+            try:
+                user_profile = await self.users_profile_service.get_user_profile(user_id)
+                matched_skills = user_skill_map.get(user_id, [])
+                user_skill_pairs.append((user_profile, matched_skills))
+            except Exception as e:
+                logger.warning(f"Could not fetch profile for user {user_id}: {e}")
+                continue
+        
+        # Rank by relevance if requested
+        if rank_by_relevance and user_skill_pairs:
+            user_skill_pairs = self._rank_user_skill_pairs_by_relevance(
+                user_skill_pairs,
+                validated_key_skills
+            )
+            logger.info(f"Ranked {len(user_skill_pairs)} users by relevance")
+        
+        logger.info(
+            f"Successfully matched {len(user_skill_pairs)} capable users "
+            f"for opportunity '{opportunity.title}'"
+        )
+        return user_skill_pairs
+    
+    def _rank_user_skill_pairs_by_relevance(
+        self,
+        user_skill_pairs: List[Tuple[UserProfileSchema, List[str]]],
+        opportunity_skills: List[str]
+    ) -> List[Tuple[UserProfileSchema, List[str]]]:
+        """
+        Rank user-skill pairs by relevance to opportunity.
+        
+        Returns:
+            Sorted list of (user, matched_skills) tuples (most relevant first)
+        """
+        scored_pairs: List[Tuple[Tuple[UserProfileSchema, List[str]], float]] = []
+        
+        for user, matched_skills in user_skill_pairs:
+            num_matches = len(matched_skills)
+            coverage = num_matches / len(opportunity_skills) if opportunity_skills else 0.0
+            score = num_matches * 10.0 + coverage
+            scored_pairs.append(((user, matched_skills), score))
+        
+        # Sort by score (descending)
+        scored_pairs.sort(key=lambda x: x[1], reverse=True)
+        
+        return [pair for pair, _ in scored_pairs] 

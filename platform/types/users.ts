@@ -6,7 +6,8 @@ export interface BackendUserProfile {
   user_id: string;
   full_name: string;
   email: string;
-  location?: string | null;
+  city?: string | null;
+  country?: string | null;
   professional_status:
     | "student"
     | "professional"
@@ -51,6 +52,8 @@ export interface UserProfile {
     | "entrepreneur"
     | "other";
   years_of_experience?: number | null;
+  city?: string | null;
+  country?: string | null;
   key_skills: string[];
   language?: string | null;
   linkedin_url?: string | null;

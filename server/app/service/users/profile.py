@@ -35,7 +35,8 @@ class UsersProfileService:
                 user_id="demo_user_001",  # Added required user_id field
                 full_name="Adarsh Gupta",
                 email="thatsmeadarshgupta@gmail.com",
-                location="India",
+                city="Mumbai",
+                country="India",
                 professional_status="freelancer",
                 years_of_experience=3,
                 key_skills=[skill],
@@ -141,4 +142,51 @@ class UsersProfileService:
             return count
         except Exception as e:
             logger.error(f"Error counting invited users for inviter {inviter_user_id}: {e}", exc_info=True)
+            raise
+    
+    async def update_user_profile(
+        self,
+        user_id: str,
+        update_data: UserProfileSchema
+    ) -> UserProfileSchema:
+        """
+        Update user profile.
+        
+        Args:
+            user_id: User ID
+            update_data: UserProfileSchema with fields to update
+            
+        Returns:
+            Updated UserProfileSchema
+        """
+        logger.info(f"Updating user profile for user_id: {user_id}")
+        
+        try:
+            # Get existing profile
+            existing_profile = await self.users_profile_repository.get_by_user_id(user_id)
+            if not existing_profile:
+                raise UserProfileNotFoundError()
+            
+            # Update fields from update_data
+            # Only update fields that are provided (not None)
+            update_dict = update_data.model_dump(exclude_unset=True, exclude={'user_id', 'id', 'created_at', 'updated_at'})
+            
+            for key, value in update_dict.items():
+                if value is not None:
+                    setattr(existing_profile, key, value)
+            
+            # Save updated profile
+            await self.users_profile_repository.save(existing_profile)
+            
+            # Return updated schema
+            updated_schema = UserProfileSchema.from_orm_entity(existing_profile)
+            updated_schema.onboarding_status = True
+            
+            logger.info(f"Successfully updated user profile for user_id: {user_id}")
+            return updated_schema
+            
+        except UserProfileNotFoundError:
+            raise
+        except Exception as e:
+            logger.error(f"Error updating user profile for user_id {user_id}: {e}", exc_info=True)
             raise

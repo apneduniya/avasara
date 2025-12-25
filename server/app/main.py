@@ -104,6 +104,10 @@ async def lifespan(app: FastAPI):
         logger.info("⏹️  Shutting Down Schedulers...")
         scheduler_manager.shutdown_all()
     
+    # Close Redis connections
+    from app.utils.redis import close_redis
+    await close_redis()
+    
     logger.info("👋 SERVER SHUTDOWN COMPLETE")
 
 

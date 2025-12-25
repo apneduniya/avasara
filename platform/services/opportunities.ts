@@ -592,4 +592,62 @@ export class OpportunitiesService {
       });
     }
   }
+
+  async likeOpportunity(
+    opportunityId: string,
+  ): Promise<ApiResponse<void>> {
+    try {
+      const response = await callBackendApi({
+        endpoint: `/opportunities/${opportunityId}/like`,
+        method: "POST",
+      });
+
+      if (!response.success) {
+        return buildApiResponse({
+          success: false,
+          error: response.error || "Failed to like opportunity",
+        });
+      }
+
+      return buildApiResponse({ success: true });
+    } catch (error) {
+      return buildApiResponse({
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Network error. Please try again.",
+        message: "Failed to like opportunity",
+      });
+    }
+  }
+
+  async dislikeOpportunity(
+    opportunityId: string,
+  ): Promise<ApiResponse<void>> {
+    try {
+      const response = await callBackendApi({
+        endpoint: `/opportunities/${opportunityId}/dislike`,
+        method: "POST",
+      });
+
+      if (!response.success) {
+        return buildApiResponse({
+          success: false,
+          error: response.error || "Failed to dislike opportunity",
+        });
+      }
+
+      return buildApiResponse({ success: true });
+    } catch (error) {
+      return buildApiResponse({
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Network error. Please try again.",
+        message: "Failed to dislike opportunity",
+      });
+    }
+  }
 }

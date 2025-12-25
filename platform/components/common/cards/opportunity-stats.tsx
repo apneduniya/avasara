@@ -20,7 +20,7 @@ export default function OpportunityStatsCard() {
       <div className="w-full bg-[#D7F4E4] border border-[#1B1B1B]/[10.2%] rounded-4xl px-3 py-7 flex justify-around text-[#003421]">
         {/* Total Opportunity Value */}
         <div className="flex gap-2">
-          <span className="text-2xl font-medium">{symbol}</span>
+          <span className="text-2xl font-medium select-none">{symbol}</span>
           <div className="flex flex-col">
             <span className="font-semibold">{formattedAmount}</span>
             <span className="text-xs">Total Opportunity Value</span>

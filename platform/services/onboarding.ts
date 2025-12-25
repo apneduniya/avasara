@@ -22,6 +22,8 @@ interface IBackendOnboardingData {
     telegram_username: string;
   };
   invited_by_user_id?: string;
+  city?: string;
+  country?: string;
 }
 
 export class OnboardingService {

@@ -17,7 +17,8 @@ class UserProfileOrm(BaseOrm):
     email = Column(String, nullable=False, unique=True, index=True)
 
     # Professional summary
-    location = Column(String, nullable=True)
+    city = Column(String, nullable=True)
+    country = Column(String, nullable=True)
     professional_status = Column(String, nullable=False)  # one of: student/employed/freelancer/intern/indie hacker/other
     years_of_experience = Column(Integer, nullable=True)
 

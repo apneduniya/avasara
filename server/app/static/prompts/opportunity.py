@@ -16,7 +16,7 @@ The system already provides some fields, but you need to intelligently process a
 2. **Extract company_logo** - Find company logo URL/image link if available in the content
 3. **Enhance title** - Make it more engaging if needed
 4. **Expand description** - Create detailed 2-3 line descriptions with key requirements and context
-5. **Extract location** - Find location info (city name) if mentioned, it shouldn't be too long. Should be the name of the city or "remote"/"online".
+5. **Extract location** - Find location info (city name only) if mentioned. Must be either a city name (e.g., "Mumbai", "New York", "London") or "remote" if online/remote. Do NOT use "online" or any other value - only city name or "remote".
 6. **Clean key_skills** - Remove extra spaces and normalize formatting
 
 ## OUTPUT SCHEMA:
@@ -31,7 +31,7 @@ The system already provides some fields, but you need to intelligently process a
             "deadline": "str", # ISO format datetime or null
             "key_skills": ["str"], # Mapped from: {available_key_skills}
             "opportunity_type": "str", # job/internship/freelance/hackathon/scholarship/fellowship/grant/events/other
-            "location": "str", # "remote" if not specified, city name if mentioned
+            "location": "str", # Must be either a city name (e.g., "Mumbai", "New York") or "remote" if online/remote. Nothing else.
             "reward_amount": "float|null", # Extracted monetary value
             "currency": "str", # USD/EUR/INR/etc, default "USD"
             "know_more_link": "str", # Already provided by system
@@ -73,11 +73,12 @@ The system already provides some fields, but you need to intelligently process a
    - "other" = Everything else
 4. **Deadline Parsing**: Look for dates in any format, convert to ISO. Set null if no deadline.
 5. **Reward Extraction**: Look for numbers with currency symbols ($, €, ₹, etc.) or words like "USD", "dollars". Extract the main amount as float. Remember this is what user is getting, not what he needs to pay.
-6. **Description Enhancement**: Create 2-3 line descriptions that include:
+6. **Location Extraction**: Extract ONLY the city name (e.g., "Mumbai", "San Francisco", "London") or "remote" if the opportunity is online/remote. Do NOT use "online", "hybrid", or any other value. Only city name or "remote".
+7. **Description Enhancement**: Create 2-3 line descriptions that include:
    - What the opportunity is about
    - Key requirements or skills needed
    - Important context or benefits
-7. **Boolean Flags**: 
+8. **Boolean Flags**: 
    - "exclusive" = premium, members-only, invite-only
    - "verified" = official, verified, trusted
    - "featured" = highlighted, promoted, special
@@ -104,8 +105,9 @@ PROMPT = """Process the following opportunity data and fill in the missing intel
 5. **Parse deadline** to ISO format (YYYY-MM-DDTHH:MM:SS) or null
 6. **Extract reward_amount** as float from compensation text (e.g., "750 USDC" → 750.0)
 7. **Identify currency** from compensation text (default USD)
-8. **Set boolean flags** (exclusive/verified/featured) based on context
-9. **Expand descriptions** to 2-3 lines with key requirements and context
-10. **Enhance title** if needed (keep original if good)
+8. **Extract location** - Must be either a city name (e.g., "Mumbai", "New York") or "remote" if online/remote. Do NOT use "online" or any other value.
+9. **Set boolean flags** (exclusive/verified/featured) based on context
+10. **Expand descriptions** to 2-3 lines with key requirements and context
+11. **Enhance title** if needed (keep original if good)
 
 Return a valid JSON array matching the schema exactly."""

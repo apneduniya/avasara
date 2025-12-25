@@ -15,7 +15,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
 import useMediaQuery from "@/hooks/use-media-query";
 import TruckAnimationButton from "@/components/common/buttons/truck-animation";
@@ -27,6 +26,7 @@ import { authKeys } from "@/hooks/use-auth";
 import type { ProfessionalStatus } from "@/types/default";
 import { toast } from "sonner";
 import posthog from "posthog-js";
+
 
 const ONBOARDING_STORAGE_KEY = "onboarding_data";
 
@@ -43,6 +43,8 @@ function OnboardingPageContent() {
   const [startAnimation, setStartAnimation] = useState(false);
   const [isFormSubmitted, setIsFormSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [city, setCity] = useState<string | null>(null);
+  const [country, setCountry] = useState<string | null>(null);
 
   const onboardingService = new OnboardingService();
   const inviteCodeService = new InviteCodeService();
@@ -103,6 +105,27 @@ function OnboardingPageContent() {
     }
   }, [isLoading, isAuthenticated, router]);
 
+  // Fetch location on mount
+  useEffect(() => {
+    const fetchLocation = async () => {
+      try {
+        const response = await fetch("/api/get-location");
+        const data = await response.json();
+        if (data.success) {
+          setCity(data.city);
+          setCountry(data.country);
+        }
+      } catch (error) {
+        console.error("Failed to fetch location:", error);
+        // Silently fail - location is optional
+      }
+    };
+
+    if (isAuthenticated) {
+      fetchLocation();
+    }
+  }, [isAuthenticated]);
+
   /**
    * Navigate to the next step of the onboarding process
    */
@@ -152,7 +175,7 @@ function OnboardingPageContent() {
     },
     3: {
       heading: "Where do you want to get notified?",
-      subHeading: "Last question :)",
+      subHeading: "We'll send you 2-5 opportunities per day, only if they match your profile.",
     },
   };
 
@@ -236,6 +259,8 @@ function OnboardingPageContent() {
             telegram_username: "",
           },
           invited_by_user_id: invitedByUserId || undefined,
+          city: city || undefined,
+          country: country || undefined,
         });
 
         if (!response.success) {

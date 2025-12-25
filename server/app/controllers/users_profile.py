@@ -1,6 +1,6 @@
 from typing import List
 
-from fastapi import APIRouter, HTTPException, Query, Depends
+from fastapi import APIRouter, HTTPException, Query, Depends, BackgroundTasks
 from fastapi_restful.cbv import cbv
 
 from app.core.logging import logger
@@ -8,8 +8,10 @@ from app.core.auth import get_current_user_id
 from app.models.core.pageable import PageRequestSchema
 from app.schemas.users_profile import UserProfileSchema, RequestUserOnboarding
 from app.service.chat.data import ChatService
+from app.service.opportunity.recompute import RecomputeForYouService
 from app.types.base import BackendAPIResponse
 from app.service.users.profile import UsersProfileService, UserProfileAlreadyExistsError, UserProfileNotFoundError
+from app.utils.country_currency import get_currency_from_country
 
 
 users_profile_router = APIRouter()
@@ -21,6 +23,7 @@ class UsersProfileController:
         self.chat_service = ChatService()
         self.pageable = PageRequestSchema(page=1, size=10, sort='created_at', direction='DESC')
         self.users_profile_service = UsersProfileService()
+        self.recompute_service = RecomputeForYouService()
 
     @users_profile_router.get("/get-chat-id-by-username", response_model=BackendAPIResponse[int])
     async def get_chat_id_by_username(
@@ -74,7 +77,8 @@ class UsersProfileController:
 
     @users_profile_router.post('/onboarding', response_model=BackendAPIResponse, status_code=201)
     async def user_onboarding(
-        self, 
+        self,
+        background_tasks: BackgroundTasks,
         user_data: RequestUserOnboarding,
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
@@ -82,6 +86,7 @@ class UsersProfileController:
         User onboarding for the authenticated user.
         
         Requires authentication. Uses the authenticated user's ID, ignoring user_id in request body.
+        After successful onboarding, triggers background recompute of personalized opportunities.
         """
         logger.info(f"Received user onboarding request from authenticated user: {authenticated_user_id}")
         
@@ -93,6 +98,9 @@ class UsersProfileController:
         logger.debug(f"User data: {user_data}")
         
         try:
+            # Set preferred_currency based on country (country is used for currency preference)
+            preferred_currency = get_currency_from_country(user_data.country)
+            
             data = UserProfileSchema(
                 full_name=user_data.full_name,
                 user_id=authenticated_user_id,  # Use authenticated user ID
@@ -100,9 +108,20 @@ class UsersProfileController:
                 key_skills=user_data.key_skills,
                 professional_status=user_data.professional_status,
                 opportunity_delivery_channel=user_data.delivery_channel,
-                invited_by_user_id=user_data.invited_by_user_id  # Record who invited this user
+                invited_by_user_id=user_data.invited_by_user_id,  # Record who invited this user
+                city=user_data.city,
+                country=user_data.country,
+                preferred_currency=preferred_currency
             )
             await self.users_profile_service.create_user_profile(data)
+            
+            # Trigger background recompute of personalized opportunities
+            logger.info(f"Triggering background recompute for user {authenticated_user_id} after onboarding")
+            background_tasks.add_task(
+                self.recompute_service.recompute_for_user,
+                authenticated_user_id
+            )
+            
             return BackendAPIResponse(success=True, message="User onboarding successful")
         except UserProfileAlreadyExistsError:
             logger.warning(f"User profile already exists for user_id: {authenticated_user_id}")
@@ -215,3 +234,64 @@ class UsersProfileController:
         except Exception as e:
             logger.error(f"Error counting invited users for user {authenticated_user_id}: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=f"Error counting invited users: {e}")
+    
+    @users_profile_router.put('/profile', response_model=BackendAPIResponse[UserProfileSchema], status_code=200)
+    async def update_user_profile(
+        self,
+        background_tasks: BackgroundTasks,
+        update_data: UserProfileSchema,
+        authenticated_user_id: str = Depends(get_current_user_id)
+    ):
+        """
+        Update the authenticated user's profile.
+        
+        Requires authentication. Only updates fields provided in the request.
+        If key_skills or preferred_currency change, triggers background recompute of personalized opportunities.
+        """
+        logger.info(f"Updating user profile for authenticated user: {authenticated_user_id}")
+        
+        try:
+            # Get existing profile to compare changes
+            existing_profile = await self.users_profile_service.get_user_profile(authenticated_user_id)
+            
+            # Ensure user_id matches authenticated user
+            update_data.user_id = authenticated_user_id
+            
+            # Update profile
+            updated_profile = await self.users_profile_service.update_user_profile(
+                authenticated_user_id,
+                update_data
+            )
+            
+            # Check if key_skills or preferred_currency changed
+            skills_changed = (
+                update_data.key_skills is not None and
+                set(update_data.key_skills) != set(existing_profile.key_skills)
+            )
+            currency_changed = (
+                update_data.preferred_currency is not None and
+                update_data.preferred_currency != existing_profile.preferred_currency
+            )
+            
+            if skills_changed or currency_changed:
+                logger.info(
+                    f"Profile changes detected for user {authenticated_user_id}: "
+                    f"skills_changed={skills_changed}, currency_changed={currency_changed}. "
+                    f"Triggering background recompute"
+                )
+                background_tasks.add_task(
+                    self.recompute_service.recompute_for_user,
+                    authenticated_user_id
+                )
+            
+            return BackendAPIResponse[UserProfileSchema](
+                success=True,
+                message="User profile updated successfully",
+                data=updated_profile
+            )
+        except UserProfileNotFoundError:
+            logger.warning(f"User profile not found for user_id: {authenticated_user_id}")
+            raise HTTPException(status_code=404, detail="User profile not found")
+        except Exception as e:
+            logger.error(f"Error updating user profile for user {authenticated_user_id}: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail=f"Error updating user profile: {e}")

@@ -1,4 +1,5 @@
 import asyncio
+import typing as t
 
 from app.service.core.rabbitmq import RabbitMQService, RabbitMQMessage
 from app.core.logging import logger
@@ -13,12 +14,24 @@ class TelegramPublisher:
         self.queue_name = "opportunity_notifications"
         logger.debug("Initialized TelegramPublisher")
 
-    async def send_notification(self, username: str, message: str) -> None:
+    async def send_notification(
+        self, 
+        username: str, 
+        message: str,
+        opportunity_id: t.Optional[int] = None,
+        matched_skills: t.Optional[t.List[str]] = None,
+        opportunity_type: t.Optional[str] = None,
+        location_match: t.Optional[bool] = None
+    ) -> None:
         """Send a notification to Telegram via RabbitMQ
         
         Args:
             username (str): Telegram username to send the message to
             message (str): The message content to send
+            opportunity_id (Optional[int]): ID of the opportunity
+            matched_skills (Optional[List[str]]): List of matched skills
+            opportunity_type (Optional[str]): Type of opportunity
+            location_match (Optional[bool]): Whether location matches
         """
         logger.debug(f"TelegramPublisher: Preparing to send notification to username: {username}")
         logger.debug(f"Message preview: {message[:100]}{'...' if len(message) > 100 else ''}")
@@ -34,7 +47,11 @@ class TelegramPublisher:
         try:
             data = OpportunityNotification(
                 username=username,
-                message=message
+                message=message,
+                opportunity_id=opportunity_id,
+                matched_skills=matched_skills,
+                opportunity_type=opportunity_type,
+                location_match=location_match
             )
             notification = RabbitMQMessage(
                 body=data.model_dump(),
