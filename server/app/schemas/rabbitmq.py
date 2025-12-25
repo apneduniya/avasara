@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, List
 from aio_pika import ExchangeType
 from pydantic import BaseModel
 
@@ -35,7 +35,12 @@ class RabbitMQMessage:
 
 
 class OpportunityNotification(BaseModel):
-    """Opportunity notification data"""
+    """Opportunity notification data with enriched matching information"""
     username: str
     message: str
     timestamp: datetime = datetime.utcnow().isoformat()
+    
+    opportunity_id: Optional[int] = None
+    matched_skills: Optional[List[str]] = None
+    opportunity_type: Optional[str] = None
+    location_match: Optional[bool] = None

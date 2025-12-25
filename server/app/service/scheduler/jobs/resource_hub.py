@@ -4,7 +4,8 @@ from sqlalchemy.exc import OperationalError
 from app.core.logging import logger
 from app.config.settings import config
 
-from app.helpers.notification.telegram_message import format_opportunity
+
+from app.helpers.notification.enriched_message import format_enriched_opportunity
 
 from app.service.core.resource_hub import ResourceHub
 from app.service.opportunity.data import OpportunityService
@@ -89,36 +90,59 @@ async def create_resource_hub_background_job(resource_hub_class: t.Type[Resource
         # Process each opportunity
         for opportunity in opportunities:
             try:
-                # Match opportunity with capable users
-                capable_users = await opportunity_matcher.match_opportunity_with_users_by_key_skills(opportunity)
-
-                if config.ENVIRONMENT == "development":
-                    print("-"*100)
-                    print("Opportunity Title: ", opportunity.title)
-                    print("Opportunity Key Skills: ", opportunity.key_skills)
-                    print(" - " * 20)
-                    for user in capable_users:
-                        print("Capable User: ", user.opportunity_delivery_channel.telegram_username)
-                        print(" - " * 20)
-                    print("-"*100)
+                # Match opportunity with capable users and get matched skills
+                user_skill_pairs = await opportunity_matcher.match_opportunity_with_users_and_skills(opportunity)
                 
-                # TODO: Publish opportunity data to Telegram Bot Server
-                # for user in capable_users:
-                #     publisher = TelegramPublisher()
-
-                #     try:
-                #         await publisher.send_notification(
-                #             username=user.opportunity_delivery_channel.telegram_username,
-                #             message=format_opportunity(opportunity)
-                #         )
-                #     except Exception as e:
-                #         logger.error(f"Error sending notification to {user.opportunity_delivery_channel.telegram_username}: {e}")
-
-                #     finally:
-                #         await publisher.close()
+                # Send enriched notifications to matched users
+                publisher = TelegramPublisher()
+                try:
+                    for user, matched_skills in user_skill_pairs:
+                        # Only send to users with Telegram enabled
+                        if not user.opportunity_delivery_channel or not user.opportunity_delivery_channel.telegram_username:
+                            continue
+                        
+                        try:
+                            # Format enriched notification
+                            enriched_message = format_enriched_opportunity(
+                                opportunity,
+                                user,
+                                matched_skills
+                            )
+                            
+                            # Check location match
+                            location_match = False
+                            if user.location and opportunity.location:
+                                opp_location = opportunity.location.lower().strip()
+                                user_location = user.location.lower().strip()
+                                if opp_location == "remote" or opp_location == "online":
+                                    location_match = True
+                                elif user_location in opp_location or opp_location in user_location:
+                                    location_match = True
+                            
+                            # Send notification with enriched data
+                            await publisher.send_notification(
+                                username=user.opportunity_delivery_channel.telegram_username,
+                                message=enriched_message,
+                                opportunity_id=opportunity.id,
+                                matched_skills=matched_skills,
+                                opportunity_type=opportunity.opportunity_type,
+                                location_match=location_match
+                            )
+                            
+                            logger.info(
+                                f"Sent enriched notification to {user.opportunity_delivery_channel.telegram_username} "
+                                f"for opportunity: {opportunity.title}"
+                            )
+                        except Exception as e:
+                            logger.error(
+                                f"Error sending notification to {user.opportunity_delivery_channel.telegram_username}: {e}",
+                                exc_info=True
+                            )
+                finally:
+                    await publisher.close()
                 
                 logger.debug(f"Processed opportunity: {opportunity.title}")
-                logger.debug(f"Found {len(capable_users)} capable users")
+                logger.debug(f"Found {len(user_skill_pairs)} capable users")
                 
             except Exception as e:
                 logger.error(f"Error processing opportunity {opportunity.title}: {e}")

@@ -15,7 +15,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
 import useMediaQuery from "@/hooks/use-media-query";
 import TruckAnimationButton from "@/components/common/buttons/truck-animation";
@@ -27,6 +26,7 @@ import { authKeys } from "@/hooks/use-auth";
 import type { ProfessionalStatus } from "@/types/default";
 import { toast } from "sonner";
 import posthog from "posthog-js";
+
 
 const ONBOARDING_STORAGE_KEY = "onboarding_data";
 
@@ -152,7 +152,7 @@ function OnboardingPageContent() {
     },
     3: {
       heading: "Where do you want to get notified?",
-      subHeading: "Last question :)",
+      subHeading: "We'll send you 2-5 opportunities per day, only if they match your profile.",
     },
   };
 

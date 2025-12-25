@@ -18,7 +18,7 @@ class ServerConsumer:
         """Process a single notification message
         
         Args:
-            message (dict): Message containing username, message, and timestamp
+            message (dict): Message containing username, message, timestamp, and optional enriched data
         """
         try:
             # Convert the message dictionary to an OpportunityNotification object
@@ -27,12 +27,21 @@ class ServerConsumer:
             username = data.username
             text = data.message
 
+            # Log enriched notification metadata if available
+            if data.matched_skills or data.opportunity_type or data.location_match is not None:
+                logger.info(
+                    f"Processing enriched notification for {username} | "
+                    f"Type: {data.opportunity_type} | "
+                    f"Matched skills: {len(data.matched_skills) if data.matched_skills else 0} | "
+                    f"Location match: {data.location_match}"
+                )
+
             telegram_notification_service = TelegramNotificationService(username=username)
             await telegram_notification_service.initialize()
             
             await telegram_notification_service.send_notification(text)
             await telegram_notification_service.end()
-            logger.info(f"Successfully sent message to username: {username}")
+            logger.info(f"Successfully sent enriched notification to username: {username}")
             
         except Exception as e:
             logger.error(f"Error processing message: {str(e)}")
