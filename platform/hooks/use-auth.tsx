@@ -81,6 +81,7 @@ export function useAuth() {
             is_telegram: false,
             is_mail: false,
           },
+        preferred_currency: profileData?.preferred_currency ?? "usd",
         status: profileData?.status ?? "active",
         onboarding_status: profileData?.onboarding_status ?? false,
       }

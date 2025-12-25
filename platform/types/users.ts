@@ -26,6 +26,7 @@ export interface BackendUserProfile {
     is_mail: boolean;
     telegram_username?: string;
   };
+  preferred_currency?: string;
   status: "active" | "inactive" | "suspended";
   onboarding_status: boolean;
 }
@@ -65,6 +66,7 @@ export interface UserProfile {
     is_mail: boolean;
     telegram_username?: string;
   };
+  preferred_currency?: string;
   status: "active" | "inactive" | "suspended";
   onboarding_status: boolean;
 }

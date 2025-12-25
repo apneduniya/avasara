@@ -2,10 +2,13 @@
 
 import { BriefcaseBusinessIcon } from "lucide-react";
 import { useOpportunityStats } from "@/hooks/use-opportunity-stats";
+import { useAuth } from "@/hooks/use-auth";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function OpportunityStatsCard() {
-  const { stats } = useOpportunityStats();
+  const { user } = useAuth();
+  const currency = user?.preferred_currency || "usd";
+  const { stats } = useOpportunityStats(currency);
 
   if (!stats) return <Skeleton className="w-full h-22 rounded-4xl" />;
 
