@@ -7,6 +7,7 @@ from fastapi_restful.cbv import cbv
 from app.core.logging import logger
 from app.config.settings import config
 from app.repository.core.session import check_database_connection, get_pool_status
+from app.utils.redis import test_redis_connection
 from app.schemas.status import StatusSchema
 from app.types.base import BackendAPIResponse
 
@@ -28,6 +29,7 @@ class StatusController:
         - Application status
         - Environment information
         - Database connection status
+        - Redis connection status
         - Scheduler status (if enabled)
         
         This endpoint does not require authentication and is suitable for cron job monitoring.
@@ -48,6 +50,15 @@ class StatusController:
                 "pool": pool_status
             }
             
+            # Check Redis connection
+            logger.debug("Checking Redis connection...")
+            redis_available = await test_redis_connection()
+            redis_status = {
+                "connected": redis_available,
+                "status": "healthy" if redis_available else "unavailable",
+                "configured": bool(config.REDIS_URL)
+            }
+            
             # Check scheduler status if enabled
             scheduler_status = None
             if config.APSCHEDULER_ENABLED:
@@ -61,6 +72,7 @@ class StatusController:
                 }
             
             # Determine overall status
+            # Redis is optional (graceful degradation), so only DB affects overall status
             overall_status = "healthy" if db_available else "degraded"
             
             status_data = StatusSchema(
@@ -69,10 +81,14 @@ class StatusController:
                 version=config.PROJECT_VERSION,
                 timestamp=datetime.utcnow(),
                 database=database_status,
+                redis=redis_status,
                 scheduler=scheduler_status
             )
             
-            logger.info(f"Status check completed - Status: {overall_status}, DB: {db_available}")
+            logger.info(
+                f"Status check completed - Status: {overall_status}, "
+                f"DB: {db_available}, Redis: {redis_available}"
+            )
             
             return BackendAPIResponse[StatusSchema](
                 success=True,
@@ -92,6 +108,11 @@ class StatusController:
                     "connected": False,
                     "status": "error",
                     "error": str(e)
+                },
+                redis={
+                    "connected": False,
+                    "status": "unknown",
+                    "configured": bool(config.REDIS_URL)
                 },
                 scheduler=None
             )

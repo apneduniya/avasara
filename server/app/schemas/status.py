@@ -11,4 +11,5 @@ class StatusSchema(BaseModel):
     version: str
     timestamp: datetime
     database: dict
+    redis: Optional[dict] = None
     scheduler: Optional[dict] = None

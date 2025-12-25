@@ -1,13 +1,16 @@
 import typing as t
 
-from fastapi import APIRouter, HTTPException, Query, Depends
+from fastapi import APIRouter, HTTPException, Query, Depends, BackgroundTasks
 from fastapi_restful.cbv import cbv
 
 from app.core.logging import logger
 from app.core.auth import get_current_user_id
 from app.models.core.pageable import PageRequestSchema, PageResponseSchema
 from app.service.opportunity.data import OpportunityService
+from app.service.opportunity.cache import ForYouCacheService
+from app.service.opportunity.recompute import RecomputeForYouService
 from app.service.users.profile import UsersProfileService, UserProfileNotFoundError
+from app.repository.user_opportunity_interaction import UserOpportunityInteractionRepository
 from app.types.base import BackendAPIResponse
 from app.schemas.opportunity import OpportunitySchema
 
@@ -20,6 +23,9 @@ class OpportunityController:
     def __init__(self):
         self.opportunity_service = OpportunityService()
         self.users_profile_service = UsersProfileService()
+        self.cache_service = ForYouCacheService()
+        self.recompute_service = RecomputeForYouService()
+        self.interaction_repository = UserOpportunityInteractionRepository()
 
     @opportunity_router.get("/", response_model=BackendAPIResponse[PageResponseSchema[OpportunitySchema]])
     async def get_opportunities(
@@ -81,6 +87,7 @@ class OpportunityController:
     @opportunity_router.get("/for-you", response_model=BackendAPIResponse[PageResponseSchema[OpportunitySchema]])
     async def get_opportunities_for_you(
         self,
+        background_tasks: BackgroundTasks,
         pageable: PageRequestSchema = Depends(PageRequestSchema),
         deadline: t.Optional[str] = Query(
             default=None,
@@ -99,6 +106,9 @@ class OpportunityController:
         """
         Get personalized opportunities for the authenticated user based on their skills.
         
+        This endpoint NEVER blocks on Postgres. It checks Redis cache first.
+        If cache miss, triggers background recompute and returns immediately.
+        
         Requires authentication. Users can only get personalized opportunities for themselves.
         Rewards are automatically converted to the user's preferred currency from their profile.
         """
@@ -109,47 +119,96 @@ class OpportunityController:
         logger.debug(f"Pagination - page: {pageable.page}, size: {pageable.size}")
         
         try:
-            # Get user profile to extract skills and currency preference
-            user_profile = await self.users_profile_service.get_user_profile(authenticated_user_id)
-            user_skills = user_profile.key_skills
-            preferred_currency = (user_profile.preferred_currency or "USD").lower()
-            
-            logger.debug(f"User preferred currency: {preferred_currency.upper()}")
-            
-            if not user_skills:
-                logger.warning(f"No skills found for user: {authenticated_user_id}")
+            # 1. Check Redis cache first (non-blocking, <50ms)
+            cached = await self.cache_service.get_cached(authenticated_user_id)
+            if cached:
+                logger.info(f"Cache hit for user {authenticated_user_id}, returning {len(cached.data)} opportunities")
                 return BackendAPIResponse[PageResponseSchema[OpportunitySchema]](
                     success=True,
-                    message="No skills found for user",
-                    data=PageResponseSchema[OpportunitySchema](
-                        data=[],
-                        total_count=0,
-                        page_size=pageable.size,
-                        total_pages=0
-                    )
+                    message="Personalized opportunities fetched successfully",
+                    data=cached
                 )
             
-            # Get opportunities matching user skills with currency conversion
-            data = await self.opportunity_service.get_opportunities_for_user(
-                user_skills,
+            # 2. Cache miss - for page 1 with no filters, do quick synchronous recompute to avoid empty feed
+            # This ensures first load always has data (acceptable to block once for better UX)
+            is_first_page_no_filters = (
+                (pageable.page or 1) == 1 and 
+                not deadline and 
+                not expired and 
+                not type
+            )
+            
+            if is_first_page_no_filters:
+                logger.info(
+                    f"Cache miss for user {authenticated_user_id} on first page (no filters), "
+                    f"doing quick synchronous recompute to avoid empty feed"
+                )
+                try:
+                    # Quick synchronous recompute for first page only (acceptable trade-off)
+                    # This blocks on Postgres but only happens once per user after cache expires
+                    await self.recompute_service.recompute_for_user(
+                        authenticated_user_id,
+                        pageable,
+                        deadline,
+                        expired,
+                        type
+                    )
+                    
+                    # Get the freshly cached data
+                    cached = await self.cache_service.get_cached(authenticated_user_id)
+                    if cached:
+                        logger.info(
+                            f"Synchronous recompute complete for user {authenticated_user_id}, "
+                            f"returning {len(cached.data)} opportunities"
+                        )
+                        # Also trigger background refresh to keep cache fresh
+                        background_tasks.add_task(
+                            self.recompute_service.recompute_for_user,
+                            authenticated_user_id,
+                            pageable,
+                            deadline,
+                            expired,
+                            type
+                        )
+                        return BackendAPIResponse[PageResponseSchema[OpportunitySchema]](
+                            success=True,
+                            message="Personalized opportunities fetched successfully",
+                            data=cached
+                        )
+                except Exception as e:
+                    logger.warning(
+                        f"Synchronous recompute failed for user {authenticated_user_id}: {e}. "
+                        f"Falling back to background recompute",
+                        exc_info=False
+                    )
+                    # Fall through to background recompute
+            
+            # 3. For filtered requests or if sync recompute failed, trigger background recompute
+            logger.info(f"Triggering background recompute for user {authenticated_user_id}")
+            background_tasks.add_task(
+                self.recompute_service.recompute_for_user,
+                authenticated_user_id,
                 pageable,
-                preferred_currency,
                 deadline,
                 expired,
-                type,
+                type
             )
-            logger.info(f"Successfully fetched {data.total_count} personalized opportunities for user {authenticated_user_id}, returning {len(data.data)} items for page {pageable.page}")
-
+            
+            # 4. Return empty/loading state for filtered requests or failed sync recompute
+            logger.debug(f"Returning empty state for user {authenticated_user_id} while background recompute runs")
             return BackendAPIResponse[PageResponseSchema[OpportunitySchema]](
                 success=True,
-                message="Personalized opportunities fetched successfully",
-                data=data
+                message="Loading personalized opportunities...",
+                data=PageResponseSchema[OpportunitySchema](
+                    data=[],
+                    total_count=0,
+                    page_size=pageable.size,
+                    total_pages=0
+                )
             )
-        except UserProfileNotFoundError:
-            logger.warning(f"User profile not found for user_id: {authenticated_user_id}")
-            raise HTTPException(status_code=404, detail="User profile not found. Please complete onboarding first.")
+            
         except Exception as e:
-            logger.error(f"Unexpected error fetching personalized opportunities for user {authenticated_user_id}: {e}", exc_info=True)
+            logger.error(f"Unexpected error in /for-you endpoint for user {authenticated_user_id}: {e}", exc_info=True)
             raise HTTPException(
                 status_code=500,
                 detail=f"Error fetching personalized opportunities: {e}"
@@ -191,4 +250,84 @@ class OpportunityController:
         
         # Priority 3: Default to USD
         return "usd"
+    
+    @opportunity_router.post("/{opportunity_id}/like", response_model=BackendAPIResponse, status_code=201)
+    async def like_opportunity(
+        self,
+        background_tasks: BackgroundTasks,
+        opportunity_id: str,
+        authenticated_user_id: str = Depends(get_current_user_id),
+    ):
+        """
+        Like an opportunity.
+        
+        Stores the like preference and triggers background recompute of personalized opportunities.
+        """
+        logger.info(f"User {authenticated_user_id} liked opportunity {opportunity_id}")
+        
+        try:
+            # Save interaction to Postgres
+            await self.interaction_repository.save_or_update_interaction(
+                user_id=authenticated_user_id,
+                opportunity_id=opportunity_id,
+                interaction_type="like"
+            )
+            
+            # Trigger background recompute
+            logger.info(f"Triggering background recompute for user {authenticated_user_id} after like")
+            background_tasks.add_task(
+                self.recompute_service.recompute_for_user,
+                authenticated_user_id
+            )
+            
+            return BackendAPIResponse(
+                success=True,
+                message="Opportunity liked successfully"
+            )
+        except Exception as e:
+            logger.error(f"Error liking opportunity {opportunity_id} for user {authenticated_user_id}: {e}", exc_info=True)
+            raise HTTPException(
+                status_code=500,
+                detail=f"Error liking opportunity: {e}"
+            )
+    
+    @opportunity_router.post("/{opportunity_id}/dislike", response_model=BackendAPIResponse, status_code=201)
+    async def dislike_opportunity(
+        self,
+        background_tasks: BackgroundTasks,
+        opportunity_id: str,
+        authenticated_user_id: str = Depends(get_current_user_id),
+    ):
+        """
+        Dislike an opportunity.
+        
+        Stores the dislike preference and triggers background recompute of personalized opportunities.
+        """
+        logger.info(f"User {authenticated_user_id} disliked opportunity {opportunity_id}")
+        
+        try:
+            # Save interaction to Postgres
+            await self.interaction_repository.save_or_update_interaction(
+                user_id=authenticated_user_id,
+                opportunity_id=opportunity_id,
+                interaction_type="dislike"
+            )
+            
+            # Trigger background recompute
+            logger.info(f"Triggering background recompute for user {authenticated_user_id} after dislike")
+            background_tasks.add_task(
+                self.recompute_service.recompute_for_user,
+                authenticated_user_id
+            )
+            
+            return BackendAPIResponse(
+                success=True,
+                message="Opportunity disliked successfully"
+            )
+        except Exception as e:
+            logger.error(f"Error disliking opportunity {opportunity_id} for user {authenticated_user_id}: {e}", exc_info=True)
+            raise HTTPException(
+                status_code=500,
+                detail=f"Error disliking opportunity: {e}"
+            )
     

@@ -89,6 +89,16 @@ class Config(BaseSettings):
     # Stats Configuration
     STATS_CACHE_TTL: int = 60 * 60 * 2  # 2 hours in seconds (cache stats to avoid repeated DB queries)
 
+    # Redis Configuration (Upstash)
+    REDIS_URL: str = ""  # Upstash connection string: redis://default:{password}@{host}:{port}
+    REDIS_DEFAULT_TTL: int = 60 * 10  # 10 minutes in seconds
+    REDIS_DEFAULT_VERSION: str = "v1"
+    
+    # Cache-specific TTLs (optional overrides)
+    REDIS_FOR_YOU_TTL: int = 60 * 10  # 10 minutes
+    REDIS_STATS_TTL: int = 60 * 60 * 2  # 2 hours
+    REDIS_USER_PROFILE_TTL: int = 60 * 60  # 1 hour
+
     # LLM Rate Limiting Configuration
     LLM_CHUNK_SIZE: int = 10  # Number of opportunities to process per LLM call
     LLM_MAX_CONCURRENT_REQUESTS: int = 2  # Maximum concurrent LLM API requests

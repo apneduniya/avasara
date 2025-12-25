@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import posthog from "posthog-js";
 import { useState } from "react";
 import { toast } from "sonner";
+import { OpportunitiesService } from "@/services/opportunities";
 
 export default function OpportunityCard({
   opportunity,
@@ -187,33 +188,71 @@ function ThreeDotsMenu() {
 
 function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
   const [hasInteracted, setHasInteracted] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const opportunitiesService = new OpportunitiesService();
 
-  const handleLike = () => {
+  const handleLike = async () => {
+    if (hasInteracted || isLoading) return;
+    
     setHasInteracted(true);
-    if (hasInteracted) return;
+    setIsLoading(true);
 
-    posthog.capture("opportunity_liked", {
-      opportunity_id: opportunity.id,
-      opportunity_title: opportunity.title,
-      company_name: opportunity.company_name,
-      opportunity_type: opportunity.opportunity_type,
-    });
+    try {
+      // Call backend API
+      const response = await opportunitiesService.likeOpportunity(opportunity.id.toString());
+      
+      if (response.success) {
+        // Track in PostHog for analytics
+        posthog.capture("opportunity_liked", {
+          opportunity_id: opportunity.id,
+          opportunity_title: opportunity.title,
+          company_name: opportunity.company_name,
+          opportunity_type: opportunity.opportunity_type,
+        });
 
-    toast.success("You liked this opportunity!");
+        toast.success("You liked this opportunity!");
+      } else {
+        toast.error(response.error || "Failed to like opportunity");
+        setHasInteracted(false); // Allow retry on error
+      }
+    } catch (error) {
+      toast.error("Failed to like opportunity. Please try again.");
+      setHasInteracted(false); // Allow retry on error
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const handleDislike = () => {
+  const handleDislike = async () => {
+    if (hasInteracted || isLoading) return;
+    
     setHasInteracted(true);
-    if (hasInteracted) return;
+    setIsLoading(true);
 
-    posthog.capture("opportunity_disliked", {
-      opportunity_id: opportunity.id,
-      opportunity_title: opportunity.title,
-      company_name: opportunity.company_name,
-      opportunity_type: opportunity.opportunity_type,
-    });
+    try {
+      // Call backend API
+      const response = await opportunitiesService.dislikeOpportunity(opportunity.id.toString());
+      
+      if (response.success) {
+        // Track in PostHog for analytics
+        posthog.capture("opportunity_disliked", {
+          opportunity_id: opportunity.id,
+          opportunity_title: opportunity.title,
+          company_name: opportunity.company_name,
+          opportunity_type: opportunity.opportunity_type,
+        });
 
-    toast.info("We will consider your feedback :)");
+        toast.info("We will consider your feedback :)");
+      } else {
+        toast.error(response.error || "Failed to record feedback");
+        setHasInteracted(false); // Allow retry on error
+      }
+    } catch (error) {
+      toast.error("Failed to record feedback. Please try again.");
+      setHasInteracted(false); // Allow retry on error
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -221,14 +260,14 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
       <div className="flex flex-row items-center gap-3.5 pl-3.5 bg-[#F0F0F0] rounded-2xl hover:bg-[#E0E0E0] transition-colors cursor-pointer relative z-10 [&:has(button:hover)]:bg-[#F0F0F0]">
         <button
           onClick={handleDislike}
-          disabled={hasInteracted}
+          disabled={hasInteracted || isLoading}
           className="cursor-pointer relative z-10 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <ThumbsDownIcon className="w-4 h-4 text-black disabled:text-gray-300" />
         </button>
         <button
           onClick={handleLike}
-          disabled={hasInteracted}
+          disabled={hasInteracted || isLoading}
           className="cursor-pointer p-2 rounded-full h-8 w-8 bg-black text-white flex items-center justify-center hover:bg-black/90 transition-colors active:scale-95 relative z-20 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <ThumbsUpIcon className="w-4 h-4 text-white disabled:text-gray-300" />
