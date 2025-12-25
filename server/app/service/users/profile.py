@@ -35,7 +35,8 @@ class UsersProfileService:
                 user_id="demo_user_001",  # Added required user_id field
                 full_name="Adarsh Gupta",
                 email="thatsmeadarshgupta@gmail.com",
-                location="India",
+                city="Mumbai",
+                country="India",
                 professional_status="freelancer",
                 years_of_experience=3,
                 key_skills=[skill],

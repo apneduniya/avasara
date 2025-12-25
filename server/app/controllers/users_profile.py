@@ -11,6 +11,7 @@ from app.service.chat.data import ChatService
 from app.service.opportunity.recompute import RecomputeForYouService
 from app.types.base import BackendAPIResponse
 from app.service.users.profile import UsersProfileService, UserProfileAlreadyExistsError, UserProfileNotFoundError
+from app.utils.country_currency import get_currency_from_country
 
 
 users_profile_router = APIRouter()
@@ -97,6 +98,9 @@ class UsersProfileController:
         logger.debug(f"User data: {user_data}")
         
         try:
+            # Set preferred_currency based on country (country is used for currency preference)
+            preferred_currency = get_currency_from_country(user_data.country)
+            
             data = UserProfileSchema(
                 full_name=user_data.full_name,
                 user_id=authenticated_user_id,  # Use authenticated user ID
@@ -104,7 +108,10 @@ class UsersProfileController:
                 key_skills=user_data.key_skills,
                 professional_status=user_data.professional_status,
                 opportunity_delivery_channel=user_data.delivery_channel,
-                invited_by_user_id=user_data.invited_by_user_id  # Record who invited this user
+                invited_by_user_id=user_data.invited_by_user_id,  # Record who invited this user
+                city=user_data.city,
+                country=user_data.country,
+                preferred_currency=preferred_currency
             )
             await self.users_profile_service.create_user_profile(data)
             

@@ -122,19 +122,24 @@ def get_deadline_urgency(deadline: datetime.datetime) -> Optional[str]:
 
 
 def check_location_match(opportunity: OpportunitySchema, user: UserProfileSchema) -> bool:
-    """Check if opportunity location matches user location."""
-    if not user.location or not opportunity.location:
+    """Check if opportunity location matches user city (city is used for opportunity filtering)."""
+    if not opportunity.location:
         return False
     
     opp_location = opportunity.location.lower().strip()
-    user_location = user.location.lower().strip()
     
     # Check for exact match or city name match
-    if opp_location == "remote" or opp_location == "online":
+    if opp_location == "remote":
         return True  # Remote matches everyone
     
+    # Only check city (not country) for opportunity filtering
+    user_city = (user.city or "").lower().strip() if user.city else ""
+    
+    if not user_city:
+        return False
+    
     # Simple substring match for city names
-    if user_location in opp_location or opp_location in user_location:
+    if user_city in opp_location or opp_location in user_city:
         return True
     
     return False

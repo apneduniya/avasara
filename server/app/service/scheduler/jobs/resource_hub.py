@@ -109,15 +109,16 @@ async def create_resource_hub_background_job(resource_hub_class: t.Type[Resource
                                 matched_skills
                             )
                             
-                            # Check location match
+                            # Check location match (only city is used for opportunity filtering)
                             location_match = False
-                            if user.location and opportunity.location:
+                            if opportunity.location:
                                 opp_location = opportunity.location.lower().strip()
-                                user_location = user.location.lower().strip()
-                                if opp_location == "remote" or opp_location == "online":
+                                if opp_location == "remote":
                                     location_match = True
-                                elif user_location in opp_location or opp_location in user_location:
-                                    location_match = True
+                                else:
+                                    user_city = (user.city or "").lower().strip() if user.city else ""
+                                    if user_city and (user_city in opp_location or opp_location in user_city):
+                                        location_match = True
                             
                             # Send notification with enriched data
                             await publisher.send_notification(

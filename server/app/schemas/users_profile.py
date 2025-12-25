@@ -52,7 +52,8 @@ class UserProfileSchema(BaseSchema):
     email: str
 
     # Professional summary
-    location: Optional[str] = None
+    city: Optional[str] = None
+    country: Optional[str] = None
     professional_status: Literal["student", "employed", "freelancer", "intern", "indie hacker", "other"]
     years_of_experience: Optional[int] = None
 
@@ -95,7 +96,8 @@ class UserProfileSchema(BaseSchema):
         orm.email = self.email
 
         # professional
-        orm.location = self.location
+        orm.city = self.city
+        orm.country = self.country
         orm.professional_status = self.professional_status
         orm.years_of_experience = self.years_of_experience
 
@@ -140,7 +142,8 @@ class UserProfileSchema(BaseSchema):
             user_id=orm.user_id,
             full_name=orm.full_name,
             email=orm.email,
-            location=orm.location,
+            city=orm.city,
+            country=orm.country,
             professional_status=orm.professional_status,
             years_of_experience=orm.years_of_experience,
             key_skills=[s for s in (skill.strip() for skill in skills) if s],
@@ -167,5 +170,7 @@ class RequestUserOnboarding(BaseModel):
     key_skills: List[str]
     delivery_channel: OpportunityDeliveryChannel
     invited_by_user_id: Optional[str] = None  # If user was invited, store the inviter's user_id
+    city: Optional[str] = None
+    country: Optional[str] = None
 
 

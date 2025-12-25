@@ -43,6 +43,8 @@ function OnboardingPageContent() {
   const [startAnimation, setStartAnimation] = useState(false);
   const [isFormSubmitted, setIsFormSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [city, setCity] = useState<string | null>(null);
+  const [country, setCountry] = useState<string | null>(null);
 
   const onboardingService = new OnboardingService();
   const inviteCodeService = new InviteCodeService();
@@ -102,6 +104,27 @@ function OnboardingPageContent() {
       router.replace("/");
     }
   }, [isLoading, isAuthenticated, router]);
+
+  // Fetch location on mount
+  useEffect(() => {
+    const fetchLocation = async () => {
+      try {
+        const response = await fetch("/api/get-location");
+        const data = await response.json();
+        if (data.success) {
+          setCity(data.city);
+          setCountry(data.country);
+        }
+      } catch (error) {
+        console.error("Failed to fetch location:", error);
+        // Silently fail - location is optional
+      }
+    };
+
+    if (isAuthenticated) {
+      fetchLocation();
+    }
+  }, [isAuthenticated]);
 
   /**
    * Navigate to the next step of the onboarding process
@@ -236,6 +259,8 @@ function OnboardingPageContent() {
             telegram_username: "",
           },
           invited_by_user_id: invitedByUserId || undefined,
+          city: city || undefined,
+          country: country || undefined,
         });
 
         if (!response.success) {
