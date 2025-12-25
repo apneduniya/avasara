@@ -204,6 +204,8 @@ ipython==9.5.0
     # via pyvis
 ipython-pygments-lexers==1.1.1
     # via ipython
+itsdangerous==2.2.0
+    # via server (pyproject.toml)
 jedi==0.19.2
     # via ipython
 jinja2==3.1.6
@@ -463,6 +465,8 @@ pyyaml==6.0.2
     #   langchain
     #   langchain-core
     #   uvicorn
+redis==7.1.0
+    # via server (pyproject.toml)
 referencing==0.36.2
     # via
     #   jsonschema
