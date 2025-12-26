@@ -595,9 +595,9 @@ export class OpportunitiesService {
 
   async likeOpportunity(
     opportunityId: string,
-  ): Promise<ApiResponse<void>> {
+  ): Promise<ApiResponse<{ interaction: "like" | null }>> {
     try {
-      const response = await callBackendApi({
+      const response = await callBackendApi<{ interaction: "like" | null }>({
         endpoint: `/opportunities/${opportunityId}/like`,
         method: "POST",
       });
@@ -609,7 +609,10 @@ export class OpportunitiesService {
         });
       }
 
-      return buildApiResponse({ success: true });
+      return buildApiResponse({ 
+        success: true, 
+        data: response.data || { interaction: null }
+      });
     } catch (error) {
       return buildApiResponse({
         success: false,
@@ -624,11 +627,17 @@ export class OpportunitiesService {
 
   async dislikeOpportunity(
     opportunityId: string,
-  ): Promise<ApiResponse<void>> {
+    reason?: string,
+    feedbackText?: string,
+  ): Promise<ApiResponse<{ interaction: "dislike" | null; dislike_reason?: string }>> {
     try {
-      const response = await callBackendApi({
+      const response = await callBackendApi<{ interaction: "dislike" | null; dislike_reason?: string }>({
         endpoint: `/opportunities/${opportunityId}/dislike`,
         method: "POST",
+        data: {
+          dislike_reason: reason,
+          dislike_feedback_text: feedbackText,
+        },
       });
 
       if (!response.success) {
@@ -638,7 +647,10 @@ export class OpportunitiesService {
         });
       }
 
-      return buildApiResponse({ success: true });
+      return buildApiResponse({ 
+        success: true, 
+        data: response.data || { interaction: null }
+      });
     } catch (error) {
       return buildApiResponse({
         success: false,

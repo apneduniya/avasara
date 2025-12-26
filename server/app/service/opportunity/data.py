@@ -1,8 +1,9 @@
-from typing import List, Optional
+from typing import List, Optional, Dict, Set, Tuple
 
 from app.schemas.opportunity import OpportunitySchema
 from app.models.core.pageable import PageRequestSchema, PageResponseSchema
 from app.repository.opportunity import OpportunityRepository
+from app.repository.user_opportunity_interaction import UserOpportunityInteractionRepository
 from app.core.logging import logger
 from app.utils.currency_converter import CurrencyConverter
 from app.utils.currency_formatter import CurrencyFormatter
@@ -16,6 +17,7 @@ class OpportunityService:
 
     def __init__(self):
         self.opportunity_repository = OpportunityRepository()
+        self.interaction_repository = UserOpportunityInteractionRepository()
         self.ranker = OpportunityRanker()
         logger.debug("Initialized OpportunityService with OpportunityRanker")
 
@@ -59,6 +61,7 @@ class OpportunityService:
         preferred_currency: str = "USD",
         deadline: Optional[str] = None,
         expired: bool = False,
+        user_id: Optional[str] = None,
     ) -> PageResponseSchema[OpportunitySchema]:
         """
         Get a paginated list of opportunities.
@@ -114,6 +117,27 @@ class OpportunityService:
             total_pages = (total_count + pageable.size - 1) // pageable.size
             logger.info(f"OpportunityService: Successfully retrieved {len(opportunities_schema_list)} opportunities for page {pageable.page}")
             
+            # Fetch user interactions if user_id is provided
+            if user_id:
+                try:
+                    opportunity_ids = [str(opp.id) for opp in opportunities_schema_list]
+                    interactions = await self.interaction_repository.get_user_interactions_for_opportunities(
+                        user_id,
+                        opportunity_ids
+                    )
+                    
+                    # Add interaction state to each opportunity
+                    for opp in opportunities_schema_list:
+                        interaction = interactions.get(str(opp.id))
+                        if interaction:
+                            opp.user_interaction = interaction.interaction_type  # 'like' or 'dislike'
+                            if interaction.interaction_type == 'dislike':
+                                opp.user_dislike_reason = interaction.dislike_reason
+                        else:
+                            opp.user_interaction = None
+                except Exception as e:
+                    logger.warning(f"Error fetching user interactions: {e}, continuing without interaction state")
+            
             # Convert and format currency amounts
             opportunities_schema_list = await self._convert_and_format_opportunities(
                 opportunities_schema_list, 
@@ -138,6 +162,7 @@ class OpportunityService:
         deadline: Optional[str] = None,
         expired: bool = False,
         type_category: Optional[str] = None,
+        user_id: Optional[str] = None,
     ) -> PageResponseSchema[OpportunitySchema]:
         """
         Get opportunities that match the user's skills.
@@ -149,6 +174,7 @@ class OpportunityService:
             deadline: Optional deadline window: 'day', 'week', 'month', 'year'
             expired: If True, return only expired opportunities
             type_category: Optional category filter: 'bounties', 'projects', 'grants', 'events'
+            user_id: Optional user ID to fetch feedback patterns for ranking
             
         Returns:
             PageResponseSchema[OpportunitySchema]: Paginated opportunities matching user skills
@@ -218,13 +244,50 @@ class OpportunityService:
             total_pages = (total_count + pageable.size - 1) // pageable.size
             logger.info(f"OpportunityService: Found {len(opportunities_schema_list)} opportunities matching user skills out of {total_count} total")
             
+            # Fetch user feedback patterns if user_id is provided
+            user_feedback_patterns = None
+            if user_id:
+                try:
+                    user_feedback_patterns = await self._extract_user_feedback_patterns(user_id, opportunities_schema_list)
+                    if user_feedback_patterns:
+                        logger.info(
+                            f"Extracted feedback patterns - types: {len(user_feedback_patterns.get('disliked_types', set()))}, "
+                            f"platforms: {len(user_feedback_patterns.get('disliked_platforms', set()))}, "
+                            f"reward_ranges: {len(user_feedback_patterns.get('disliked_reward_ranges', []))}, "
+                            f"skills: {len(user_feedback_patterns.get('disliked_skills', set()))}"
+                        )
+                except Exception as e:
+                    logger.warning(f"Error extracting user feedback patterns: {e}, continuing without feedback")
+            
             # Rank opportunities by relevance (before currency conversion for accurate reward scoring)
             logger.info("Applying personalization ranking algorithm")
             opportunities_schema_list = self.ranker.rank_opportunities(
                 opportunities_schema_list,
-                user_skills
+                user_skills,
+                user_feedback_patterns
             )
             logger.info(f"Ranking complete - opportunities sorted by relevance")
+            
+            # Fetch user interactions if user_id is provided
+            if user_id:
+                try:
+                    opportunity_ids = [str(opp.id) for opp in opportunities_schema_list]
+                    interactions = await self.interaction_repository.get_user_interactions_for_opportunities(
+                        user_id,
+                        opportunity_ids
+                    )
+                    
+                    # Add interaction state to each opportunity
+                    for opp in opportunities_schema_list:
+                        interaction = interactions.get(str(opp.id))
+                        if interaction:
+                            opp.user_interaction = interaction.interaction_type  # 'like' or 'dislike'
+                            if interaction.interaction_type == 'dislike':
+                                opp.user_dislike_reason = interaction.dislike_reason
+                        else:
+                            opp.user_interaction = None
+                except Exception as e:
+                    logger.warning(f"Error fetching user interactions: {e}, continuing without interaction state")
             
             # Convert and format currency amounts
             opportunities_schema_list = await self._convert_and_format_opportunities(
@@ -301,3 +364,149 @@ class OpportunityService:
         
         logger.info(f"Successfully converted and formatted {len(opportunities)} opportunities")
         return opportunities
+    
+    async def _extract_user_feedback_patterns(
+        self,
+        user_id: str,
+        opportunities: List[OpportunitySchema]
+    ) -> Optional[Dict[str, any]]:  # type: ignore
+        """
+        Extract user feedback patterns from dislike interactions.
+        
+        Args:
+            user_id: User ID
+            opportunities: List of opportunities to analyze (for fetching disliked opportunity details)
+            
+        Returns:
+            Dict with feedback patterns:
+            - disliked_types: set of opportunity types
+            - disliked_platforms: set of platform names
+            - disliked_reward_ranges: list of (min, max) tuples
+            - disliked_skills: set of skills (from not_my_skillset feedback)
+        """
+        try:
+            # Fetch all user dislikes
+            dislike_interactions = await self.interaction_repository.get_user_dislikes(user_id)
+            
+            if not dislike_interactions:
+                return None
+            
+            logger.debug(f"Found {len(dislike_interactions)} dislike interactions for user {user_id}")
+            
+            # Build sets for patterns
+            disliked_types: Set[str] = set()
+            disliked_platforms: Set[str] = set()
+            disliked_reward_ranges: List[Tuple[float, float]] = []
+            disliked_skills: Set[str] = set()
+            
+            # Get opportunity details for disliked opportunities
+            opportunity_map = {str(opp.id): opp for opp in opportunities}
+            
+            for interaction in dislike_interactions:
+                opp_id = interaction.opportunity_id
+                reason = interaction.dislike_reason
+                
+                # Get opportunity details if available
+                opp = opportunity_map.get(opp_id)
+                if not opp:
+                    # Try to fetch from repository if not in current list
+                    try:
+                        opp_orm = await self.opportunity_repository.get_by_id(int(opp_id))
+                        if opp_orm:
+                            opp = OpportunitySchema(
+                                id=opp_orm.id,
+                                title=opp_orm.title,
+                                description=opp_orm.description,
+                                platform_name=opp_orm.platform_name,
+                                company_name=opp_orm.company_name,
+                                company_logo=opp_orm.company_logo,
+                                deadline=opp_orm.deadline,
+                                key_skills=[skill.strip() for skill in opp_orm.key_skills.split(",")] if opp_orm.key_skills else [],
+                                opportunity_type=opp_orm.opportunity_type,
+                                location=opp_orm.location,
+                                reward_amount=opp_orm.reward_amount,
+                                currency=opp_orm.currency,
+                                know_more_link=opp_orm.know_more_link,
+                                platform_id=opp_orm.platform_id,
+                                exclusive=opp_orm.exclusive,
+                                active=opp_orm.active,
+                                is_verified=opp_orm.is_verified,
+                                is_featured=opp_orm.is_featured,
+                                created_at=opp_orm.created_at,
+                                updated_at=opp_orm.updated_at
+                            )
+                    except Exception as e:
+                        logger.debug(f"Could not fetch opportunity {opp_id} for feedback pattern: {e}")
+                        continue
+                
+                if not opp:
+                    continue
+                
+                # Extract patterns based on reason
+                if reason == 'not_my_skillset':
+                    # Add skills to disliked_skills set
+                    for skill in opp.key_skills:
+                        disliked_skills.add(skill.lower().strip())
+                
+                elif reason == 'too_low_reward':
+                    # Add reward range (create a range around the disliked reward)
+                    if opp.reward_amount:
+                        # Create range: [0, reward_amount * 1.2] to catch similar low rewards
+                        disliked_reward_ranges.append((0.0, opp.reward_amount * 1.2))
+                
+                elif reason == 'wrong_location':
+                    # Location is less useful for ranking, skip for now
+                    pass
+                
+                elif reason in ['spam_irrelevant', 'already_knew_this']:
+                    # These are opportunity-specific, not pattern-based
+                    pass
+                
+                # Always track type and platform (hard negatives)
+                disliked_types.add(opp.opportunity_type)
+                disliked_platforms.add(opp.platform_name)
+            
+            # Merge overlapping reward ranges
+            if disliked_reward_ranges:
+                disliked_reward_ranges = self._merge_reward_ranges(disliked_reward_ranges)
+            
+            patterns = {
+                'disliked_types': disliked_types,
+                'disliked_platforms': disliked_platforms,
+                'disliked_reward_ranges': disliked_reward_ranges,
+                'disliked_skills': disliked_skills
+            }
+            
+            return patterns if any(patterns.values()) else None
+            
+        except Exception as e:
+            logger.error(f"Error extracting feedback patterns for user {user_id}: {e}", exc_info=True)
+            return None
+    
+    def _merge_reward_ranges(self, ranges: List[Tuple[float, float]]) -> List[Tuple[float, float]]:
+        """
+        Merge overlapping reward ranges.
+        
+        Args:
+            ranges: List of (min, max) tuples
+            
+        Returns:
+            Merged list of non-overlapping ranges
+        """
+        if not ranges:
+            return []
+        
+        # Sort by min value
+        sorted_ranges = sorted(ranges, key=lambda x: x[0])
+        merged = [sorted_ranges[0]]
+        
+        for current_min, current_max in sorted_ranges[1:]:
+            last_min, last_max = merged[-1]
+            
+            # If ranges overlap or are adjacent, merge them
+            if current_min <= last_max:
+                merged[-1] = (last_min, max(last_max, current_max))
+            else:
+                merged.append((current_min, current_max))
+        
+        return merged

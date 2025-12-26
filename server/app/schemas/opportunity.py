@@ -27,6 +27,8 @@ class OpportunitySchema(BaseSchema):
     active: t.Optional[bool] = True
     is_verified: t.Optional[bool] = False
     is_featured: t.Optional[bool] = False
+    user_interaction: t.Optional[t.Literal["like", "dislike", None]] = None 
+    user_dislike_reason: t.Optional[str] = None
 
     def to_orm(self) -> OpportunityOrm:
         orm = super().to_orm()

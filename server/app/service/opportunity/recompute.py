@@ -93,6 +93,7 @@ class RecomputeForYouService:
                 deadline,
                 expired,
                 type_category,
+                user_id=user_id,
             )
             
             # 5. Store full response in Redis cache

@@ -18,10 +18,11 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import useMediaQuery from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import posthog from "posthog-js";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { OpportunitiesService } from "@/services/opportunities";
 import { useAuth } from "@/hooks/use-auth";
+import DislikeDialog, { DislikeReason } from "@/components/common/dialog/dislike";
 
 
 export default function OpportunityCard({
@@ -194,14 +195,21 @@ function ThreeDotsMenu() {
 }
 
 function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
-  const [hasInteracted, setHasInteracted] = useState(false);
+  const [currentInteraction, setCurrentInteraction] = useState<"like" | "dislike" | null>(
+    opportunity.user_interaction || null
+  );
   const [isLoading, setIsLoading] = useState(false);
+  const [isDislikeDialogOpen, setIsDislikeDialogOpen] = useState(false);
   const opportunitiesService = new OpportunitiesService();
 
+  // Sync with opportunity prop changes
+  useEffect(() => {
+    setCurrentInteraction(opportunity.user_interaction || null);
+  }, [opportunity.user_interaction]);
+
   const handleLike = async () => {
-    if (hasInteracted || isLoading) return;
+    if (isLoading) return;
     
-    setHasInteracted(true);
     setIsLoading(true);
 
     try {
@@ -209,77 +217,165 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
       const response = await opportunitiesService.likeOpportunity(opportunity.id.toString());
       
       if (response.success) {
+        const newInteraction = response.data?.interaction || null;
+        setCurrentInteraction(newInteraction as "like" | "dislike" | null);
+        
         // Track in PostHog for analytics
-        posthog.capture("opportunity_liked", {
-          opportunity_id: opportunity.id,
-          opportunity_title: opportunity.title,
-          company_name: opportunity.company_name,
-          opportunity_type: opportunity.opportunity_type,
-        });
-
-        toast.success("You liked this opportunity!");
+        if (newInteraction === "like") {
+          posthog.capture("opportunity_liked", {
+            opportunity_id: opportunity.id,
+            opportunity_title: opportunity.title,
+            company_name: opportunity.company_name,
+            opportunity_type: opportunity.opportunity_type,
+          });
+          toast.success("You liked this opportunity!");
+        } else {
+          posthog.capture("opportunity_like_removed", {
+            opportunity_id: opportunity.id,
+            opportunity_title: opportunity.title,
+            company_name: opportunity.company_name,
+            opportunity_type: opportunity.opportunity_type,
+          });
+          toast.info("Like removed");
+        }
       } else {
         toast.error(response.error || "Failed to like opportunity");
-        setHasInteracted(false); // Allow retry on error
       }
     } catch (error) {
       toast.error("Failed to like opportunity. Please try again.");
-      setHasInteracted(false); // Allow retry on error
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleDislike = async () => {
-    if (hasInteracted || isLoading) return;
+  const handleDislikeClick = async () => {
+    if (isLoading) return;
     
-    setHasInteracted(true);
+    // If already disliked, toggle off directly without dialog
+    if (currentInteraction === "dislike") {
+      setIsLoading(true);
+      try {
+        // Call backend API with existing reason to toggle off
+        const response = await opportunitiesService.dislikeOpportunity(
+          opportunity.id.toString(),
+          opportunity.user_dislike_reason || "spam_irrelevant", // Use existing reason or default
+          undefined
+        );
+        
+        if (response.success) {
+          const newInteraction = response.data?.interaction || null;
+          setCurrentInteraction(newInteraction as "like" | "dislike" | null);
+          
+          posthog.capture("opportunity_dislike_removed", {
+            opportunity_id: opportunity.id,
+            opportunity_title: opportunity.title,
+            company_name: opportunity.company_name,
+            opportunity_type: opportunity.opportunity_type,
+            previous_dislike_reason: opportunity.user_dislike_reason,
+          });
+          toast.info("Dislike removed");
+        } else {
+          toast.error(response.error || "Failed to remove dislike");
+        }
+      } catch (error) {
+        toast.error("Failed to remove dislike. Please try again.");
+      } finally {
+        setIsLoading(false);
+      }
+    } else {
+      // Not disliked yet - open dialog to get reason
+      setIsDislikeDialogOpen(true);
+    }
+  };
+
+  const handleDislikeConfirm = async (reason: DislikeReason, feedbackText?: string) => {
+    if (isLoading) return;
+    
     setIsLoading(true);
+    setIsDislikeDialogOpen(false);
 
     try {
-      // Call backend API
-      const response = await opportunitiesService.dislikeOpportunity(opportunity.id.toString());
+      // Call backend API with reason and feedback
+      const response = await opportunitiesService.dislikeOpportunity(
+        opportunity.id.toString(),
+        reason,
+        feedbackText
+      );
       
       if (response.success) {
+        const newInteraction = response.data?.interaction || null;
+        setCurrentInteraction(newInteraction as "like" | "dislike" | null);
+        
         // Track in PostHog for analytics
-        posthog.capture("opportunity_disliked", {
-          opportunity_id: opportunity.id,
-          opportunity_title: opportunity.title,
-          company_name: opportunity.company_name,
-          opportunity_type: opportunity.opportunity_type,
-        });
-
-        toast.info("We will consider your feedback :)");
+        if (newInteraction === "dislike") {
+          posthog.capture("opportunity_disliked", {
+            opportunity_id: opportunity.id,
+            opportunity_title: opportunity.title,
+            company_name: opportunity.company_name,
+            opportunity_type: opportunity.opportunity_type,
+            dislike_reason: reason,
+            has_feedback_text: !!feedbackText,
+          });
+          toast.info("We will consider your feedback :)");
+        } else {
+          posthog.capture("opportunity_dislike_removed", {
+            opportunity_id: opportunity.id,
+            opportunity_title: opportunity.title,
+            company_name: opportunity.company_name,
+            opportunity_type: opportunity.opportunity_type,
+            previous_dislike_reason: reason,
+          });
+          toast.info("Dislike removed");
+        }
       } else {
         toast.error(response.error || "Failed to record feedback");
-        setHasInteracted(false); // Allow retry on error
       }
     } catch (error) {
       toast.error("Failed to record feedback. Please try again.");
-      setHasInteracted(false); // Allow retry on error
     } finally {
       setIsLoading(false);
     }
   };
 
+  const isLiked = currentInteraction === "like";
+  const isDisliked = currentInteraction === "dislike";
+
   return (
     <>
-      <div className="flex flex-row items-center gap-3.5 pl-3.5 bg-[#F0F0F0] rounded-2xl hover:bg-[#E0E0E0] transition-colors cursor-pointer relative z-10 [&:has(button:hover)]:bg-[#F0F0F0]">
+      <div className={cn(
+        "flex flex-row items-center gap-3.5 pl-3.5 rounded-2xl transition-colors cursor-pointer relative z-10",
+        isDisliked 
+          ? "bg-red-100 hover:bg-red-200" 
+          : "bg-[#F0F0F0] hover:bg-[#E0E0E0] [&:has(button:hover)]:bg-[#F0F0F0]"
+      )}>
         <button
-          onClick={handleDislike}
-          disabled={hasInteracted || isLoading}
-          className="cursor-pointer relative z-10 disabled:opacity-50 disabled:cursor-not-allowed"
+          onClick={handleDislikeClick}
+          disabled={isLoading}
+          className={cn(
+            "cursor-pointer relative z-10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors",
+            isDisliked && "text-red-600"
+          )}
         >
-          <ThumbsDownIcon className="w-4 h-4 text-black disabled:text-gray-300" />
+          <ThumbsDownIcon className="w-4 h-4" />
         </button>
         <button
           onClick={handleLike}
-          disabled={hasInteracted || isLoading}
-          className="cursor-pointer p-2 rounded-full h-8 w-8 bg-black text-white flex items-center justify-center hover:bg-black/90 transition-colors active:scale-95 relative z-20 disabled:opacity-50 disabled:cursor-not-allowed"
+          disabled={isLoading}
+          className={cn(
+            "cursor-pointer p-2 rounded-full h-8 w-8 flex items-center justify-center transition-colors active:scale-95 relative z-20 disabled:opacity-50 disabled:cursor-not-allowed",
+            isLiked 
+              ? "bg-blue-primary text-white hover:bg-blue-primary/90" 
+              : "bg-black text-white hover:bg-black/90"
+          )}
         >
-          <ThumbsUpIcon className="w-4 h-4 text-white disabled:text-gray-300" />
+          <ThumbsUpIcon className="w-4 h-4" />
         </button>
       </div>
+      <DislikeDialog
+        open={isDislikeDialogOpen}
+        onOpenChange={setIsDislikeDialogOpen}
+        onConfirm={handleDislikeConfirm}
+      />
     </>
   );
 }
