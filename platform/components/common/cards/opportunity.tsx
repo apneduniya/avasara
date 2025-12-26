@@ -3,6 +3,7 @@
 import { IOpportunity } from "@/types/opportunities";
 import removeEmojis from "@/utils/remove-emojis";
 import formatDeadline from "@/utils/format-deadline";
+import { formatCurrencyString } from "@/utils/format-number";
 import {
   MapPin,
   CalendarIcon,
@@ -20,6 +21,8 @@ import posthog from "posthog-js";
 import { useState } from "react";
 import { toast } from "sonner";
 import { OpportunitiesService } from "@/services/opportunities";
+import { useAuth } from "@/hooks/use-auth";
+
 
 export default function OpportunityCard({
   opportunity,
@@ -29,6 +32,14 @@ export default function OpportunityCard({
   const isMobile = useMediaQuery("(max-width: 768px)");
   const isTablet = useMediaQuery("(max-width: 1024px)");
   const isSmallLaptop = useMediaQuery("(max-width: 1280px)");
+  const { user } = useAuth();
+  const currency = user?.preferred_currency || "usd";
+
+  const rewardValue = opportunity.formatted_reward_amount ?? opportunity.reward_amount;
+  const formattedReward = formatCurrencyString(
+    rewardValue,
+    currency,
+  );
 
   const handleViewClick = () => {
     posthog.capture("opportunity_viewed", {
@@ -98,11 +109,7 @@ export default function OpportunityCard({
             </div>
             {/** Other Details */}
             <OtherDetails
-              formattedRewardAmount={
-                isMobile
-                  ? opportunity.formatted_reward_amount?.toString()
-                  : undefined
-              }
+              formattedRewardAmount={isMobile ? formattedReward : undefined}
               companyName={opportunity.company_name}
               opportunityType={opportunity.opportunity_type}
               deadline={opportunity.deadline}
@@ -115,7 +122,7 @@ export default function OpportunityCard({
         {!isMobile && (
           <div className="w-fit flex-1 flex flex-col justify-between items-end">
             <span className="text-base md:text-xl text-green-600 whitespace-nowrap">
-              {opportunity.formatted_reward_amount}
+              {formattedReward}
             </span>
             <div className="w-fit flex flex-row gap-1">
               {/* <ThreeDotsMenu /> */}

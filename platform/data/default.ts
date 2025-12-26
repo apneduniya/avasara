@@ -77,3 +77,6 @@ export const AVAILABLE_DELIVERY_CHANNELS = [
     recommended: false,
   },
 ];
+
+
+export const MIN_THRESHOLD_FOR_ABBREVIATION = 1000000; // 1 million
