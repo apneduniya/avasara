@@ -4,6 +4,8 @@ from app.bot_controller.router import Router
 from app.services.server.user import UserService
 from app.core.config import config
 from app.core.logging import logger
+from app.utils.message_sender import MessageSender
+from shared.messages.types import Platform
 
 
 base_router = Router(name=__name__)
@@ -38,11 +40,15 @@ async def send_welcome(message: types.Message):
         success = user_service.update_telegram_chat_id(username, chat_id)
         
         if success:
-            return [
-                f"✅ Connected successfully, {username}!",
-                "You'll now receive opportunity notifications here.",
-                "We'll send you personalized opportunities matching your skills. 🎯"
-            ]
+            # Send the first touch connection message suite
+            sender = MessageSender(platform=Platform.TELEGRAM)
+            variables = {
+                "username": username or "there",
+                "frontend_url": config.FRONTEND_URL,
+            }
+            await sender.send_suite("first_touch_connection", chat_id, variables)
+            # Return None so middleware doesn't try to send anything
+            return None
         else:
             # Failed - either user doesn't exist or other error
             return [

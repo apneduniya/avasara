@@ -1,4 +1,11 @@
 import asyncio
+import sys
+from pathlib import Path
+
+# Add workspace root to Python path to allow importing from shared/
+workspace_root = Path(__file__).parent.parent.parent
+if str(workspace_root) not in sys.path:
+    sys.path.insert(0, str(workspace_root))
 
 from app.core.logging import logger
 from app.provider.bot_controller import get_bot_controller
