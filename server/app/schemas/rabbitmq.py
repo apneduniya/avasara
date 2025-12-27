@@ -10,6 +10,7 @@ from app.config.settings import config
 @dataclass
 class RabbitMQConfig:
     """RabbitMQ configuration"""
+    url: str = config.RABBITMQ_URL
     host: str = config.RABBITMQ_HOST
     port: int = config.RABBITMQ_PORT
     username: str = config.RABBITMQ_USERNAME

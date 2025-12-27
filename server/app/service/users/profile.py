@@ -24,7 +24,7 @@ class UsersProfileService:
     
     def __init__(self):
         self.users_profile_repository = UsersProfileRepository()
-
+    
     async def get_users_by_skill(self, skill: str) -> List[UserProfileSchema]:
         """
         Get users by skill.
@@ -167,12 +167,25 @@ class UsersProfileService:
             if not existing_profile:
                 raise UserProfileNotFoundError()
             
-            # Update fields from update_data
-            # Only update fields that are provided (not None)
-            update_dict = update_data.model_dump(exclude_unset=True, exclude={'user_id', 'id', 'created_at', 'updated_at'})
+            # Convert the full update_data to ORM format using to_orm()
+            # This ensures proper conversions (e.g., list to CSV for key_skills, dict for JSON fields)
+            updated_orm = update_data.to_orm()
             
-            for key, value in update_dict.items():
-                if value is not None:
+            # Update only the fields that were provided in update_data
+            # Exclude system fields that shouldn't be manually updated
+            update_dict = update_data.model_dump(exclude_unset=True, exclude={'user_id', 'id', 'created_at', 'updated_at', 'onboarding_status'})
+            
+            # Fields to skip when copying from ORM (system-managed fields)
+            skip_fields = {'id', 'created_at', 'updated_at', 'user_id'}
+            
+            for key in update_dict.keys():
+                # Skip system-managed fields
+                if key in skip_fields:
+                    continue
+                    
+                # Get the converted value from the ORM object
+                if hasattr(updated_orm, key):
+                    value = getattr(updated_orm, key)
                     setattr(existing_profile, key, value)
             
             # Save updated profile

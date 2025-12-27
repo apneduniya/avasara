@@ -12,4 +12,5 @@ class StatusSchema(BaseModel):
     timestamp: datetime
     database: dict
     redis: Optional[dict] = None
+    rabbitmq: Optional[dict] = None
     scheduler: Optional[dict] = None

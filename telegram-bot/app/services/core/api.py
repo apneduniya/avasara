@@ -215,9 +215,9 @@ class APIService(BaseAPIService[ApiRoute]):
         """Make a GET request to the API"""
         return self._make_request("GET", url, params=params)
 
-    def post(self, url: ApiRoute, data: dict | None = None) -> dict:
+    def post(self, url: ApiRoute, data: dict | None = None, params: dict | None = None) -> dict:
         """Make a POST request to the API"""
-        return self._make_request("POST", url, json=data)
+        return self._make_request("POST", url, json=data, params=params)
 
     def put(self, url: ApiRoute, data: dict | None = None) -> dict:
         """Make a PUT request to the API"""

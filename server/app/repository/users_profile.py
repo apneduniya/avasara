@@ -1,6 +1,7 @@
 from typing import Optional, List
 
 from sqlalchemy import select, func
+from sqlalchemy.dialects.postgresql import JSONB
 
 from app.models.repository.users_profile import UserProfileOrm
 from app.repository.core.repository import GenericRepository
@@ -25,17 +26,18 @@ class UsersProfileRepository(GenericRepository[UserProfileOrm]):
         if not user_id or not user_id.strip():
             return None
         async with get_db_session() as session:
-            stmt = select(UserProfileOrm).where(UserProfileOrm.user_id == user_id)
+            stmt = select(UserProfileOrm).where(
+                UserProfileOrm.user_id == user_id)
             result = await session.execute(stmt)
             return result.scalar_one_or_none()
-    
+
     async def get_invited_users(self, inviter_user_id: str) -> List[UserProfileOrm]:
         """
         Get all users invited by a specific user.
-        
+
         Args:
             inviter_user_id (str): The user_id of the person who invited others
-            
+
         Returns:
             List[UserProfileOrm]: List of user profiles invited by this user
         """
@@ -47,14 +49,14 @@ class UsersProfileRepository(GenericRepository[UserProfileOrm]):
             ).order_by(UserProfileOrm.created_at.desc())
             result = await session.execute(stmt)
             return result.scalars().all()
-    
+
     async def count_invited_users(self, inviter_user_id: str) -> int:
         """
         Count how many users a specific user has invited.
-        
+
         Args:
             inviter_user_id (str): The user_id of the person who invited others
-            
+
         Returns:
             int: Number of users invited by this user
         """
@@ -67,4 +69,39 @@ class UsersProfileRepository(GenericRepository[UserProfileOrm]):
             result = await session.execute(stmt)
             return result.scalar() or 0
 
+    async def get_by_telegram_username(self, telegram_username: str) -> Optional[UserProfileOrm]:
+        """
+        Get user profile by Telegram username (case-insensitive).
+        """
+
+        if not telegram_username or not telegram_username.strip():
+            return None
+
+        # Normalize username
+        normalized_username = telegram_username.strip().lstrip("@").lower()
+
+        async with get_db_session() as session:
+            stmt = (
+                select(UserProfileOrm)
+                .where(
+                    func.lower(
+                        UserProfileOrm.opportunity_delivery_channel.op("->>")(
+                            "telegram_username"
+                        )
+                    )
+                    == normalized_username
+                )
+            )
+
+            result = await session.execute(stmt)
+            users = result.scalars().all()
+
+            if len(users) > 1:
+                logger.error(
+                    f"Duplicate telegram_username found: {normalized_username}"
+                )
+                # choose a policy:
+                return users[0]  # or raise custom exception
+
+            return users[0] if users else None
 

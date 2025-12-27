@@ -13,6 +13,7 @@ class OpportunityDeliveryChannel(BaseModel):
     is_telegram: Optional[bool] = False
     is_mail: Optional[bool] = False
     telegram_username: Optional[str] = None
+    telegram_chat_id: Optional[int] = None  # Store chat_id for sending messages
 
 # Additional informations for specific users
 class DevelopersProfile(BaseModel):
@@ -172,5 +173,53 @@ class RequestUserOnboarding(BaseModel):
     invited_by_user_id: Optional[str] = None  # If user was invited, store the inviter's user_id
     city: Optional[str] = None
     country: Optional[str] = None
+
+
+class PartialUserProfileUpdate(BaseModel):
+    """
+    Partial user profile update schema - all fields are optional for partial updates
+    """
+    # Basic identity
+    full_name: Optional[str] = None
+    email: Optional[str] = None
+    
+    # Professional summary
+    city: Optional[str] = None
+    country: Optional[str] = None
+    professional_status: Optional[Literal["student", "employed", "freelancer", "intern", "indie hacker", "other"]] = None
+    years_of_experience: Optional[int] = None
+    
+    # Skills
+    key_skills: Optional[List[str]] = None
+    language: Optional[str] = None
+    
+    # Optional links
+    linkedin_url: Optional[str] = None
+    twitter_url: Optional[str] = None
+    portfolio_link: Optional[str] = None
+    
+    # Additional information
+    additional_information: Optional[DevelopersProfile | DesignersProfile | VideoEditorsProfile] = None
+    
+    # Opportunity delivery channel
+    opportunity_delivery_channel: Optional[OpportunityDeliveryChannel] = None
+    
+    # Invitation tracking
+    invited_by_user_id: Optional[str] = None
+    
+    # Currency preference
+    preferred_currency: Optional[str] = None
+    
+    # Activity status
+    status: Optional[Literal["active", "inactive"]] = None
+
+
+class UpdateTelegramChatIdRequest(BaseModel):
+    """
+    Request schema for updating Telegram chat_id by username.
+    Used by Telegram bot when a user starts the bot.
+    """
+    telegram_username: str
+    chat_id: int
 
 

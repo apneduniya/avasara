@@ -1,5 +1,4 @@
 import typing as t
-import json
 
 from app.core.logging import logger
 from app.types.base import BackendAPIResponse
@@ -13,21 +12,24 @@ from app.provider.bot import get_bot
 
 
 class TelegramNotificationService(BaseNotificationService):
-    """Telegram notification service for sending messages to users via Telegram.
+    """
+    Telegram notification service for sending opportunity notifications to users.
 
-    This service handles sending notifications to specific Telegram users by their username.
-    It manages the bot controller lifecycle and provides methods for sending formatted messages.
-
-    Attributes:
-        username (str): The Telegram username to send notifications to
-        chat_id (Optional[int]): The chat ID associated with the username, initialized during service setup
+    This service:
+    - Retrieves user's chat_id from the backend (stored when user starts the bot)
+    - Sends formatted opportunity notifications via Telegram
+    - Temporarily pauses the bot controller to avoid conflicts during sending
+    
+    Note: Users must start the bot first (Telegram API limitation).
+    The chat_id is stored in their profile when they use /start connect_telegram.
     """
 
     def __init__(self, username: str):
-        """Initialize the Telegram notification service.
+        """
+        Initialize the Telegram notification service.
 
         Args:
-            username (str): The Telegram username to send notifications to
+            username: Telegram username to send notifications to
         """
         self._bot_controller = get_bot_controller()
         self._bot = get_bot()
@@ -38,15 +40,16 @@ class TelegramNotificationService(BaseNotificationService):
         self.user_api: APIService[UserAPIRoutes] = None
 
     async def initialize(self) -> None:
-        """Initialize the service by getting the chat ID for the username.
+        """
+        Initialize the service by retrieving the user's chat_id.
 
-        This method:
-        1. Temporarily stops the bot controller to prevent message conflicts
-        2. Attempts to find the chat ID for the given username
-        3. Raises an error if the chat ID cannot be found
+        Steps:
+        1. Stops bot controller to prevent message conflicts
+        2. Fetches chat_id from backend (stored in user profile)
+        3. Raises error if chat_id not found (user hasn't started bot)
 
         Raises:
-            ValueError: If the chat ID cannot be found for the given username
+            ValueError: If chat_id not found - user must start the bot first
         """
         await self._bot_controller.close()
 
@@ -59,53 +62,64 @@ class TelegramNotificationService(BaseNotificationService):
             base_url=UserAPIRoutes.BASE
         )
 
-        self.chat_id = await self._get_chat_id_from_username(self.username)
+        self.chat_id = await self._get_chat_id_from_backend(self.username)
         if self.chat_id is None:
-            logger.error(f"Chat ID not found for username: {self.username}. Might be the user has not started the bot yet.")
-            raise ValueError(f"Chat ID not found for username: {self.username}. Might be the user has not started the bot yet.")
+            logger.error(
+                f"Chat ID not found for username: {self.username}. "
+                "User must start the bot first to receive notifications."
+            )
+            raise ValueError(
+                f"Chat ID not found for username: {self.username}. "
+                "User must start the bot on Telegram first. "
+                "This is a Telegram API limitation."
+            )
 
     async def send_notification(self, message: str) -> None:
-        """Send a notification message to the user.
+        """
+        Send an opportunity notification to the user.
 
         Args:
-            message (str): The message to send, supports Markdown formatting
+            message: Notification text (supports Markdown formatting)
         """
         await self._bot.send_message(
             chat_id=self.chat_id,
             text=message,
             parse_mode="Markdown"
         )
-        logger.info(f"Sent notification to {self.username}: {message}")
-
-    async def _get_updates(self) -> t.List[t.Any]:
-        """Get updates from the Telegram bot.
-
-        Returns:
-            List[t.Any]: A list of updates from the bot
-        """
-        return self.telegram_api.get(TelegramAPIRoutes.GET_UPDATES)
+        logger.info(f"Sent notification to {self.username} (chat_id: {self.chat_id})")
     
-    async def _get_chat_id_from_username(self, username: str) -> t.Optional[int]:
-        """Get the chat ID for a given Telegram username.
+    async def _get_chat_id_from_backend(self, username: str) -> t.Optional[int]:
+        """
+        Retrieve chat_id from backend API.
+        
+        The chat_id is stored in the user's profile when they start the bot
+        with /start connect_telegram command.
 
         Args:
-            username (str): The Telegram username to find the chat ID for
+            username: Telegram username
 
         Returns:
-            Optional[int]: The chat ID if found, None otherwise
+            Chat ID if found, None otherwise
         """
         try:
-            chat_id: BackendAPIResponse[int] = self.user_api.get(UserAPIRoutes.GET_CHAT_ID_BY_USERNAME, params={"telegram_username": username})
-            return chat_id["data"]
+            response: BackendAPIResponse[int] = self.user_api.get(
+                UserAPIRoutes.GET_CHAT_ID_BY_USERNAME,
+                params={"telegram_username": username}
+            )
+            chat_id = response.get("data")
+            if chat_id:
+                logger.debug(f"Retrieved chat_id {chat_id} for username {username}")
+            return chat_id
         except Exception as e:
-            logger.error(f"Error getting chat ID for username: {username}. Error: {e}")
+            logger.error(f"Error getting chat_id for {username}: {e}")
             return None
     
     async def end(self) -> None:
-        """End the service by restarting the bot controller.
-
-        This method restarts the bot controller to resume normal bot operation
-        after sending notifications.
+        """
+        Restart the bot controller to resume normal bot operation.
+        
+        Called after sending notifications to allow the bot to continue
+        handling user commands.
         """
         await self._bot_controller.start()
 

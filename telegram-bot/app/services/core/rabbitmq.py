@@ -68,14 +68,55 @@ class RabbitMQService:
             return channel
 
     async def _create_connection(self) -> Connection:
-        """Create a new RabbitMQ connection"""
-        return await connect_robust(
-            host=self.config.host,
-            port=self.config.port,
-            login=self.config.username,
-            password=self.config.password,
-            virtualhost=self.config.virtual_host
-        )
+        """Create a new RabbitMQ connection
+        
+        Uses RABBITMQ_URL if provided (for CloudAMQP with SSL), 
+        otherwise falls back to individual connection parameters.
+        """
+        if self.config.has_url:
+            # Use URL for managed services like CloudAMQP (supports amqps://)
+            logger.info(f"Connecting to RabbitMQ using URL: {self._mask_url(self.config.url)}")
+            try:
+                return await connect_robust(self.config.url)
+            except Exception as e:
+                logger.error(
+                    f"Failed to connect to RabbitMQ using URL. "
+                    f"Error: {str(e)}. "
+                    f"Please check your RABBITMQ_URL environment variable or ensure the server is accessible."
+                )
+                raise
+        else:
+            # Use individual parameters for local/custom setups
+            logger.info(f"Connecting to RabbitMQ using host: {self.config.host}:{self.config.port}")
+            try:
+                return await connect_robust(
+                    host=self.config.host,
+                    port=self.config.port,
+                    login=self.config.username,
+                    password=self.config.password,
+                    virtualhost=self.config.virtual_host
+                )
+            except Exception as e:
+                logger.error(
+                    f"Failed to connect to RabbitMQ at {self.config.host}:{self.config.port}. "
+                    f"Error: {str(e)}. "
+                    f"Please ensure RabbitMQ is running and accessible."
+                )
+                raise
+    
+    def _mask_url(self, url: str) -> str:
+        """Mask sensitive information in RabbitMQ URL for logging"""
+        try:
+            from urllib.parse import urlparse
+            parsed = urlparse(url)
+            if parsed.password:
+                # Replace password with asterisks
+                masked = url.replace(parsed.password, "***")
+                return masked
+            return url
+        except Exception:
+            # If parsing fails, return as-is
+            return url
 
     async def _create_channel(self) -> Channel:
         """Create a new channel"""
