@@ -70,14 +70,25 @@ class RabbitMQService:
             return channel
 
     async def _create_connection(self) -> Connection:
-        """Create a new RabbitMQ connection"""
-        return await connect_robust(
-            host=self.config.host,
-            port=self.config.port,
-            login=self.config.username,
-            password=self.config.password,
-            virtualhost=self.config.virtual_host
-        )
+        """Create a new RabbitMQ connection
+        
+        Uses RABBITMQ_URL if provided (for CloudAMQP with SSL), 
+        otherwise falls back to individual connection parameters.
+        """
+        if self.config.url:
+            # Use URL for managed services like CloudAMQP (supports amqps://)
+            logger.debug(f"Connecting to RabbitMQ using URL (SSL enabled)")
+            return await connect_robust(self.config.url)
+        else:
+            # Use individual parameters for local/custom setups
+            logger.debug(f"Connecting to RabbitMQ using host: {self.config.host}:{self.config.port}")
+            return await connect_robust(
+                host=self.config.host,
+                port=self.config.port,
+                login=self.config.username,
+                password=self.config.password,
+                virtualhost=self.config.virtual_host
+            )
 
     async def _create_channel(self) -> Channel:
         """Create a new channel"""
@@ -181,5 +192,28 @@ class RabbitMQService:
             logger.error(f"Error closing connections: {str(e)}")
             raise
 
+
+async def test_rabbitmq_connection() -> bool:
+    """
+    Test RabbitMQ connection by creating a connection and channel.
+    
+    Returns:
+        True if connection is successful, False otherwise
+    """
+    try:
+        rabbitmq = RabbitMQService()
+        # Try to create a connection and get a channel
+        connection = await rabbitmq._create_connection()
+        if connection and not connection.is_closed:
+            # Test if we can create a channel
+            channel = await connection.channel()
+            await channel.close()
+            await connection.close()
+            logger.debug("RabbitMQ connection test successful")
+            return True
+        return False
+    except Exception as e:
+        logger.warning(f"RabbitMQ connection test failed: {e}")
+        return False
 
 

@@ -13,6 +13,19 @@ class ServerConsumer:
     def __init__(self):
         self.rabbitmq = RabbitMQService()
         self.queue_name = "opportunity_notifications"
+        self.max_retries = 10  # Maximum number of connection retries
+        self.retry_delay = 5  # Initial retry delay in seconds
+        self.max_retry_delay = 300  # Maximum retry delay (5 minutes)
+        self._should_stop = False
+    
+    async def _create_new_rabbitmq_service(self) -> None:
+        """Create a new RabbitMQ service instance to avoid stale connections"""
+        try:
+            if self.rabbitmq:
+                await self.rabbitmq.close()
+        except Exception:
+            pass  # Ignore errors when closing old connection
+        self.rabbitmq = RabbitMQService()
 
     async def _process_message(self, message: dict) -> None:
         """Process a single notification message
@@ -47,18 +60,91 @@ class ServerConsumer:
             logger.error(f"Error processing message: {str(e)}")
             raise
 
+    async def _interruptible_sleep(self, duration: float) -> None:
+        """Sleep that can be interrupted by checking _should_stop frequently"""
+        check_interval = 1.0  # Check every second
+        elapsed = 0.0
+        
+        while elapsed < duration and not self._should_stop:
+            sleep_time = min(check_interval, duration - elapsed)
+            await asyncio.sleep(sleep_time)
+            elapsed += sleep_time
+
     async def start_consuming(self) -> None:
-        """Start consuming messages from RabbitMQ"""
-        try:
-            logger.info("Starting Telegram notification consumer...")
-            await self.rabbitmq.consume(self.queue_name, self._process_message)
-        except Exception as e:
-            logger.error(f"Error in consumer: {str(e)}")
-            raise
+        """Start consuming messages from RabbitMQ with retry logic"""
+        retry_count = 0
+        current_delay = self.retry_delay
+        
+        while not self._should_stop and retry_count < self.max_retries:
+            try:
+                logger.info("Starting Telegram notification consumer...")
+                await self.rabbitmq.consume(self.queue_name, self._process_message)
+                # If we get here, consumption stopped normally
+                break
+            except asyncio.CancelledError:
+                logger.info("Consumer cancelled, shutting down...")
+                raise
+            except Exception as e:
+                if self._should_stop:
+                    logger.info("Consumer shutdown requested, stopping retries...")
+                    break
+                    
+                retry_count += 1
+                error_msg = str(e)
+                
+                logger.error(
+                    f"Error connecting to RabbitMQ (attempt {retry_count}/{self.max_retries}): {error_msg}\n"
+                    f"Please check:\n"
+                    f"1. RabbitMQ server is running and accessible\n"
+                    f"2. RABBITMQ_URL or RABBITMQ_HOST/PORT environment variables are correct\n"
+                    f"3. Network connectivity to RabbitMQ server\n"
+                    f"4. Firewall rules allow connection to RabbitMQ port"
+                )
+                
+                if retry_count >= self.max_retries:
+                    logger.warning(
+                        f"Max retries ({self.max_retries}) reached. "
+                        f"Bot will continue running but notifications will not be processed. "
+                        f"Consumer will retry in the background with {self.max_retry_delay}s intervals."
+                    )
+                    # Continue retrying indefinitely but with longer delays
+                    current_delay = self.max_retry_delay
+                else:
+                    logger.info(f"Retrying connection in {current_delay} seconds...")
+                    await self._interruptible_sleep(current_delay)
+                    # Exponential backoff: double the delay, but cap at max_retry_delay
+                    current_delay = min(current_delay * 2, self.max_retry_delay)
+                
+                if not self._should_stop:
+                    # Create a new RabbitMQ service instance for the next retry
+                    await self._create_new_rabbitmq_service()
+        
+        # If we exit the loop and haven't stopped, keep retrying with max delay
+        while not self._should_stop:
+            try:
+                logger.info("Retrying RabbitMQ connection...")
+                await self.rabbitmq.consume(self.queue_name, self._process_message)
+                break
+            except asyncio.CancelledError:
+                logger.info("Consumer cancelled, shutting down...")
+                raise
+            except Exception as e:
+                if self._should_stop:
+                    logger.info("Consumer shutdown requested, stopping retries...")
+                    break
+                logger.warning(f"RabbitMQ connection failed, retrying in {self.max_retry_delay} seconds: {str(e)}")
+                await self._interruptible_sleep(self.max_retry_delay)
+                if not self._should_stop:
+                    # Create a new RabbitMQ service instance for the next retry
+                    await self._create_new_rabbitmq_service()
 
     async def close(self) -> None:
         """Close RabbitMQ connections"""
-        await self.rabbitmq.close()
+        self._should_stop = True
+        try:
+            await self.rabbitmq.close()
+        except Exception as e:
+            logger.warning(f"Error closing RabbitMQ connections: {str(e)}")
 
 
 if __name__ == "__main__":

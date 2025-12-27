@@ -8,6 +8,7 @@ from app.core.logging import logger
 from app.config.settings import config
 from app.repository.core.session import check_database_connection, get_pool_status
 from app.utils.redis import test_redis_connection
+from app.service.core.rabbitmq import test_rabbitmq_connection
 from app.schemas.status import StatusSchema
 from app.types.base import BackendAPIResponse
 
@@ -30,6 +31,7 @@ class StatusController:
         - Environment information
         - Database connection status
         - Redis connection status
+        - RabbitMQ connection status
         - Scheduler status (if enabled)
         
         This endpoint does not require authentication and is suitable for cron job monitoring.
@@ -59,6 +61,15 @@ class StatusController:
                 "configured": bool(config.REDIS_URL)
             }
             
+            # Check RabbitMQ connection
+            logger.debug("Checking RabbitMQ connection...")
+            rabbitmq_available = await test_rabbitmq_connection()
+            rabbitmq_status = {
+                "connected": rabbitmq_available,
+                "status": "healthy" if rabbitmq_available else "unavailable",
+                "configured": bool(config.RABBITMQ_URL or config.RABBITMQ_HOST)
+            }
+            
             # Check scheduler status if enabled
             scheduler_status = None
             if config.APSCHEDULER_ENABLED:
@@ -72,7 +83,7 @@ class StatusController:
                 }
             
             # Determine overall status
-            # Redis is optional (graceful degradation), so only DB affects overall status
+            # Redis and RabbitMQ are optional (graceful degradation), so only DB affects overall status
             overall_status = "healthy" if db_available else "degraded"
             
             status_data = StatusSchema(
@@ -82,12 +93,13 @@ class StatusController:
                 timestamp=datetime.utcnow(),
                 database=database_status,
                 redis=redis_status,
+                rabbitmq=rabbitmq_status,
                 scheduler=scheduler_status
             )
             
             logger.info(
                 f"Status check completed - Status: {overall_status}, "
-                f"DB: {db_available}, Redis: {redis_available}"
+                f"DB: {db_available}, Redis: {redis_available}, RabbitMQ: {rabbitmq_available}"
             )
             
             return BackendAPIResponse[StatusSchema](
@@ -113,6 +125,11 @@ class StatusController:
                     "connected": False,
                     "status": "unknown",
                     "configured": bool(config.REDIS_URL)
+                },
+                rabbitmq={
+                    "connected": False,
+                    "status": "unknown",
+                    "configured": bool(config.RABBITMQ_URL or config.RABBITMQ_HOST)
                 },
                 scheduler=None
             )

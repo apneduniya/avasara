@@ -44,7 +44,8 @@ class OpportunityRanker:
     def rank_opportunities(
         self,
         opportunities: List[OpportunitySchema],
-        user_skills: List[str]
+        user_skills: List[str],
+        user_feedback_patterns: Optional[Dict[str, any]] = None  # type: ignore
     ) -> List[OpportunitySchema]:
         """
         Rank opportunities by relevance to user, returning sorted list (best first).
@@ -52,6 +53,11 @@ class OpportunityRanker:
         Args:
             opportunities: List of opportunities to rank
             user_skills: User's skills for matching
+            user_feedback_patterns: Optional dict with user's dislike patterns:
+                - disliked_types: set of opportunity types
+                - disliked_platforms: set of platform names
+                - disliked_reward_ranges: list of (min, max) tuples
+                - disliked_skills: set of skills (from not_my_skillset feedback)
             
         Returns:
             Sorted list of opportunities with highest relevance first
@@ -79,7 +85,8 @@ class OpportunityRanker:
                 score = self._calculate_relevance_score(
                     opp,
                     user_skills_normalized,
-                    reward_stats
+                    reward_stats,
+                    user_feedback_patterns
                 )
                 scored_opportunities.append((opp, score))
                 logger.debug(
@@ -110,7 +117,8 @@ class OpportunityRanker:
         self,
         opportunity: OpportunitySchema,
         user_skills_normalized: List[str],
-        reward_stats: Dict[str, float]
+        reward_stats: Dict[str, float],
+        user_feedback_patterns: Optional[Dict[str, any]] = None  # type: ignore
     ) -> float:
         """
         Calculate comprehensive relevance score for an opportunity.
@@ -155,6 +163,18 @@ class OpportunityRanker:
             self.WEIGHT_REWARD * reward_score +
             self.WEIGHT_COMPANY_LOGO * logo_score
         )
+        
+        # Apply feedback penalties if user feedback patterns are provided
+        if user_feedback_patterns:
+            penalty_multiplier = self._apply_feedback_penalties(
+                opportunity,
+                user_feedback_patterns,
+                user_skills_normalized
+            )
+            total_score *= penalty_multiplier
+            logger.debug(
+                f"Applied feedback penalty multiplier: {penalty_multiplier:.2f} to '{opportunity.title[:30]}...'"
+            )
         
         logger.debug(
             f"Score breakdown for '{opportunity.title[:30]}...' - "
@@ -371,6 +391,69 @@ class OpportunityRanker:
         else:
             # No logo - neutral/low score
             return 0.0
+    
+    def _apply_feedback_penalties(
+        self,
+        opportunity: OpportunitySchema,
+        user_feedback_patterns: Dict[str, any],  # type: ignore
+        user_skills_normalized: List[str]
+    ) -> float:
+        """
+        Apply feedback-based penalties to opportunity score.
+        
+        Hard negatives (multiply by 0.1-0.3):
+        - Disliked opportunity type
+        - Disliked platform/source
+        - Disliked reward range
+        
+        Soft negatives (multiply by 0.5-0.7):
+        - Skills overlap with disliked opportunities (not_my_skillset)
+        
+        Args:
+            opportunity: The opportunity being scored
+            user_feedback_patterns: Dict with dislike patterns
+            user_skills_normalized: User's normalized skills
+            
+        Returns:
+            Multiplier between 0.0 and 1.0 (1.0 = no penalty)
+        """
+        multiplier = 1.0
+        
+        # Hard negative: Disliked opportunity type
+        disliked_types = user_feedback_patterns.get('disliked_types', set())
+        if opportunity.opportunity_type in disliked_types:
+            logger.debug(f"Hard penalty: disliked type '{opportunity.opportunity_type}'")
+            multiplier *= 0.2  # Strong penalty
+        
+        # Hard negative: Disliked platform/source
+        disliked_platforms = user_feedback_patterns.get('disliked_platforms', set())
+        if opportunity.platform_name in disliked_platforms:
+            logger.debug(f"Hard penalty: disliked platform '{opportunity.platform_name}'")
+            multiplier *= 0.2  # Strong penalty
+        
+        # Hard negative: Disliked reward range
+        disliked_reward_ranges = user_feedback_patterns.get('disliked_reward_ranges', [])
+        if opportunity.reward_amount:
+            for min_reward, max_reward in disliked_reward_ranges:
+                if min_reward <= opportunity.reward_amount <= max_reward:
+                    logger.debug(f"Hard penalty: reward {opportunity.reward_amount} in disliked range [{min_reward}, {max_reward}]")
+                    multiplier *= 0.25  # Strong penalty
+                    break
+        
+        # Soft negative: Skills overlap with disliked opportunities
+        disliked_skills = user_feedback_patterns.get('disliked_skills', set())
+        if disliked_skills:
+            opp_skills_normalized = [skill.lower().strip() for skill in opportunity.key_skills]
+            overlap = set(opp_skills_normalized) & disliked_skills
+            if overlap:
+                # More overlap = stronger penalty, but still soft
+                overlap_ratio = len(overlap) / max(len(opp_skills_normalized), 1)
+                # Penalty: 0.7 for 50% overlap, 0.5 for 100% overlap
+                skill_penalty = 0.7 - (overlap_ratio * 0.2)
+                multiplier *= skill_penalty
+                logger.debug(f"Soft penalty: {len(overlap)} disliked skills overlap, penalty: {skill_penalty:.2f}")
+        
+        return max(0.0, min(multiplier, 1.0))  # Clamp to [0.0, 1.0]
     
     def _calculate_reward_statistics(
         self,

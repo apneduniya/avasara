@@ -6,8 +6,7 @@ from fastapi_restful.cbv import cbv
 from app.core.logging import logger
 from app.core.auth import get_current_user_id
 from app.models.core.pageable import PageRequestSchema
-from app.schemas.users_profile import UserProfileSchema, RequestUserOnboarding
-from app.service.chat.data import ChatService
+from app.schemas.users_profile import UserProfileSchema, RequestUserOnboarding, PartialUserProfileUpdate, UpdateTelegramChatIdRequest
 from app.service.opportunity.recompute import RecomputeForYouService
 from app.types.base import BackendAPIResponse
 from app.service.users.profile import UsersProfileService, UserProfileAlreadyExistsError, UserProfileNotFoundError
@@ -20,7 +19,6 @@ users_profile_router = APIRouter()
 @cbv(users_profile_router)
 class UsersProfileController:
     def __init__(self):
-        self.chat_service = ChatService()
         self.pageable = PageRequestSchema(page=1, size=10, sort='created_at', direction='DESC')
         self.users_profile_service = UsersProfileService()
         self.recompute_service = RecomputeForYouService()
@@ -29,50 +27,38 @@ class UsersProfileController:
     async def get_chat_id_by_username(
         self,
         telegram_username: str = Query(..., description="Telegram username"),
-        authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
-        Get chat ID by username.
+        Get chat_id by Telegram username.
         
-        Requires authentication. Users can only get chat IDs for their own username.
-        This is used to verify Telegram username ownership.
+        This endpoint is used by the Telegram bot to retrieve a user's chat_id
+        from their profile. The chat_id is stored when the user starts the bot.
+        
+        Note: This endpoint does not require authentication as it's called by the bot.
         """
-        logger.info(f"Fetching chat ID for telegram username: {telegram_username} by authenticated user: {authenticated_user_id}")
+        logger.info(f"Fetching chat_id for telegram username: {telegram_username}")
         
         if not telegram_username or not telegram_username.strip():
             logger.warning("Empty telegram username provided")
             raise HTTPException(status_code=400, detail="Telegram username cannot be empty")
         
         try:
-            # Get chat id
-            logger.debug(f"Calling chat service to get chat ID for username: {telegram_username}")
-            chat_id = await self.chat_service.get_chat_id_by_username(telegram_username)
+            chat_id = await self.users_profile_service.get_chat_id_by_telegram_username(telegram_username)
             
             if chat_id is None:
-                logger.warning(f"No chat ID found for telegram username: {telegram_username}")
-                raise HTTPException(status_code=404, detail="User not found")
+                logger.warning(f"No chat_id found for telegram username: {telegram_username}")
+                raise HTTPException(status_code=404, detail="Chat ID not found. User may not have started the bot yet.")
             
-            # Verify that the chat_id matches the authenticated user_id
-            # In Telegram, for private chats, chat_id equals user_id
-            chat_id_str = str(chat_id)
-            if chat_id_str != authenticated_user_id:
-                logger.warning(f"User {authenticated_user_id} attempted to get chat_id {chat_id} for username {telegram_username}")
-                raise HTTPException(
-                    status_code=403,
-                    detail="You can only get chat IDs for your own username"
-                )
-            
-            logger.info(f"Successfully retrieved chat ID {chat_id} for username: {telegram_username}")
+            logger.info(f"Successfully retrieved chat_id {chat_id} for username: {telegram_username}")
             return BackendAPIResponse(
-                success=True, 
-                message="Chat ID fetched successfully", 
+                success=True,
+                message="Chat ID fetched successfully",
                 data=chat_id
             )
         except HTTPException:
-            # Re-raise HTTP exceptions without additional logging
             raise
         except Exception as e:
-            logger.error(f"Unexpected error fetching chat ID for username {telegram_username}: {e}", exc_info=True)
+            logger.error(f"Error fetching chat_id for username {telegram_username}: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=str(e))
 
     @users_profile_router.post('/onboarding', response_model=BackendAPIResponse, status_code=201)
@@ -239,38 +225,60 @@ class UsersProfileController:
     async def update_user_profile(
         self,
         background_tasks: BackgroundTasks,
-        update_data: UserProfileSchema,
+        update_data: PartialUserProfileUpdate,
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
         Update the authenticated user's profile.
         
-        Requires authentication. Only updates fields provided in the request.
+        Requires authentication. Only updates fields provided in the request (partial updates supported).
         If key_skills or preferred_currency change, triggers background recompute of personalized opportunities.
         """
         logger.info(f"Updating user profile for authenticated user: {authenticated_user_id}")
         
         try:
-            # Get existing profile to compare changes
+            # Get existing profile to compare changes and merge with updates
             existing_profile = await self.users_profile_service.get_user_profile(authenticated_user_id)
             
-            # Ensure user_id matches authenticated user
-            update_data.user_id = authenticated_user_id
+            # Merge partial update with existing profile data
+            # Convert existing profile to dict, then update with partial data
+            existing_dict = existing_profile.model_dump(exclude={'id', 'created_at', 'updated_at', 'onboarding_status'})
+            update_dict = update_data.model_dump(exclude_unset=True, exclude_none=False)
+            
+            # Handle nested object merging (e.g., opportunity_delivery_channel)
+            # If update_dict has opportunity_delivery_channel, merge it with existing one
+            if 'opportunity_delivery_channel' in update_dict and update_dict['opportunity_delivery_channel'] is not None:
+                existing_channel = existing_dict.get('opportunity_delivery_channel') or {}
+                update_channel = update_dict['opportunity_delivery_channel']
+                
+                # model_dump() already converts nested BaseModel to dict, so both should be dicts
+                if isinstance(existing_channel, dict) and isinstance(update_channel, dict):
+                    # Merge nested dict: update values override existing ones
+                    merged_channel = {**existing_channel, **update_channel}
+                    update_dict['opportunity_delivery_channel'] = merged_channel
+            
+            # Merge: partial update overrides existing values
+            merged_dict = {**existing_dict, **update_dict}
+            merged_dict['user_id'] = authenticated_user_id
+            
+            # Create full UserProfileSchema from merged data for validation
+            full_update_data = UserProfileSchema(**merged_dict)
             
             # Update profile
             updated_profile = await self.users_profile_service.update_user_profile(
                 authenticated_user_id,
-                update_data
+                full_update_data
             )
             
             # Check if key_skills or preferred_currency changed
+            # Use update_dict to check what was actually updated
             skills_changed = (
-                update_data.key_skills is not None and
-                set(update_data.key_skills) != set(existing_profile.key_skills)
+                'key_skills' in update_dict and
+                set(update_dict.get('key_skills', [])) != set(existing_profile.key_skills)
             )
             currency_changed = (
-                update_data.preferred_currency is not None and
-                update_data.preferred_currency != existing_profile.preferred_currency
+                'preferred_currency' in update_dict and
+                update_dict.get('preferred_currency') != existing_profile.preferred_currency
             )
             
             if skills_changed or currency_changed:
@@ -295,3 +303,44 @@ class UsersProfileController:
         except Exception as e:
             logger.error(f"Error updating user profile for user {authenticated_user_id}: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=f"Error updating user profile: {e}")
+    
+    @users_profile_router.put("/update-telegram-chat-id", response_model=BackendAPIResponse, status_code=200)
+    async def update_telegram_chat_id(
+        self,
+        request: UpdateTelegramChatIdRequest,
+    ):
+        """
+        Update Telegram chat_id for a user by their username.
+        
+        This endpoint is called by the Telegram bot when a user starts the bot.
+        It stores the chat_id so the bot can send messages to the user.
+        
+        Note: This endpoint does not require authentication as it's called by the bot.
+        The bot verifies the username matches before calling this.
+        """
+        logger.info(f"Updating telegram chat_id for username: {request.telegram_username}, chat_id: {request.chat_id}")
+        
+        if not request.telegram_username or not request.telegram_username.strip():
+            logger.warning("Empty telegram username provided")
+            raise HTTPException(status_code=400, detail="Telegram username cannot be empty")
+        
+        try:
+            success = await self.users_profile_service.update_chat_id_by_telegram_username(
+                request.telegram_username, 
+                request.chat_id
+            )
+            
+            if not success:
+                logger.warning(f"Failed to update chat_id for username: {request.telegram_username}")
+                raise HTTPException(status_code=404, detail="User not found with this Telegram username")
+            
+            logger.info(f"Successfully updated chat_id {request.chat_id} for username: {request.telegram_username}")
+            return BackendAPIResponse(
+                success=True,
+                message="Telegram chat_id updated successfully"
+            )
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error updating telegram chat_id for username {request.telegram_username}: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail=f"Error updating telegram chat_id: {e}")

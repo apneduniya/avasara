@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import truncateString from "@/utils/truncate-string";
 import { Skeleton } from "@/components/ui/skeleton";
+import GlobalAlert from "@/components/common/alerts/global-alert";
 
 export default function DashboardOutlet({
   children,
@@ -33,6 +34,7 @@ export default function DashboardOutlet({
         <nav className="sticky top-0 left-0 right-0 z-50 bg-white w-full px-4 md:px-8 lg:px-16 py-4 flex flex-row items-center justify-between border-b border-slate-200">
           {isSmallLaptop ? <TabletNav /> : <LaptopNav />}
         </nav>
+        <GlobalAlert />
         <main
           className={cn(
             "flex-1 overflow-y-auto flex flex-row justify-end px-4 md:px-8 lg:px-16",

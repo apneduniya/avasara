@@ -2,18 +2,22 @@
 
 import { BriefcaseBusinessIcon } from "lucide-react";
 import { useOpportunityStats } from "@/hooks/use-opportunity-stats";
+import { useAuth } from "@/hooks/use-auth";
 import { Skeleton } from "@/components/ui/skeleton";
+import formatNumber from "@/utils/format-number";
+
 
 export default function OpportunityStatsCard() {
-  const { stats } = useOpportunityStats();
+  const { user } = useAuth();
+  const currency = user?.preferred_currency || "usd";
+  const { stats } = useOpportunityStats(currency);
 
   if (!stats) return <Skeleton className="w-full h-22 rounded-4xl" />;
 
   const { symbol, amount } = stats.total_opportunity_value;
   const { opportunity_listed } = stats;
 
-  const formattedAmount = amount.toLocaleString("en-US");
-  const formattedOpportunityListed = opportunity_listed.toLocaleString("en-US");
+  const formattedAmount = formatNumber(amount, currency);
 
   return (
     <>
@@ -30,7 +34,7 @@ export default function OpportunityStatsCard() {
         <div className="flex gap-2.5">
           <BriefcaseBusinessIcon className="w-6 h-6" />
           <div className="flex flex-col">
-            <span className="font-semibold">{formattedOpportunityListed}</span>
+            <span className="font-semibold">{opportunity_listed}</span>
             <span className="text-xs">Opportunity Collected</span>
           </div>
         </div>

@@ -9,6 +9,7 @@ from app.core.config import config
 @dataclass
 class RabbitMQConfig:
     """RabbitMQ configuration"""
+    url: str = config.RABBITMQ_URL
     host: str = config.RABBITMQ_HOST
     port: int = config.RABBITMQ_PORT
     username: str = config.RABBITMQ_USERNAME
@@ -21,6 +22,11 @@ class RabbitMQConfig:
         """Convert exchange_type string to ExchangeType enum"""
         if isinstance(self.exchange_type, str):
             self.exchange_type = ExchangeType[self.exchange_type.upper()]
+    
+    @property
+    def has_url(self) -> bool:
+        """Check if a valid RabbitMQ URL is configured"""
+        return bool(self.url and self.url.strip())
 
 
 @dataclass

@@ -13,6 +13,7 @@ from app.service.users.profile import UsersProfileService, UserProfileNotFoundEr
 from app.repository.user_opportunity_interaction import UserOpportunityInteractionRepository
 from app.types.base import BackendAPIResponse
 from app.schemas.opportunity import OpportunitySchema
+from app.schemas.dislike_request import DislikeRequestSchema
 
 
 opportunity_router = APIRouter()
@@ -68,6 +69,7 @@ class OpportunityController:
                 preferred_currency,
                 deadline,
                 expired,
+                user_id=authenticated_user_id,
             )
             logger.info(f"Successfully fetched {data.total_count} total opportunities, returning {len(data.data)} items for page {pageable.page}")
             logger.debug(f"Total pages: {data.total_pages}, page size: {data.page_size}")
@@ -259,31 +261,51 @@ class OpportunityController:
         authenticated_user_id: str = Depends(get_current_user_id),
     ):
         """
-        Like an opportunity.
+        Like an opportunity (or toggle if already liked).
         
         Stores the like preference and triggers background recompute of personalized opportunities.
+        Returns the updated interaction state.
         """
         logger.info(f"User {authenticated_user_id} liked opportunity {opportunity_id}")
         
         try:
-            # Save interaction to Postgres
-            await self.interaction_repository.save_or_update_interaction(
-                user_id=authenticated_user_id,
-                opportunity_id=opportunity_id,
-                interaction_type="like"
+            # Check if user already liked this opportunity (toggle off)
+            existing = await self.interaction_repository.get_interaction(
+                authenticated_user_id,
+                opportunity_id
             )
             
-            # Trigger background recompute
-            logger.info(f"Triggering background recompute for user {authenticated_user_id} after like")
-            background_tasks.add_task(
-                self.recompute_service.recompute_for_user,
-                authenticated_user_id
-            )
-            
-            return BackendAPIResponse(
-                success=True,
-                message="Opportunity liked successfully"
-            )
+            if existing and existing.interaction_type == "like":
+                # Already liked - remove interaction (toggle off)
+                await self.interaction_repository.delete(existing)
+                
+                logger.info(f"User {authenticated_user_id} removed like from opportunity {opportunity_id}")
+                
+                return BackendAPIResponse(
+                    success=True,
+                    message="Like removed successfully",
+                    data={"interaction": None}
+                )
+            else:
+                # Save or update interaction to like
+                interaction = await self.interaction_repository.save_or_update_interaction(
+                    user_id=authenticated_user_id,
+                    opportunity_id=opportunity_id,
+                    interaction_type="like"
+                )
+                
+                # Trigger background recompute
+                logger.info(f"Triggering background recompute for user {authenticated_user_id} after like")
+                background_tasks.add_task(
+                    self.recompute_service.recompute_for_user,
+                    authenticated_user_id
+                )
+                
+                return BackendAPIResponse(
+                    success=True,
+                    message="Opportunity liked successfully",
+                    data={"interaction": "like"}
+                )
         except Exception as e:
             logger.error(f"Error liking opportunity {opportunity_id} for user {authenticated_user_id}: {e}", exc_info=True)
             raise HTTPException(
@@ -296,33 +318,66 @@ class OpportunityController:
         self,
         background_tasks: BackgroundTasks,
         opportunity_id: str,
+        request: DislikeRequestSchema,
         authenticated_user_id: str = Depends(get_current_user_id),
     ):
         """
-        Dislike an opportunity.
+        Dislike an opportunity (or toggle if already disliked).
         
-        Stores the dislike preference and triggers background recompute of personalized opportunities.
+        Stores the dislike preference with optional reason and feedback text,
+        and triggers background recompute of personalized opportunities.
+        Returns the updated interaction state.
         """
-        logger.info(f"User {authenticated_user_id} disliked opportunity {opportunity_id}")
+        logger.info(f"User {authenticated_user_id} disliked opportunity {opportunity_id} with reason: {request.dislike_reason}")
         
         try:
-            # Save interaction to Postgres
-            await self.interaction_repository.save_or_update_interaction(
-                user_id=authenticated_user_id,
-                opportunity_id=opportunity_id,
-                interaction_type="dislike"
+            # Check if user already disliked this opportunity (toggle off)
+            existing = await self.interaction_repository.get_interaction(
+                authenticated_user_id,
+                opportunity_id
             )
             
-            # Trigger background recompute
-            logger.info(f"Triggering background recompute for user {authenticated_user_id} after dislike")
-            background_tasks.add_task(
-                self.recompute_service.recompute_for_user,
-                authenticated_user_id
-            )
-            
-            return BackendAPIResponse(
-                success=True,
-                message="Opportunity disliked successfully"
+            if existing and existing.interaction_type == "dislike":
+                # Already disliked - remove interaction (toggle off)
+                await self.interaction_repository.delete(existing)
+                
+                logger.info(f"User {authenticated_user_id} removed dislike from opportunity {opportunity_id}")
+                
+                return BackendAPIResponse(
+                    success=True,
+                    message="Dislike removed successfully",
+                    data={"interaction": None}
+                )
+            else:
+                # Save or update interaction to dislike
+                interaction = await self.interaction_repository.save_or_update_interaction(
+                    user_id=authenticated_user_id,
+                    opportunity_id=opportunity_id,
+                    interaction_type="dislike",
+                    dislike_reason=request.dislike_reason,
+                    dislike_feedback_text=request.dislike_feedback_text
+                )
+                
+                # Trigger background recompute
+                logger.info(f"Triggering background recompute for user {authenticated_user_id} after dislike")
+                background_tasks.add_task(
+                    self.recompute_service.recompute_for_user,
+                    authenticated_user_id
+                )
+                
+                return BackendAPIResponse(
+                    success=True,
+                    message="Opportunity disliked successfully",
+                    data={
+                        "interaction": "dislike",
+                        "dislike_reason": interaction.dislike_reason
+                    }
+                )
+        except ValueError as e:
+            logger.warning(f"Invalid dislike request for opportunity {opportunity_id}: {e}")
+            raise HTTPException(
+                status_code=400,
+                detail=str(e)
             )
         except Exception as e:
             logger.error(f"Error disliking opportunity {opportunity_id} for user {authenticated_user_id}: {e}", exc_info=True)

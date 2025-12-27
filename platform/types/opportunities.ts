@@ -32,6 +32,8 @@ export interface IOpportunity {
   is_verified: boolean;
   is_featured: boolean;
   platform_logo: IPlatformLogo;
+  user_interaction?: "like" | "dislike" | null;
+  user_dislike_reason?: string | null;
 }
 
 export type OpportunityDeadlineFilter = "day" | "week" | "month" | "year";
