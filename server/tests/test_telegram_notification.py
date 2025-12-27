@@ -3,21 +3,26 @@ Test script to send a live opportunity notification via Telegram.
 
 This script:
 1. Fetches a real opportunity from the database
-2. Publishes it to RabbitMQ
-3. The Telegram bot consumes it and sends to your Telegram
+2. Matches it with the user to get matched skills
+3. Formats it using the real enriched message formatter
+4. Publishes it to RabbitMQ
+5. The Telegram bot consumes it and sends to your Telegram
 """
 import asyncio
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 
 # Add app to path
 sys.path.insert(0, '/Users/thatsmeadarsh/myprograms/avasara/server')
 
 from app.core.logging import logger
 from app.service.core.rabbitmq import RabbitMQService
-from app.schemas.rabbitmq import RabbitMQMessage
+from app.schemas.rabbitmq import RabbitMQMessage, OpportunityNotification
 from app.repository.users_profile import UsersProfileRepository
 from app.repository.opportunity import OpportunityRepository
+from app.service.opportunity.matcher import OpportunityMatcher
+from app.helpers.notification.enriched_message import format_enriched_opportunity, check_location_match
+from app.schemas.users_profile import UserProfileSchema
 
 
 async def test_telegram_notification(telegram_username_input: str):
@@ -31,24 +36,35 @@ async def test_telegram_notification(telegram_username_input: str):
     print(f"📝 Step 1: Fetching user profile for @{telegram_username_input}...")
     users_repo = UsersProfileRepository()
     
-    telegram_user = await users_repo.get_by_telegram_username(telegram_username_input)
+    user_orm = await users_repo.get_by_telegram_username(telegram_username_input)
     
-    if not telegram_user:
+    if not user_orm:
         print(f"   ❌ No user found with Telegram username: @{telegram_username_input}")
         print("   💡 Tip: Make sure you've set your Telegram username in your profile")
         return
+    
+    # Convert ORM to schema for compatibility with formatters
+    telegram_user = UserProfileSchema.from_orm_entity(user_orm)
     
     if not telegram_user.opportunity_delivery_channel:
         print("   ❌ User doesn't have Telegram enabled!")
         return
     
+    # Handle both dict (from ORM) and OpportunityDeliveryChannel object
     channel = telegram_user.opportunity_delivery_channel
-    if not isinstance(channel, dict) or not channel.get("is_telegram"):
-        print("   ❌ Telegram is not enabled for this user!")
-        return
-    
-    telegram_username = channel.get("telegram_username")
-    chat_id = channel.get("telegram_chat_id")
+    if isinstance(channel, dict):
+        if not channel.get("is_telegram"):
+            print("   ❌ Telegram is not enabled for this user!")
+            return
+        telegram_username = channel.get("telegram_username")
+        chat_id = channel.get("telegram_chat_id")
+    else:
+        # It's an OpportunityDeliveryChannel object
+        if not channel.is_telegram:
+            print("   ❌ Telegram is not enabled for this user!")
+            return
+        telegram_username = channel.telegram_username
+        chat_id = channel.telegram_chat_id
     
     print(f"   ✅ Found user: {telegram_user.full_name}")
     print(f"   📱 Telegram: @{telegram_username}")
@@ -64,8 +80,7 @@ async def test_telegram_notification(telegram_username_input: str):
     print("\n📦 Step 2: Fetching a live opportunity from database...")
     opp_repo = OpportunityRepository()
     opportunities = await opp_repo.get_paged_items_with_deadline(
-        pageable={'page': 1, 'size': 5},
-        params={}
+        pageable={'page': 1, 'size': 5}
     )
     
     if not opportunities or len(opportunities[0]) == 0:
@@ -74,49 +89,82 @@ async def test_telegram_notification(telegram_username_input: str):
     
     opportunity = opportunities[0][0]  # Get first opportunity
     print(f"   ✅ Found opportunity: {opportunity.title[:50]}...")
-    print(f"   💰 Reward: {opportunity.reward_amount} {opportunity.reward_currency}")
+    print(f"   💰 Reward: {opportunity.reward_amount} {opportunity.currency}")
     print(f"   🏢 Platform: {opportunity.platform_name}")
-    print(f"   🔗 Link: {opportunity.platform_link[:60]}...")
+    print(f"   🔗 Link: {opportunity.know_more_link[:60]}...")
     
-    # Step 3: Create notification message
-    print("\n✉️  Step 3: Creating notification message...")
+    # Step 3: Match opportunity with user to get matched skills
+    print("\n🔍 Step 3: Matching opportunity with user to get matched skills...")
+    matcher = OpportunityMatcher()
     
-    message_text = f"""
-🎯 *New Opportunity Match!*
-
-*{opportunity.title}*
-
-💰 *Reward:* {opportunity.reward_amount} {opportunity.reward_currency}
-🏢 *Platform:* {opportunity.platform_name}
-📍 *Location:* {opportunity.location or 'Remote'}
-
-*Description:*
-{opportunity.description[:200]}...
-
-🔗 [View Opportunity]({opportunity.platform_link})
-
-_Matched based on your skills and preferences_
-"""
+    # Get matched skills for this user-opportunity pair
+    matched_skills = []
+    try:
+        # Match the opportunity and find this user in the results
+        user_skill_pairs = await matcher.match_opportunity_with_users_and_skills(opportunity)
+        for matched_user, skills in user_skill_pairs:
+            if matched_user.id == telegram_user.id:
+                matched_skills = skills
+                break
+        
+        if not matched_skills:
+            # Fallback: manually check for skill overlap
+            user_skills = telegram_user.key_skills or []
+            opp_skills = opportunity.key_skills or []
+            matched_skills = [skill for skill in opp_skills if skill in user_skills]
+            if not matched_skills:
+                # Use first few opportunity skills as fallback for testing
+                matched_skills = opp_skills[:3] if opp_skills else []
+        
+        print(f"   ✅ Found {len(matched_skills)} matched skills: {', '.join(matched_skills[:3])}")
+    except Exception as e:
+        print(f"   ⚠️  Warning: Could not match skills: {e}")
+        print("   💡 Using opportunity skills as fallback...")
+        matched_skills = opportunity.key_skills[:3] if opportunity.key_skills else []
     
-    print(f"   ✅ Message created ({len(message_text)} characters)")
+    # Step 4: Format enriched notification message
+    print("\n✉️  Step 4: Creating enriched notification message...")
     
-    # Step 4: Publish to RabbitMQ
-    print("\n🐰 Step 4: Publishing to RabbitMQ...")
+    try:
+        message_text = await format_enriched_opportunity(
+            opportunity=opportunity,
+            user=telegram_user,
+            matched_skills=matched_skills
+        )
+        print(f"   ✅ Enriched message created ({len(message_text)} characters)")
+    except Exception as e:
+        print(f"   ❌ Failed to format enriched message: {e}")
+        logger.error(f"Error formatting enriched message: {e}", exc_info=True)
+        return
+    
+    # Check location match
+    location_match = check_location_match(opportunity, telegram_user)
+    print(f"   📍 Location match: {location_match}")
+    
+    # Step 5: Publish to RabbitMQ
+    print("\n🐰 Step 5: Publishing to RabbitMQ...")
     
     try:
         rabbitmq = RabbitMQService()
         
-        notification_data = {
-            "username": telegram_username,
-            "message": message_text,
-            "timestamp": datetime.utcnow().isoformat(),
-            "opportunity_id": opportunity.id,
-            "opportunity_type": opportunity.opportunity_type,
-        }
+        # Create notification using the same structure as production
+        notification_data = OpportunityNotification(
+            username=telegram_username,
+            message=message_text,
+            timestamp=datetime.now(timezone.utc).isoformat(),
+            opportunity_id=opportunity.id,
+            matched_skills=matched_skills,
+            opportunity_type=opportunity.opportunity_type,
+            location_match=location_match
+        )
         
         message = RabbitMQMessage(
-            body=notification_data,
-            routing_key="opportunity_notifications"
+            body=notification_data.model_dump(),
+            routing_key="opportunity_notifications",
+            headers={
+                "type": "telegram_notification",
+                "priority": "high"
+            }
         )
         
         await rabbitmq.publish(message)
@@ -129,8 +177,8 @@ _Matched based on your skills and preferences_
         logger.error(f"RabbitMQ publish error: {e}", exc_info=True)
         return
     
-    # Step 5: Wait for delivery
-    print("\n⏳ Step 5: Waiting for Telegram bot to deliver...")
+    # Step 6: Wait for delivery
+    print("\n⏳ Step 6: Waiting for Telegram bot to deliver...")
     print(f"   📱 Check your Telegram chat with @avasara_bot")
     print(f"   ⏱️  This should arrive in a few seconds...")
     

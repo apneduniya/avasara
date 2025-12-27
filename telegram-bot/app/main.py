@@ -67,6 +67,7 @@ async def main() -> None:
     
     Starts both the bot and the RabbitMQ consumer.
     The bot will start even if RabbitMQ is unavailable.
+    Both services run concurrently and only shut down on KeyboardInterrupt.
     """
     bot_task = None
     consumer_task = None
@@ -76,35 +77,28 @@ async def main() -> None:
         bot_task = asyncio.create_task(start_bot())
         consumer_task = asyncio.create_task(start_server_consumer())
         
-        # Wait for either task to complete or be cancelled
-        done, pending = await asyncio.wait(
-            [bot_task, consumer_task],
-            return_when=asyncio.FIRST_COMPLETED
-        )
-        
-        # Cancel remaining tasks
-        for task in pending:
-            task.cancel()
-            try:
-                await task
-            except asyncio.CancelledError:
-                pass
-        
-        # Check results
-        for task in done:
-            try:
-                result = await task
-                if isinstance(result, Exception):
-                    logger.error(f"Task error: {result}")
-            except asyncio.CancelledError:
-                logger.info("Task was cancelled")
-            except Exception as e:
-                logger.error(f"Task exception: {e}")
+        # Run both tasks concurrently
+        await asyncio.gather(bot_task, consumer_task, return_exceptions=True)
                 
     except KeyboardInterrupt:
         logger.info("Keyboard interrupt received...")
-    except Exception as e:
-        logger.error(f"An error occurred: {e}")
+        # Cancel both tasks
+        if bot_task and not bot_task.done():
+            bot_task.cancel()
+        if consumer_task and not consumer_task.done():
+            consumer_task.cancel()
+        
+        # Wait for tasks to finish cancellation
+        if bot_task:
+            try:
+                await asyncio.wait_for(bot_task, timeout=2.0)
+            except (asyncio.CancelledError, asyncio.TimeoutError):
+                pass
+        if consumer_task:
+            try:
+                await asyncio.wait_for(consumer_task, timeout=2.0)
+            except (asyncio.CancelledError, asyncio.TimeoutError):
+                pass
     finally:
         # Ensure cleanup happens
         await shutdown()

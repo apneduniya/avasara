@@ -6,7 +6,7 @@ from app.core.logging import logger
 from app.service.core.api import APIService
 from app.service.core.notification import BaseNotificationService
 from app.service.notification.routes import TelegramAPIRoutes
-from app.service.integration.telegram import TelegramIntegrationService
+from app.service.users.profile import UsersProfileService
 
 
 class TelegramNotificationService(BaseNotificationService):
@@ -24,9 +24,9 @@ class TelegramNotificationService(BaseNotificationService):
             service_name="telegram",
             base_url=TelegramAPIRoutes.BASE
         )
-        self.telegram_integration_service = TelegramIntegrationService()
+        self._users_profile_service = UsersProfileService()
         
-        self.chat_id = self._get_chat_id_from_service(username)
+        self.chat_id = self._get_chat_id_by_telegram_username(username)
         if self.chat_id is None:
             logger.error(f"Chat ID not found for username: {username}. User must start the bot first.")
             raise ValueError(
@@ -48,9 +48,9 @@ class TelegramNotificationService(BaseNotificationService):
         """Get bot information"""
         return self.api.get(TelegramAPIRoutes.GET_ME)
     
-    def _get_chat_id_from_service(self, username: str) -> t.Optional[int]:
+    def _get_chat_id_by_telegram_username(self, username: str) -> t.Optional[int]:
         """
-        Get chat_id using the Telegram integration service.
+        Get chat_id by Telegram username.
         
         Uses proper service layer instead of direct database access.
         """
@@ -63,7 +63,7 @@ class TelegramNotificationService(BaseNotificationService):
                 asyncio.set_event_loop(loop)
             
             chat_id = loop.run_until_complete(
-                self.telegram_integration_service.get_chat_id_by_username(username)
+                self._users_profile_service.get_chat_id_by_telegram_username(username)
             )
             return chat_id
         except Exception as e:

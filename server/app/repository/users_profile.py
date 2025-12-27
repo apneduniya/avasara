@@ -2,6 +2,7 @@ from typing import Optional, List
 
 from sqlalchemy import select, func
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.models.repository.users_profile import UserProfileOrm
 from app.repository.core.repository import GenericRepository
@@ -104,4 +105,110 @@ class UsersProfileRepository(GenericRepository[UserProfileOrm]):
                 return users[0]  # or raise custom exception
 
             return users[0] if users else None
+
+    async def get_chat_id_by_telegram_username(self, telegram_username: str) -> Optional[int]:
+        """
+        Get chat_id by Telegram username.
+        
+        Args:
+            telegram_username: The Telegram username (with or without @ prefix)
+            
+        Returns:
+            Optional[int]: The telegram_chat_id if found, None otherwise
+        """
+        if not telegram_username or not telegram_username.strip():
+            return None
+
+        # Normalize username
+        normalized_username = telegram_username.strip().lstrip("@").lower()
+
+        async with get_db_session() as session:
+            stmt = (
+                select(UserProfileOrm)
+                .where(
+                    func.lower(
+                        UserProfileOrm.opportunity_delivery_channel.op("->>")(
+                            "telegram_username"
+                        )
+                    )
+                    == normalized_username
+                )
+            )
+
+            result = await session.execute(stmt)
+            user = result.scalar_one_or_none()
+
+            if user is None:
+                return None
+
+            # Extract chat_id from opportunity_delivery_channel JSON
+            channel = user.opportunity_delivery_channel
+            if isinstance(channel, dict):
+                chat_id = channel.get("telegram_chat_id")
+                return chat_id if chat_id is not None else None
+
+            return None
+
+    async def update_chat_id_by_username(self, telegram_username: str, chat_id: int) -> bool:
+        """
+        Update Telegram chat_id for a user by their username.
+        
+        This method updates the telegram_chat_id in the opportunity_delivery_channel
+        JSON field for the user with the given telegram_username.
+        
+        Args:
+            telegram_username: The Telegram username (with or without @ prefix)
+            chat_id: The Telegram chat_id to store
+            
+        Returns:
+            bool: True if successful, False if user not found or update failed
+        """
+        if not telegram_username or not telegram_username.strip():
+            logger.warning("Empty telegram_username provided for chat_id update")
+            return False
+
+        # Normalize username
+        normalized_username = telegram_username.strip().lstrip("@").lower()
+
+        try:
+            async with get_db_session() as session:
+                # Get user by telegram username within the same session
+                stmt = (
+                    select(UserProfileOrm)
+                    .where(
+                        func.lower(
+                            UserProfileOrm.opportunity_delivery_channel.op("->>")(
+                                "telegram_username"
+                            )
+                        )
+                        == normalized_username
+                    )
+                )
+
+                result = await session.execute(stmt)
+                user: UserProfileOrm = result.scalar_one_or_none()
+
+                if user is None:
+                    logger.warning(f"No user found with telegram_username: {telegram_username}")
+                    return False
+
+                # Update the chat_id in opportunity_delivery_channel
+                channel = user.opportunity_delivery_channel or {}
+                if isinstance(channel, dict):
+                    channel["telegram_chat_id"] = chat_id
+                    user.opportunity_delivery_channel = channel
+                    # Mark the JSON field as modified so SQLAlchemy detects the change
+                    flag_modified(user, "opportunity_delivery_channel")
+                    session.add(user)
+                    await session.flush()
+                    await session.commit()
+                    logger.info(f"Successfully updated chat_id {chat_id} for username: {telegram_username}")
+                    return True
+                else:
+                    logger.error(f"Invalid delivery channel format for username: {telegram_username}")
+                    return False
+
+        except Exception as e:
+            logger.error(f"Error updating chat_id for username {telegram_username}: {e}", exc_info=True)
+            return False
 

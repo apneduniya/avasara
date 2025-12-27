@@ -11,7 +11,6 @@ from app.service.opportunity.recompute import RecomputeForYouService
 from app.types.base import BackendAPIResponse
 from app.service.users.profile import UsersProfileService, UserProfileAlreadyExistsError, UserProfileNotFoundError
 from app.utils.country_currency import get_currency_from_country
-from app.service.integration.telegram import TelegramIntegrationService
 
 
 users_profile_router = APIRouter()
@@ -22,7 +21,6 @@ class UsersProfileController:
     def __init__(self):
         self.pageable = PageRequestSchema(page=1, size=10, sort='created_at', direction='DESC')
         self.users_profile_service = UsersProfileService()
-        self.telegram_integration_service = TelegramIntegrationService()
         self.recompute_service = RecomputeForYouService()
 
     @users_profile_router.get("/get-chat-id-by-username", response_model=BackendAPIResponse[int])
@@ -45,7 +43,7 @@ class UsersProfileController:
             raise HTTPException(status_code=400, detail="Telegram username cannot be empty")
         
         try:
-            chat_id = await self.telegram_integration_service.get_chat_id_by_username(telegram_username)
+            chat_id = await self.users_profile_service.get_chat_id_by_telegram_username(telegram_username)
             
             if chat_id is None:
                 logger.warning(f"No chat_id found for telegram username: {telegram_username}")
@@ -327,7 +325,7 @@ class UsersProfileController:
             raise HTTPException(status_code=400, detail="Telegram username cannot be empty")
         
         try:
-            success = await self.telegram_integration_service.update_chat_id_by_username(
+            success = await self.users_profile_service.update_chat_id_by_telegram_username(
                 request.telegram_username, 
                 request.chat_id
             )
