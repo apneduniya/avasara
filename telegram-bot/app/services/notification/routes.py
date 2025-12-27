@@ -8,7 +8,7 @@ class TelegramAPIRoutes(Enum):
     Enum for telegram API routes
     """
 
-    BASE = f"https://api.telegram.org/bot{config.BOT_TOKEN}"
+    BASE = f"https://api.telegram.org/bot{config.TELEGRAM_BOT_TOKEN}"
 
     SEND_MESSAGE = "/sendMessage"
     GET_ME = "/getMe"

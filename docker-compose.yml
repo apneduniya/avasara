@@ -1,0 +1,102 @@
+version: '3.8'
+
+services:
+  # FastAPI Server
+  server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: avasara-server
+    ports:
+      - "8000:8000"
+    environment:
+      # Application Configuration
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      FRONTEND_URL: ${FRONTEND_URL}
+      PLATFORM_URL: ${PLATFORM_URL:-http://localhost:3000}
+      
+      # Database Configuration
+      DATABASE_URL: ${DATABASE_URL}
+      ASYNC_DATABASE_URL: ${ASYNC_DATABASE_URL}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-avasara}
+      POSTGRES_HOST: ${POSTGRES_HOST:-localhost}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      
+      # Redis Configuration
+      REDIS_URL: ${REDIS_URL}
+      
+      # RabbitMQ Configuration
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VIRTUAL_HOST:-/}
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
+      RABBITMQ_EXCHANGE_TYPE: ${RABBITMQ_EXCHANGE_TYPE:-direct}
+      
+      # Scheduler Configuration
+      WORKER_ID: ${WORKER_ID:-0}
+      APSCHEDULER_ENABLED: ${APSCHEDULER_ENABLED:-true}
+      APSCHEDULER_WORKER_ID: ${APSCHEDULER_WORKER_ID:-0}
+      APSCHEDULER_RUN_ON_STARTUP: ${APSCHEDULER_RUN_ON_STARTUP:-false}
+      
+      # Sentry Configuration
+      SENTRY_ENABLED: ${SENTRY_ENABLED:-false}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      
+      # LLM API Keys
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      
+      # Scraping Configuration
+      SCRAPE_DO_TOKEN: ${SCRAPE_DO_TOKEN}
+      SCRAPINGANT_API_KEY: ${SCRAPINGANT_API_KEY}
+      
+      # Telegram Bot Configuration (for notifications)
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+    volumes:
+      - ./server:/app
+      - ./shared:/shared
+    restart: unless-stopped
+
+  # Telegram Bot
+  telegram-bot:
+    build:
+      context: .
+      dockerfile: telegram-bot/Dockerfile
+    container_name: avasara-telegram-bot
+    environment:
+      # Application Configuration
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      
+      # Telegram Bot Configuration
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      
+      # Server Configuration
+      API_URL: ${API_URL:-http://localhost:8000/}
+      
+      # Frontend Configuration
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      
+      # RabbitMQ Configuration
+      # Use either RABBITMQ_URL OR individual RABBITMQ_* variables
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      
+      # Alternative: Individual RabbitMQ settings (used if RABBITMQ_URL not set)
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VIRTUAL_HOST:-/}
+      RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
+      RABBITMQ_EXCHANGE_TYPE: ${RABBITMQ_EXCHANGE_TYPE:-direct}
+    volumes:
+      - ./telegram-bot:/app
+      - ./shared:/shared
+    restart: unless-stopped

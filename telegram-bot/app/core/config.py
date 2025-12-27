@@ -8,7 +8,7 @@ class Config(BaseSettings):
     # Application Configuration
     LOG_LEVEL: str = "INFO"
     ENVIRONMENT: str = "development"
-    BOT_TOKEN: str
+    TELEGRAM_BOT_TOKEN: str
     LOGS_DIR: str = "logs"
 
     # RabbitMQ Configuration

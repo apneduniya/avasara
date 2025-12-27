@@ -1,11 +1,20 @@
 import asyncio
 import sys
+import os
 from pathlib import Path
 
-# Add workspace root to Python path to allow importing from shared/
-workspace_root = Path(__file__).parent.parent.parent
-if str(workspace_root) not in sys.path:
-    sys.path.insert(0, str(workspace_root))
+
+pythonpath = os.environ.get("PYTHONPATH", "")
+is_docker = "/shared" in pythonpath or any("/shared" in p for p in sys.path)
+
+if not is_docker:
+    # Local development: add workspace root to path
+    workspace_root = Path(__file__).parent.parent.parent
+    workspace_root_str = str(workspace_root)
+    # Only add if it's a valid path, exists, contains shared/, and not already in sys.path
+    shared_path = workspace_root / "shared"
+    if workspace_root_str not in sys.path and shared_path.exists() and shared_path.is_dir():
+        sys.path.insert(0, workspace_root_str)
 
 from app.core.logging import logger
 from app.provider.bot_controller import get_bot_controller
