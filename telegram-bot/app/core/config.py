@@ -24,9 +24,6 @@ class Config(BaseSettings):
     # Server Configuration
     API_URL: str = "http://localhost:8000/"
 
-    # HTTP Server Configuration (for health checks and keep-alive)
-    HTTP_PORT: int = 8080
-
     # Frontend Configuration
     FRONTEND_URL: str = "http://localhost:3000"
 
