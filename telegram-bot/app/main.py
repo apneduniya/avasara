@@ -10,10 +10,12 @@ if str(workspace_root) not in sys.path:
 from app.core.logging import logger
 from app.provider.bot_controller import get_bot_controller
 from app.utils.server_consumer import ServerConsumer
+from app.utils.http_server import HTTPServer
 
 # Global references for cleanup
 _bot_controller = None
 _server_consumer = None
+_http_server = None
 
 
 async def start_bot() -> None:
@@ -48,9 +50,34 @@ async def start_server_consumer() -> None:
         logger.info("Bot will continue running, but notifications may not be processed until RabbitMQ is available.")
 
 
+async def start_http_server() -> None:
+    """Start the HTTP server for health checks and keep-alive endpoints"""
+    global _http_server
+    _http_server = HTTPServer()
+    try:
+        await _http_server.start()
+        # Keep the server running indefinitely
+        # The server will handle requests automatically, we just need to keep this task alive
+        while True:
+            await asyncio.sleep(1)  # Small sleep to allow cancellation checks
+    except asyncio.CancelledError:
+        logger.info("HTTP server cancelled, shutting down...")
+        raise
+    except Exception as e:
+        logger.error(f"HTTP server error: {e}")
+        raise
+
+
 async def shutdown() -> None:
     """Gracefully shutdown all services"""
     logger.info("Shutting down gracefully...")
+    
+    # Close HTTP server
+    if _http_server:
+        try:
+            await _http_server.close()
+        except Exception as e:
+            logger.warning(f"Error closing HTTP server: {e}")
     
     # Close consumer
     if _server_consumer:
@@ -72,28 +99,32 @@ async def shutdown() -> None:
 async def main() -> None:
     """Main entry point for the bot.
     
-    Starts both the bot and the RabbitMQ consumer.
+    Starts the bot, RabbitMQ consumer, and HTTP server.
     The bot will start even if RabbitMQ is unavailable.
-    Both services run concurrently and only shut down on KeyboardInterrupt.
+    All services run concurrently and only shut down on KeyboardInterrupt.
     """
     bot_task = None
     consumer_task = None
+    http_server_task = None
     
     try:
-        # Create tasks for bot and consumer
+        # Create tasks for bot, consumer, and HTTP server
         bot_task = asyncio.create_task(start_bot())
         consumer_task = asyncio.create_task(start_server_consumer())
+        http_server_task = asyncio.create_task(start_http_server())
         
-        # Run both tasks concurrently
-        await asyncio.gather(bot_task, consumer_task, return_exceptions=True)
+        # Run all tasks concurrently
+        await asyncio.gather(bot_task, consumer_task, http_server_task, return_exceptions=True)
                 
     except KeyboardInterrupt:
         logger.info("Keyboard interrupt received...")
-        # Cancel both tasks
+        # Cancel all tasks
         if bot_task and not bot_task.done():
             bot_task.cancel()
         if consumer_task and not consumer_task.done():
             consumer_task.cancel()
+        if http_server_task and not http_server_task.done():
+            http_server_task.cancel()
         
         # Wait for tasks to finish cancellation
         if bot_task:
@@ -104,6 +135,11 @@ async def main() -> None:
         if consumer_task:
             try:
                 await asyncio.wait_for(consumer_task, timeout=2.0)
+            except (asyncio.CancelledError, asyncio.TimeoutError):
+                pass
+        if http_server_task:
+            try:
+                await asyncio.wait_for(http_server_task, timeout=2.0)
             except (asyncio.CancelledError, asyncio.TimeoutError):
                 pass
     finally:
