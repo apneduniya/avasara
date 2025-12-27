@@ -26,7 +26,7 @@ def get_bot() -> Bot:
     global _bot
     if _bot is None:
         logger.info("Initializing the Bot instance using the token.")
-        _bot = Bot(token=config.BOT_TOKEN)
+        _bot = Bot(token=config.TELEGRAM_BOT_TOKEN)
     else:
         logger.info("Bot instance already initialized. Returning the existing instance.")
     return _bot
