@@ -29,7 +29,6 @@ RUN pip install --upgrade pip && \
 
 # Create logs directory
 RUN mkdir -p /app/logs
-RUN chown -R appuser:appuser /app/logs
 
 # Production stage
 FROM python:3.12-slim as production
