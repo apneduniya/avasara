@@ -26,6 +26,11 @@ COPY server/requirements.txt .
 RUN pip install --upgrade pip && \
     pip install --user -r requirements.txt
 
+
+# Create logs directory
+RUN mkdir -p /app/logs
+RUN chown -R appuser:appuser /app/logs
+
 # Production stage
 FROM python:3.12-slim as production
 
