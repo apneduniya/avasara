@@ -62,6 +62,7 @@ services:
     volumes:
       - ./server:/app
       - ./shared:/shared
+      - ./server/logs:/app/logs
     restart: unless-stopped
 
   # Telegram Bot
@@ -99,4 +100,6 @@ services:
     volumes:
       - ./telegram-bot:/app
       - ./shared:/shared
+      - ./server/logs:/app.logs
     restart: unless-stopped
+    
