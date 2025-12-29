@@ -39,6 +39,7 @@ ENV PYTHONUNBUFFERED=1 \
 RUN apt-get update && apt-get install -y --no-install-recommends \
     postgresql-client \
     curl \
+    gosu \
     && rm -rf /var/lib/apt/lists/*
 
 # Create non-root user
@@ -58,8 +59,12 @@ COPY --chown=appuser:appuser shared /shared
 # Copy server contents to /app (not server/ directory itself)
 COPY --chown=appuser:appuser server/ /app/
 
-# Switch to non-root user
-USER appuser
+# Copy entrypoint script (as root so it can fix permissions)
+COPY server/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+# Keep as root for entrypoint to fix permissions, then switch to appuser
+# USER appuser will be handled by entrypoint
 
 # Expose the port
 EXPOSE 8000
@@ -67,6 +72,9 @@ EXPOSE 8000
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
     CMD curl -f http://localhost:8000/status/ || exit 1
+
+# Set entrypoint
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 
 # Run the application
 CMD ["uvicorn", "app.main:create_application", "--host", "0.0.0.0", "--port", "8000", "--factory"]
