@@ -32,8 +32,7 @@ FROM python:3.12-slim as production
 # Set environment variables
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PATH="/home/appuser/.local/bin:$PATH" \
-    PYTHONPATH="/app:/shared"
+    PATH="/home/appuser/.local/bin:$PATH"
 
 # Install runtime dependencies only
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -55,6 +54,11 @@ COPY --from=builder --chown=appuser:appuser /root/.local /home/appuser/.local
 # Copy shared package (from workspace root)
 # Note: Build context should be workspace root, not telegram-bot directory
 COPY --chown=appuser:appuser shared /shared
+
+# Install shared module as a package
+WORKDIR /shared
+RUN pip install --user -e . 
+WORKDIR /app
 
 # Copy application code
 # Copy telegram-bot contents to /app (not telegram-bot/ directory itself)

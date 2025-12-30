@@ -57,6 +57,18 @@ services:
       
       # Telegram Bot Configuration (for notifications)
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      BOT_SECRET_KEY: ${BOT_SECRET_KEY:-}  # Shared secret for HMAC signature verification
+      
+      # Rate Limiting Configuration
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      RATE_LIMIT_STORAGE_URL: ${RATE_LIMIT_STORAGE_URL:-}  # Optional: Redis URL for distributed rate limiting
+      
+      # Metrics Configuration
+      METRICS_ENABLED: ${METRICS_ENABLED:-true}
+      
+      # Logging Configuration
+      LOG_FORMAT: ${LOG_FORMAT:-text}  # "json" or "text"
+      
       # Permission fix
       HOST_UID: ${UID:-1000}
       HOST_GID: ${GID:-1000}
@@ -81,6 +93,10 @@ services:
       
       # Telegram Bot Configuration
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      BOT_SECRET_KEY: ${BOT_SECRET_KEY:-}  # Shared secret for HMAC signature verification
+      
+      # Logging Configuration
+      LOG_FORMAT: ${LOG_FORMAT:-text}  # "json" or "text"
       
       # Server Configuration
       API_URL: ${API_URL:-http://localhost:8000/}

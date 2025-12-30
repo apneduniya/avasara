@@ -219,9 +219,19 @@ class APIService(BaseAPIService[ApiRoute]):
         """Make a POST request to the API"""
         return self._make_request("POST", url, json=data, params=params)
 
-    def put(self, url: ApiRoute, data: dict | None = None) -> dict:
-        """Make a PUT request to the API"""
-        return self._make_request("PUT", url, json=data)
+    def put(self, url: ApiRoute, data: dict | None = None, headers: dict | None = None) -> dict:
+        """
+        Make a PUT request to the API
+        
+        Args:
+            url: API endpoint
+            data: Request data
+            headers: Optional custom headers to include in request
+        """
+        kwargs = {"json": data}
+        if headers:
+            kwargs["headers"] = headers
+        return self._make_request("PUT", url, **kwargs)
 
     def delete(self, url: ApiRoute, params: dict | None = None) -> dict:
         """Make a DELETE request to the API"""

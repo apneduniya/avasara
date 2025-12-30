@@ -1,8 +1,12 @@
 import logging
 import sys
 import os
+from contextvars import ContextVar
 
 from app.config.settings import config
+
+# Context variable for request ID
+request_id_context: ContextVar[str] = ContextVar('request_id', default='')
 
 # Log colors
 LOG_COLORS = {
@@ -21,16 +25,28 @@ try:
 except ImportError:
     COLOR_AVAILABLE = False
 
-INFO_LOG_FORMAT = "%(levelname)s\t%(message)s"
-DEBUG_LOG_FORMAT = "%(asctime)s\t%(levelname)s\t(%(filename)s:%(lineno)d)\t%(message)s"
+INFO_LOG_FORMAT = "[%(request_id)s] %(levelname)s\t%(message)s"
+DEBUG_LOG_FORMAT = "[%(request_id)s] %(asctime)s\t%(levelname)s\t(%(filename)s:%(lineno)d)\t%(message)s"
 
 # Colorful format for console output - only levelname gets color
-COLOR_LOG_FORMAT = "%(log_color)s%(levelname)s%(reset)s\t%(message)s"
-COLOR_DEBUG_FORMAT = "%(asctime)s\t%(log_color)s%(levelname)s%(reset)s\t(%(filename)s:%(lineno)d)\t%(message)s"
+COLOR_LOG_FORMAT = "[%(request_id)s] %(log_color)s%(levelname)s%(reset)s\t%(message)s"
+COLOR_DEBUG_FORMAT = "[%(request_id)s] %(asctime)s\t%(log_color)s%(levelname)s%(reset)s\t(%(filename)s:%(lineno)d)\t%(message)s"
+
+
+class RequestIDFilter(logging.Filter):
+    """Filter to add request ID to log records"""
+    
+    def filter(self, record):
+        record.request_id = request_id_context.get('')[:8] if request_id_context.get('') else 'no-req-id'
+        return True
 
 # Create logger
 logger = logging.getLogger("server_logger")
 logger.setLevel(config.LOG_LEVEL)
+
+# Add request ID filter
+request_id_filter = RequestIDFilter()
+logger.addFilter(request_id_filter)
 
 # Create console handler with colors
 if COLOR_AVAILABLE:

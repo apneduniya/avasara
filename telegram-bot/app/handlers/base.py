@@ -22,6 +22,9 @@ async def send_welcome(message: types.Message):
     
     If called with 'connect_telegram' parameter, stores the user's chat_id
     so they can receive opportunity notifications.
+    
+    If called without parameter, checks if user is already connected and
+    shows appropriate message.
     """
     username = message.from_user.username
     chat_id = message.chat.id
@@ -58,6 +61,19 @@ async def send_welcome(message: types.Message):
             ]
 
     # Regular /start without parameter
+    # Check if user is already connected
+    if username and user_service.check_user_connected(username):
+        # User is already connected
+        return [
+            f"Hello {username}! 👋",
+            "You're already connected to Avasara Bot!",
+            "",
+            "You'll receive notifications about opportunities matching your skills.",
+            "",
+            f"Manage your settings at {config.FRONTEND_URL}"
+        ]
+    
+    # User is not connected - show setup instructions
     return [
         f"Hello {username}! 👋",
         "I'm the Avasara Bot - I send you personalized opportunity notifications.",

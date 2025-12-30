@@ -1,0 +1,17 @@
+[project]
+name = "avasara-shared"
+version = "0.1.0"
+description = "Shared modules for Avasara platform"
+requires-python = ">=3.12"
+dependencies = []
+
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["shared", "shared.messages", "shared.messages.renderers"]
+
+[tool.setuptools.package-dir]
+shared = "."
+

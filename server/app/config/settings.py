@@ -35,11 +35,20 @@ class Config(BaseSettings):
     BOT_USERNAME: str = "avasara_bot"
     BOT_NAME: str = "Avasara"
     BOT_ID: int = 7259245296
+    BOT_SECRET_KEY: str = ""  # Shared secret for HMAC signature verification
 
     # Application Configuration
     LOG_LEVEL: str = "INFO"
     ENVIRONMENT: str = "development"
     LOGS_DIR: str = "logs"
+    LOG_FORMAT: str = "text"  # "json" or "text" - JSON format for production, text for development
+
+    # Rate Limiting Configuration
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_STORAGE_URL: str = ""  # Redis URL for distributed rate limiting (optional)
+
+    # Metrics Configuration
+    METRICS_ENABLED: bool = True
 
     # Sentry Configuration
     SENTRY_ENABLED: bool = False

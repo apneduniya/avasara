@@ -1,10 +1,17 @@
 from typing import List
 
-from fastapi import APIRouter, HTTPException, Query, Depends
+from fastapi import APIRouter, HTTPException, Query, Depends, Request
 from fastapi_restful.cbv import cbv
 
 from app.core.logging import logger
 from app.core.auth import get_current_user_id
+from app.core.rate_limit import authenticated_rate_limit, public_rate_limit
+from app.core.metrics import (
+    track_invite_code_created,
+    track_invite_code_validated,
+    track_invite_code_redeemed
+)
+from app.config.settings import config
 from app.schemas.invite_code import (
     CreateInviteCodeRequest,
     ValidateInviteCodeRequest,
@@ -28,9 +35,11 @@ class InviteCodeController:
         response_model=BackendAPIResponse[InviteCodeResponse],
         status_code=201
     )
+    @authenticated_rate_limit(requests=10, period=60)  # Creating invite codes should be limited
     async def create_invite_code(
         self,
-        request: CreateInviteCodeRequest,
+        request: Request,
+        create_invite_code_request: CreateInviteCodeRequest,
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
@@ -43,10 +52,14 @@ class InviteCodeController:
         try:
             invite_code = await self.invite_code_service.create_invite_code(
                 created_by_id=authenticated_user_id,
-                request=request
+                request=create_invite_code_request
             )
             
             logger.info(f"Successfully created invite code for user: {authenticated_user_id}")
+            
+            # Track metrics
+            if config.METRICS_ENABLED:
+                track_invite_code_created(authenticated_user_id)
             
             return BackendAPIResponse[InviteCodeResponse](
                 success=True,
@@ -65,7 +78,8 @@ class InviteCodeController:
         response_model=BackendAPIResponse[dict],
         status_code=200
     )
-    async def validate_invite_code(self, request: ValidateInviteCodeRequest):
+    @public_rate_limit(requests=20, period=60)  # Public validation endpoint
+    async def validate_invite_code(self, request: Request, validate_invite_code_request: ValidateInviteCodeRequest):
         """
         Validate an invite code
         
@@ -81,13 +95,18 @@ class InviteCodeController:
         
         The code will NOT be redeemed until /redeem is called.
         """
-        logger.info(f"Validating invite code (without redeeming): {request.code[:10]}...")
+        logger.info(f"Validating invite code (without redeeming): {validate_invite_code_request.code[:10]}...")
         
         try:
-            is_valid, error_message, inviter_user_id = await self.invite_code_service.validate_invite_code(request)
+            is_valid, error_message, inviter_user_id = await self.invite_code_service.validate_invite_code(validate_invite_code_request)
             
             if is_valid:
                 logger.info(f"Invite code validation successful, inviter: {inviter_user_id}")
+                
+                # Track metrics
+                if config.METRICS_ENABLED:
+                    track_invite_code_validated("valid")
+                
                 return BackendAPIResponse[dict](
                     success=True,
                     message="Invite code is valid",
@@ -98,6 +117,11 @@ class InviteCodeController:
                 )
             else:
                 logger.warning(f"Invite code validation failed: {error_message}")
+                
+                # Track metrics
+                if config.METRICS_ENABLED:
+                    track_invite_code_validated("invalid")
+                
                 return BackendAPIResponse[dict](
                     success=False,
                     message=error_message or "Invalid invite code",
@@ -115,7 +139,8 @@ class InviteCodeController:
         response_model=BackendAPIResponse[dict],
         status_code=200
     )
-    async def redeem_invite_code(self, request: ValidateInviteCodeRequest):
+    @public_rate_limit(requests=5, period=60)  # Critical: redemption should be limited
+    async def redeem_invite_code(self, request: Request, redeem_invite_code_request: ValidateInviteCodeRequest):
         """
         Redeem an invite code (increment usage count).
         
@@ -129,13 +154,18 @@ class InviteCodeController:
         
         Use this after the user has successfully registered/onboarded.
         """
-        logger.info(f"Redeeming invite code: {request.code[:10]}...")
+        logger.info(f"Redeeming invite code: {redeem_invite_code_request.code[:10]}...")
         
         try:
-            is_valid, error_message, inviter_user_id = await self.invite_code_service.redeem_invite_code(request)
+            is_valid, error_message, inviter_user_id = await self.invite_code_service.redeem_invite_code(redeem_invite_code_request)
             
             if is_valid:
                 logger.info(f"Invite code redemption successful, inviter: {inviter_user_id}")
+                
+                # Track metrics
+                if config.METRICS_ENABLED:
+                    track_invite_code_redeemed("success")
+                
                 return BackendAPIResponse[dict](
                     success=True,
                     message="Invite code has been redeemed successfully",
@@ -147,6 +177,11 @@ class InviteCodeController:
                 )
             else:
                 logger.warning(f"Invite code redemption failed: {error_message}")
+                
+                # Track metrics
+                if config.METRICS_ENABLED:
+                    track_invite_code_redeemed("failed")
+                
                 return BackendAPIResponse[dict](
                     success=False,
                     message=error_message or "Failed to redeem invite code",
@@ -164,8 +199,10 @@ class InviteCodeController:
         response_model=BackendAPIResponse[List[InviteCodeSchema]],
         status_code=200
     )
+    @authenticated_rate_limit(requests=30, period=60)  # Moderate rate limit
     async def get_my_invite_codes(
         self,
+        request: Request,
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
@@ -197,9 +234,11 @@ class InviteCodeController:
         response_model=BackendAPIResponse[dict],
         status_code=200
     )
+    @authenticated_rate_limit(requests=10, period=60)  # Revocation should be limited
     async def revoke_invite_code(
         self,
         invite_code_id: str,
+        request: Request,
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """

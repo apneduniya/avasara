@@ -27,6 +27,9 @@ class Config(BaseSettings):
     # Frontend Configuration
     FRONTEND_URL: str = "http://localhost:3000"
 
+    # Bot Authentication
+    BOT_SECRET_KEY: str = ""  # Shared secret for HMAC signature verification
+
     class Config:
         env_file = ".env"
         case_sensitive = True

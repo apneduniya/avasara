@@ -1,10 +1,17 @@
 import typing as t
 
-from fastapi import APIRouter, HTTPException, Query, Depends, BackgroundTasks
+from fastapi import APIRouter, HTTPException, Query, Depends, BackgroundTasks, Request
 from fastapi_restful.cbv import cbv
 
 from app.core.logging import logger
 from app.core.auth import get_current_user_id
+from app.core.rate_limit import authenticated_rate_limit, public_rate_limit
+from app.core.metrics import (
+    track_opportunities_fetched,
+    track_opportunity_interaction,
+    track_background_task
+)
+from app.config.settings import config
 from app.models.core.pageable import PageRequestSchema, PageResponseSchema
 from app.service.opportunity.data import OpportunityService
 from app.service.opportunity.cache import ForYouCacheService
@@ -29,8 +36,10 @@ class OpportunityController:
         self.interaction_repository = UserOpportunityInteractionRepository()
 
     @opportunity_router.get("/", response_model=BackendAPIResponse[PageResponseSchema[OpportunitySchema]])
+    @public_rate_limit(requests=30, period=60)  # Public endpoint - moderate limit
     async def get_opportunities(
-        self, 
+        self,
+        request: Request,
         pageable: PageRequestSchema = Depends(PageRequestSchema),
         deadline: t.Optional[str] = Query(
             default=None,
@@ -74,6 +83,11 @@ class OpportunityController:
             logger.info(f"Successfully fetched {data.total_count} total opportunities, returning {len(data.data)} items for page {pageable.page}")
             logger.debug(f"Total pages: {data.total_pages}, page size: {data.page_size}")
 
+            # Track metrics
+            if config.METRICS_ENABLED:
+                has_filters = bool(deadline or expired)
+                track_opportunities_fetched("/opportunities", has_filters)
+
             return BackendAPIResponse[PageResponseSchema[OpportunitySchema]](
                 success=True,
                 message="Opportunities fetched successfully",
@@ -87,9 +101,11 @@ class OpportunityController:
             )
 
     @opportunity_router.get("/for-you", response_model=BackendAPIResponse[PageResponseSchema[OpportunitySchema]])
+    @authenticated_rate_limit(requests=60, period=60)  # Personalized feed - can be accessed frequently
     async def get_opportunities_for_you(
         self,
         background_tasks: BackgroundTasks,
+        request: Request,
         pageable: PageRequestSchema = Depends(PageRequestSchema),
         deadline: t.Optional[str] = Query(
             default=None,
@@ -125,6 +141,12 @@ class OpportunityController:
             cached = await self.cache_service.get_cached(authenticated_user_id)
             if cached:
                 logger.info(f"Cache hit for user {authenticated_user_id}, returning {len(cached.data)} opportunities")
+                
+                # Track metrics
+                if config.METRICS_ENABLED:
+                    has_filters = bool(deadline or expired or type)
+                    track_opportunities_fetched("/opportunities/for-you", has_filters)
+                
                 return BackendAPIResponse[PageResponseSchema[OpportunitySchema]](
                     success=True,
                     message="Personalized opportunities fetched successfully",
@@ -187,6 +209,11 @@ class OpportunityController:
             
             # 3. For filtered requests or if sync recompute failed, trigger background recompute
             logger.info(f"Triggering background recompute for user {authenticated_user_id}")
+            
+            # Track background task
+            if config.METRICS_ENABLED:
+                track_background_task("recompute", "started")
+            
             background_tasks.add_task(
                 self.recompute_service.recompute_for_user,
                 authenticated_user_id,
@@ -254,9 +281,11 @@ class OpportunityController:
         return "usd"
     
     @opportunity_router.post("/{opportunity_id}/like", response_model=BackendAPIResponse, status_code=201)
+    @authenticated_rate_limit(requests=100, period=60)  # Likes can happen frequently
     async def like_opportunity(
         self,
         background_tasks: BackgroundTasks,
+        request: Request,
         opportunity_id: str,
         authenticated_user_id: str = Depends(get_current_user_id),
     ):
@@ -294,6 +323,11 @@ class OpportunityController:
                     interaction_type="like"
                 )
                 
+                # Track metrics
+                if config.METRICS_ENABLED:
+                    track_opportunity_interaction(opportunity_id, authenticated_user_id, "like")
+                    track_background_task("recompute", "started")
+                
                 # Trigger background recompute
                 logger.info(f"Triggering background recompute for user {authenticated_user_id} after like")
                 background_tasks.add_task(
@@ -314,11 +348,13 @@ class OpportunityController:
             )
     
     @opportunity_router.post("/{opportunity_id}/dislike", response_model=BackendAPIResponse, status_code=201)
+    @authenticated_rate_limit(requests=50, period=60)  # Dislikes less frequent than likes
     async def dislike_opportunity(
         self,
         background_tasks: BackgroundTasks,
         opportunity_id: str,
-        request: DislikeRequestSchema,
+        request: Request,
+        dislike_request: DislikeRequestSchema,
         authenticated_user_id: str = Depends(get_current_user_id),
     ):
         """
@@ -328,7 +364,7 @@ class OpportunityController:
         and triggers background recompute of personalized opportunities.
         Returns the updated interaction state.
         """
-        logger.info(f"User {authenticated_user_id} disliked opportunity {opportunity_id} with reason: {request.dislike_reason}")
+        logger.info(f"User {authenticated_user_id} disliked opportunity {opportunity_id} with reason: {dislike_request.dislike_reason}")
         
         try:
             # Check if user already disliked this opportunity (toggle off)
@@ -354,9 +390,14 @@ class OpportunityController:
                     user_id=authenticated_user_id,
                     opportunity_id=opportunity_id,
                     interaction_type="dislike",
-                    dislike_reason=request.dislike_reason,
-                    dislike_feedback_text=request.dislike_feedback_text
+                    dislike_reason=dislike_request.dislike_reason,
+                    dislike_feedback_text=dislike_request.dislike_feedback_text
                 )
+                
+                # Track metrics
+                if config.METRICS_ENABLED:
+                    track_opportunity_interaction(opportunity_id, authenticated_user_id, "dislike")
+                    track_background_task("recompute", "started")
                 
                 # Trigger background recompute
                 logger.info(f"Triggering background recompute for user {authenticated_user_id} after dislike")
