@@ -23,8 +23,8 @@ WORKDIR /app
 
 # Copy and install Python dependencies
 COPY server/requirements.txt .
-RUN pip install --upgrade pip && \
-    pip install --user -r requirements.txt
+RUN pip install --upgrade pip --default-timeout=300 --retries=5 && \
+    pip install --user -r requirements.txt --default-timeout=300 --retries=5
 
 # Production stage
 FROM python:3.12-slim as production
@@ -56,7 +56,7 @@ COPY --chown=appuser:appuser shared /shared
 
 # Install shared module as a package
 WORKDIR /shared
-RUN pip install --user -e .
+RUN pip install --user -e . --default-timeout=300 --retries=5
 WORKDIR /app
 
 # Copy application code
@@ -75,10 +75,10 @@ EXPOSE 8000
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD curl -f http://localhost:8000/status/ || exit 1
+    CMD curl -f http://localhost:8000/status/health || exit 1
 
 # Set entrypoint
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 
 # Run the application
-CMD ["uvicorn", "app.main:create_application", "--host", "0.0.0.0", "--port", "8000", "--factory"]
+CMD ["gunicorn", "app.main:app", "-k", "uvicorn.workers.UvicornWorker", "-w", "1", "--bind", "0.0.0.0:8000"]

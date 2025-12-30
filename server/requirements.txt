@@ -159,6 +159,8 @@ grpcio==1.75.0
     # via
     #   chromadb
     #   opentelemetry-exporter-otlp-proto-grpc
+gunicorn==23.0.0
+    # via server (pyproject.toml)
 h11==0.16.0
     # via
     #   httpcore
@@ -347,6 +349,7 @@ packaging==25.0
     # via
     #   build
     #   faiss-cpu
+    #   gunicorn
     #   huggingface-hub
     #   langchain-core
     #   langsmith

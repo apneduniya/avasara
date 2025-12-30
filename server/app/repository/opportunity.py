@@ -1,4 +1,4 @@
-from typing import List, Optional, Tuple
+from typing import List, Optional, Tuple, Literal
 import datetime
 
 from sqlalchemy import select, func, or_, and_
@@ -315,7 +315,7 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
     async def get_paged_items_with_deadline(
         self,
         pageable,
-        deadline_keyword: Optional[str],
+        deadline_keyword: Optional[Literal['day', 'week', 'month', 'year']] = None,
         expired: bool = False,
     ) -> Tuple[List[OpportunityOrm], int]:
         """
@@ -389,7 +389,7 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
         self,
         skills: List[str],
         pageable,
-        deadline_keyword: Optional[str],
+        deadline_keyword: Optional[Literal['day', 'week', 'month', 'year']],
         expired: bool = False,
         type_category: Optional[str] = None,
     ) -> Tuple[List[OpportunityOrm], int]:

@@ -1,11 +1,11 @@
 import datetime
-import typing as t
+from typing import Literal, Optional, Dict, Tuple
 
 from app.core.logging import logger
 
 
 # Simple, reusable mapping for deadline windows (in days)
-DEADLINE_WINDOWS_DAYS: t.Dict[str, int] = {
+DEADLINE_WINDOWS_DAYS: Dict[Literal['day', 'week', 'month', 'year'], int] = {
     "day": 1,
     "week": 7,
     "month": 30,  # approximate, good enough for filtering UI
@@ -13,7 +13,7 @@ DEADLINE_WINDOWS_DAYS: t.Dict[str, int] = {
 }
 
 
-def get_deadline_range(keyword: t.Optional[str]) -> t.Optional[tuple[datetime.datetime, datetime.datetime]]:
+def get_deadline_range(keyword: Optional[Literal['day', 'week', 'month', 'year']]) -> Optional[Tuple[datetime.datetime, datetime.datetime]]:
     """
     Resolve a human keyword like 'day', 'week', 'month', 'year' into a
     concrete [now, now+delta] datetime range in UTC.

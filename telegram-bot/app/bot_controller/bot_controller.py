@@ -2,6 +2,7 @@ from asyncio import CancelledError
 
 from aiogram import Bot, Dispatcher
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramNetworkError
 from aiohttp.web_runner import GracefulExit
 
 from app.core.logging import logger
@@ -45,7 +46,7 @@ class BotController:
         """Start the bot and begin polling for updates.
 
         This method starts the bot's polling process and handles various shutdown scenarios.
-        It catches and logs exceptions, including graceful shutdown signals.
+        It catches and logs exceptions, including graceful shutdown signals and network errors.
 
         Raises:
             Exception: Any unexpected errors during bot operation
@@ -53,10 +54,16 @@ class BotController:
         try:
             logger.info("Starting bot...")
             await self._dispatcher.start_polling(self._bot)
-        except Exception as error:
-            logger.exception("Unexpected error: %r", error, exc_info=error)
         except (GracefulExit, KeyboardInterrupt, CancelledError):
             logger.info("Bot graceful shutdown...")
+            raise
+        except TelegramNetworkError as error:
+            logger.error(f"Telegram network error: {error}. This may be due to network connectivity issues.")
+            logger.info("The bot will retry automatically. Check your network connection and Telegram API availability.")
+            raise
+        except Exception as error:
+            logger.exception("Unexpected error: %r", error, exc_info=error)
+            raise
 
     async def close(self) -> None:
         """Close the bot and stop polling for updates.

@@ -275,17 +275,23 @@ class RabbitMQService:
             raise
 
 
-async def test_rabbitmq_connection() -> bool:
+async def test_rabbitmq_connection(timeout: float = 5.0) -> bool:
     """
     Test RabbitMQ connection by creating a connection and channel.
+    
+    Args:
+        timeout: Maximum time to wait for connection (default: 5 seconds)
     
     Returns:
         True if connection is successful, False otherwise
     """
     try:
         rabbitmq = RabbitMQService()
-        # Try to create a connection and get a channel
-        connection = await rabbitmq._create_connection()
+        # Try to create a connection and get a channel with timeout
+        connection = await asyncio.wait_for(
+            rabbitmq._create_connection(),
+            timeout=timeout
+        )
         if connection and not connection.is_closed:
             # Test if we can create a channel
             channel = await connection.channel()
@@ -293,6 +299,9 @@ async def test_rabbitmq_connection() -> bool:
             await connection.close()
             logger.debug("RabbitMQ connection test successful")
             return True
+        return False
+    except asyncio.TimeoutError:
+        logger.warning(f"RabbitMQ connection test timed out after {timeout}s")
         return False
     except Exception as e:
         logger.warning(f"RabbitMQ connection test failed: {e}")

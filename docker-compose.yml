@@ -94,6 +94,8 @@ services:
       # Telegram Bot Configuration
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
       BOT_SECRET_KEY: ${BOT_SECRET_KEY:-}  # Shared secret for HMAC signature verification
+      TELEGRAM_BOT_TIMEOUT: ${TELEGRAM_BOT_TIMEOUT:-60}  # Request timeout in seconds
+      TELEGRAM_BOT_CONNECT_TIMEOUT: ${TELEGRAM_BOT_CONNECT_TIMEOUT:-30}  # Connection timeout in seconds
       
       # Logging Configuration
       LOG_FORMAT: ${LOG_FORMAT:-text}  # "json" or "text"

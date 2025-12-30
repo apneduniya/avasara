@@ -225,6 +225,10 @@ def create_application() -> FastAPI:
     return app
 
 
+# Create app instance for gunicorn
+app = create_application()
+
+
 if __name__ == "__main__":
     import uvicorn
 

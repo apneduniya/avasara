@@ -10,6 +10,7 @@ dependencies = [
     "python-multipart",
     "httpx",
     "uvicorn",
+    "gunicorn",
     "langchain",
     "composio-core",
     "crewai",
