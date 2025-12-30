@@ -1,5 +1,6 @@
 import json
 import asyncio
+from datetime import datetime
 from typing import Any, Callable, Optional
 
 from aio_pika import connect_robust, Message, Exchange, Channel, Connection
@@ -8,6 +9,14 @@ from aio_pika.abc import AbstractIncomingMessage
 
 from app.core.logging import logger
 from app.schemas.rabbitmq import RabbitMQConfig, RabbitMQMessage
+
+
+class DateTimeJSONEncoder(json.JSONEncoder):
+    """Custom JSON encoder that handles datetime objects"""
+    def default(self, obj):
+        if isinstance(obj, datetime):
+            return obj.isoformat()
+        return super().default(obj)
 
 
 # Module-level singleton pools (shared across all RabbitMQService instances)
@@ -73,6 +82,9 @@ class RabbitMQService:
         """Get or create the singleton channel pool"""
         global _channel_pool
         if _channel_pool is None:
+            # Ensure connection pool exists first to avoid deadlock
+            # Connection pool creation might need the lock, so we call it before acquiring lock
+            await self._get_connection_pool()
             async with _pool_lock:
                 if _channel_pool is None:  # Double-check locking
                     _channel_pool = Pool(
@@ -124,6 +136,9 @@ class RabbitMQService:
         """Get or create the singleton exchange"""
         global _exchange
         if _exchange is None:
+            # Ensure channel pool exists first to avoid deadlock
+            # Channel pool creation might need the lock, so we call it before acquiring lock
+            await self._get_channel_pool()
             async with _pool_lock:
                 if _exchange is None:  # Double-check locking
                     channel = await self._get_channel()
@@ -157,7 +172,7 @@ class RabbitMQService:
             exchange = await self._get_exchange()
             await exchange.publish(
                 Message(
-                    body=json.dumps(message.body).encode(),
+                    body=json.dumps(message.body, cls=DateTimeJSONEncoder).encode(),
                     headers=message.headers or {}
                 ),
                 routing_key=message.routing_key

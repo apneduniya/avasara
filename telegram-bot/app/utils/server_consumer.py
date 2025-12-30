@@ -34,11 +34,15 @@ class ServerConsumer:
             message (dict): Message containing username, message, timestamp, and optional enriched data
         """
         try:
+            logger.debug(f"Received message from queue: {message}")
+            
             # Convert the message dictionary to an OpportunityNotification object
             data = OpportunityNotification(**message)
 
             username = data.username
             text = data.message
+
+            logger.info(f"Processing notification for username: {username}")
 
             # Log enriched notification metadata if available
             if data.matched_skills or data.opportunity_type or data.location_match is not None:
@@ -57,7 +61,8 @@ class ServerConsumer:
             logger.info(f"Successfully sent enriched notification to username: {username}")
             
         except Exception as e:
-            logger.error(f"Error processing message: {str(e)}")
+            logger.error(f"Error processing message: {str(e)}", exc_info=True)
+            logger.error(f"Message that failed: {message}")
             raise
 
     async def _interruptible_sleep(self, duration: float) -> None:
@@ -75,16 +80,20 @@ class ServerConsumer:
         retry_count = 0
         current_delay = self.retry_delay
         
+        logger.info(f"🚀 Starting Telegram notification consumer for queue: {self.queue_name}")
+        
         while not self._should_stop and retry_count < self.max_retries:
             try:
-                logger.info("Starting Telegram notification consumer...")
+                logger.info(f"Attempting to start consuming from queue: {self.queue_name} (attempt {retry_count + 1}/{self.max_retries})")
                 await self.rabbitmq.consume(self.queue_name, self._process_message)
                 # If we get here, consumption stopped normally
+                logger.info("Consumer stopped normally")
                 break
             except asyncio.CancelledError:
                 logger.info("Consumer cancelled, shutting down...")
                 raise
             except Exception as e:
+                logger.error(f"Exception type: {type(e).__name__}", exc_info=True)
                 if self._should_stop:
                     logger.info("Consumer shutdown requested, stopping retries...")
                     break

@@ -58,28 +58,33 @@ class RabbitMQService:
         if _connection_pool is None:
             async with _pool_lock:
                 if _connection_pool is None:  # Double-check locking
+                    logger.info("Creating RabbitMQ connection pool...")
                     _connection_pool = Pool(
                         self._create_connection,
                         max_size=5
                     )
-                    logger.debug("Created singleton RabbitMQ connection pool")
+                    logger.info("✅ Created singleton RabbitMQ connection pool")
         return _connection_pool
 
     async def _get_channel_pool(self) -> Pool[Channel]:
         """Get or create the singleton channel pool"""
         global _channel_pool
         if _channel_pool is None:
+            # Ensure connection pool exists first to avoid deadlock
+            # Connection pool creation might need the lock, so we call it before acquiring lock
+            await self._get_connection_pool()
             async with _pool_lock:
                 if _channel_pool is None:  # Double-check locking
+                    logger.info("Creating RabbitMQ channel pool...")
                     _channel_pool = Pool(
                         self._create_channel,
                         max_size=5
                     )
-                    logger.debug("Created singleton RabbitMQ channel pool")
+                    logger.info("✅ Created singleton RabbitMQ channel pool")
         return _channel_pool
 
     async def _get_connection(self) -> Connection:
-        """Get a connection from the singleton pool"""
+        """Get a connection from the singleton pool (for temporary use)"""
         pool = await self._get_connection_pool()
         async with pool.acquire() as connection:
             return connection
@@ -142,23 +147,39 @@ class RabbitMQService:
             return url
 
     async def _create_channel(self) -> Channel:
-        """Create a new channel"""
-        connection = await self._get_connection()
-        return await connection.channel()
+        """Create a new channel from a connection.
+        
+        This is used as a factory function for the channel pool.
+        The channel keeps a reference to the connection, so the connection
+        will stay alive as long as the channel is alive.
+        """
+        logger.debug("Creating new RabbitMQ channel...")
+        # Create a new connection (not from pool, as this is a factory)
+        # The channel will keep this connection alive
+        connection = await self._create_connection()
+        logger.debug("Got connection, creating channel...")
+        channel = await connection.channel()
+        logger.debug("✅ Channel created successfully")
+        # Channel keeps connection alive, pool manages channel lifecycle
+        return channel
 
     async def _get_exchange(self) -> Exchange:
         """Get or create the singleton exchange"""
         global _exchange
         if _exchange is None:
+            # Ensure channel pool exists first to avoid deadlock
+            # Channel pool creation might need the lock, so we call it before acquiring lock
+            await self._get_channel_pool()
             async with _pool_lock:
                 if _exchange is None:  # Double-check locking
+                    logger.info(f"Creating RabbitMQ exchange: {self.config.exchange_name} (type: {self.config.exchange_type})")
                     channel = await self._get_channel()
                     _exchange = await channel.declare_exchange(
                         self.config.exchange_name,
                         self.config.exchange_type,
                         durable=True
                     )
-                    logger.debug(f"Created singleton RabbitMQ exchange: {self.config.exchange_name}")
+                    logger.info(f"✅ Created singleton RabbitMQ exchange: {self.config.exchange_name}")
         return _exchange
 
     async def publish(self, message: RabbitMQMessage) -> None:
@@ -214,75 +235,91 @@ class RabbitMQService:
             - Failed messages are retried up to max_retries times
             - Messages exceeding max_retries are sent to dead letter queue
         """
-        # Acquire channel from pool and keep it alive for the entire consume operation
-        # The channel must stay open while consuming messages
-        channel_pool = await self._get_channel_pool()
-        exchange = await self._get_exchange()
+        try:
+            logger.info(f"Getting channel pool for queue: {queue_name}")
+            # Acquire channel from pool and keep it alive for the entire consume operation
+            # The channel must stay open while consuming messages
+            channel_pool = await self._get_channel_pool()
+            logger.info(f"Got channel pool, now getting exchange: {self.config.exchange_name}")
+            exchange = await self._get_exchange()
+            logger.info(f"Got exchange: {self.config.exchange_name}, acquiring channel...")
+        except Exception as e:
+            logger.error(f"Failed to get channel pool or exchange: {str(e)}", exc_info=True)
+            raise
         
         async with channel_pool.acquire() as channel:
+            logger.info(f"Channel acquired, declaring queue: {queue_name}")
             # Try to declare queue with DLQ first
             dlq_name = f"{queue_name}_dlq"
             queue = None
             has_dlq = False
             
+            # First, try to check if queue exists with passive declaration
             try:
-                # Declare dead letter queue for failed messages
-                dlq = await channel.declare_queue(dlq_name, durable=True)
-                await dlq.bind(exchange, dlq_name)
-
-                # Try to declare main queue with DLQ binding
                 queue = await channel.declare_queue(
                     queue_name,
                     durable=True,
-                    arguments={
-                        "x-dead-letter-exchange": self.config.exchange_name,
-                        "x-dead-letter-routing-key": dlq_name,
-                    }
+                    passive=True
                 )
-                has_dlq = True
-                logger.info(f"Declared queue {queue_name} with DLQ: {dlq_name}")
-            except Exception as dlq_error:
-                # Queue might already exist with different arguments (no DLQ)
-                error_msg = str(dlq_error).lower()
-                if "precondition_failed" in error_msg or "inequivalent" in error_msg:
-                    logger.warning(
-                        f"Queue {queue_name} already exists with different arguments (likely no DLQ). "
-                        f"Using existing queue. Error: {dlq_error}"
-                    )
-                    # Try passive declaration - if channel is closed, this will fail and trigger retry
-                    queue = await channel.declare_queue(
-                        queue_name,
-                        durable=True,
-                        passive=True
-                    )
-                    logger.info(f"Using existing queue {queue_name} (no DLQ support)")
+                logger.info(f"Queue {queue_name} already exists, using existing queue (no DLQ)")
+                has_dlq = False
+            except Exception as passive_error:
+                # Queue doesn't exist, so we can create it with DLQ
+                error_msg = str(passive_error).lower()
+                if "not_found" in error_msg or "404" in error_msg:
+                    logger.info(f"Queue {queue_name} does not exist, creating with DLQ...")
+                    try:
+                        # Declare dead letter queue for failed messages
+                        dlq = await channel.declare_queue(dlq_name, durable=True)
+                        await dlq.bind(exchange, dlq_name)
+
+                        # Create main queue with DLQ binding
+                        queue = await channel.declare_queue(
+                            queue_name,
+                            durable=True,
+                            arguments={
+                                "x-dead-letter-exchange": self.config.exchange_name,
+                                "x-dead-letter-routing-key": dlq_name,
+                            }
+                        )
+                        has_dlq = True
+                        logger.info(f"Created queue {queue_name} with DLQ: {dlq_name}")
+                    except Exception as create_error:
+                        logger.error(f"Failed to create queue with DLQ: {create_error}", exc_info=True)
+                        raise
                 else:
-                    # Some other error - re-raise it
+                    # Some other error during passive check - re-raise it
+                    logger.error(f"Unexpected error checking queue existence: {passive_error}", exc_info=True)
                     raise
             
             # Bind queue to exchange
+            logger.info(f"Binding queue {queue_name} to exchange {self.config.exchange_name} with routing key: {queue_name}")
             await queue.bind(exchange, queue_name)
+            logger.info(f"Queue {queue_name} bound successfully")
             
             if has_dlq:
-                logger.info(f"Started consuming from queue: {queue_name} (DLQ: {dlq_name})")
+                logger.info(f"✅ Ready to consume from queue: {queue_name} (DLQ: {dlq_name})")
             else:
-                logger.info(f"Started consuming from queue: {queue_name} (no DLQ - using existing queue)")
+                logger.info(f"✅ Ready to consume from queue: {queue_name} (no DLQ - using existing queue)")
 
             async with queue.iterator() as queue_iter:
+                logger.info(f"⏳ Waiting for messages on queue: {queue_name}...")
                 async for message in queue_iter:
                     try:
+                        logger.info(f"Received message from queue: {queue_name}")
                         # Get retry count from headers (default to 0)
                         retry_count = message.headers.get("x-retry-count", 0) if message.headers else 0
                         
                         # Parse message body
                         body = json.loads(message.body.decode())
+                        logger.debug(f"Parsed message body: {body}")
                         
                         # Process message
                         await callback(body)
                         
                         # Acknowledge message on success
                         await message.ack()
-                        logger.debug(f"Message processed successfully from {queue_name}")
+                        logger.info(f"Message processed and acknowledged successfully from {queue_name}")
                         
                     except Exception as e:
                         logger.error(f"Error processing message from {queue_name}: {str(e)}", exc_info=True)
