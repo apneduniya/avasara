@@ -9,6 +9,7 @@ from app.core.auth import get_current_user_id
 from app.core.bot_auth import verify_bot_signature
 from app.models.core.pageable import PageRequestSchema
 from app.schemas.users_profile import UserProfileSchema, RequestUserOnboarding, PartialUserProfileUpdate, UpdateTelegramChatIdRequest
+from pydantic import BaseModel
 from app.service.opportunity.recompute import RecomputeForYouService
 from app.types.base import BackendAPIResponse
 from app.service.users.profile import UsersProfileService, UserProfileAlreadyExistsError, UserProfileNotFoundError
@@ -20,6 +21,19 @@ from app.core.metrics import (
     track_invite_code_created
 )
 from app.config.settings import config
+
+
+class UpdateNotificationPreferencesRequest(BaseModel):
+    """Request schema for updating notification preferences."""
+    telegram_username: str
+    notifications_paused: bool | None = None
+    notification_frequency: str | None = None  # realtime/daily/weekly
+
+
+class NotificationPreferencesResponse(BaseModel):
+    """Response schema for notification preferences."""
+    notifications_paused: bool
+    notification_frequency: str
 
 
 users_profile_router = APIRouter()
@@ -119,6 +133,31 @@ class UsersProfileController:
             # Track metrics
             if config.METRICS_ENABLED:
                 track_user_onboarding("success")
+            
+            # Track PostHog events
+            try:
+                from app.utils.posthog_client import track_onboarding_completed, track_user_signup
+                
+                # Track user signup (for retention calculation)
+                telegram_username = None
+                if user_data.delivery_channel and hasattr(user_data.delivery_channel, 'telegram_username'):
+                    telegram_username = user_data.delivery_channel.telegram_username
+                
+                await track_user_signup(
+                    user_id=authenticated_user_id,
+                    email=user_data.email,
+                    telegram_username=telegram_username,
+                    invited_by_user_id=user_data.invited_by_user_id,
+                )
+                
+                # Track onboarding completion
+                await track_onboarding_completed(
+                    user_id=authenticated_user_id,
+                    skills_count=len(user_data.key_skills),
+                    professional_status=user_data.professional_status,
+                )
+            except Exception as e:
+                logger.warning(f"Failed to track PostHog onboarding events: {e}")
             
             # Trigger background recompute of personalized opportunities
             logger.info(f"Triggering background recompute for user {authenticated_user_id} after onboarding")
@@ -300,6 +339,17 @@ class UsersProfileController:
             # Create full UserProfileSchema from merged data for validation
             full_update_data = UserProfileSchema(**merged_dict)
             
+            # Check if key_skills or preferred_currency changed
+            # Use update_dict to check what was actually updated
+            skills_changed = (
+                'key_skills' in update_dict and
+                set(update_dict.get('key_skills', [])) != set(existing_profile.key_skills)
+            )
+            currency_changed = (
+                'preferred_currency' in update_dict and
+                update_dict.get('preferred_currency') != existing_profile.preferred_currency
+            )
+            
             # Update profile
             updated_profile = await self.users_profile_service.update_user_profile(
                 authenticated_user_id,
@@ -316,17 +366,6 @@ class UsersProfileController:
                 elif currency_changed:
                     update_type = "currency"
                 track_user_profile_update(update_type)
-            
-            # Check if key_skills or preferred_currency changed
-            # Use update_dict to check what was actually updated
-            skills_changed = (
-                'key_skills' in update_dict and
-                set(update_dict.get('key_skills', [])) != set(existing_profile.key_skills)
-            )
-            currency_changed = (
-                'preferred_currency' in update_dict and
-                update_dict.get('preferred_currency') != existing_profile.preferred_currency
-            )
             
             if skills_changed or currency_changed:
                 logger.info(
@@ -398,3 +437,91 @@ class UsersProfileController:
         except Exception as e:
             logger.error(f"Error updating telegram chat_id for username {update_request.telegram_username}: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=f"Error updating telegram chat_id: {e}")
+    
+    @users_profile_router.put("/preferences/notifications", response_model=BackendAPIResponse, status_code=200)
+    @critical_rate_limit(requests=10, period=60)
+    async def update_notification_preferences(
+        self,
+        update_request: UpdateNotificationPreferencesRequest,
+        request: Request,
+        response: Response,
+        _: None = Depends(verify_bot_signature),
+    ):
+        """
+        Update notification preferences for a user by their Telegram username.
+        
+        This endpoint is called by the Telegram bot when users change their notification settings.
+        Requires HMAC signature verification.
+        """
+        logger.info(f"Updating notification preferences for username: {update_request.telegram_username}")
+        
+        try:
+            # Get user profile by telegram username
+            user_profile = await self.users_profile_service.get_user_profile_by_telegram_username(
+                update_request.telegram_username
+            )
+            
+            if not user_profile:
+                logger.warning(f"User not found with telegram username: {update_request.telegram_username}")
+                raise HTTPException(status_code=404, detail="User not found with this Telegram username")
+            
+            # Build update data
+            update_data = PartialUserProfileUpdate()
+            if update_request.notifications_paused is not None:
+                update_data.notifications_paused = update_request.notifications_paused
+            if update_request.notification_frequency is not None:
+                if update_request.notification_frequency not in ["realtime", "daily", "weekly"]:
+                    raise HTTPException(status_code=400, detail="Invalid notification_frequency. Must be 'realtime', 'daily', or 'weekly'")
+                update_data.notification_frequency = update_request.notification_frequency
+            
+            # Update profile
+            await self.users_profile_service.update_user_profile(user_profile.user_id, update_data)
+            
+            logger.info(f"Successfully updated notification preferences for username: {update_request.telegram_username}")
+            return BackendAPIResponse(
+                success=True,
+                message="Notification preferences updated successfully"
+            )
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error updating notification preferences for username {update_request.telegram_username}: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail=f"Error updating notification preferences: {e}")
+    
+    @users_profile_router.get("/preferences/notifications", response_model=BackendAPIResponse[NotificationPreferencesResponse], status_code=200)
+    @critical_rate_limit(requests=10, period=60)
+    async def get_notification_preferences(
+        self,
+        request: Request,
+        response: Response,
+        telegram_username: str = Query(..., description="Telegram username"),
+    ):
+        """
+        Get notification preferences for a user by their Telegram username.
+        
+        This endpoint is used by the Telegram bot to retrieve user preferences.
+        """
+        logger.info(f"Getting notification preferences for telegram username: {telegram_username}")
+        
+        try:
+            user_profile = await self.users_profile_service.get_user_profile_by_telegram_username(telegram_username)
+            
+            if not user_profile:
+                logger.warning(f"User not found with telegram username: {telegram_username}")
+                raise HTTPException(status_code=404, detail="User not found with this Telegram username")
+            
+            preferences = NotificationPreferencesResponse(
+                notifications_paused=user_profile.notifications_paused or False,
+                notification_frequency=user_profile.notification_frequency or "realtime"
+            )
+            
+            return BackendAPIResponse(
+                success=True,
+                message="Notification preferences fetched successfully",
+                data=preferences
+            )
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error getting notification preferences for username {telegram_username}: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail=f"Error getting notification preferences: {e}")

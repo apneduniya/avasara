@@ -199,6 +199,13 @@ class UsersProfileRepository(GenericRepository[UserProfileOrm]):
                     user.opportunity_delivery_channel = channel
                     # Mark the JSON field as modified so SQLAlchemy detects the change
                     flag_modified(user, "opportunity_delivery_channel")
+                    
+                    # Mark onboarding as completed if not already done
+                    if not user.onboarding_completed:
+                        from datetime import datetime, timezone
+                        user.onboarding_completed = True
+                        user.onboarding_completed_at = datetime.now(timezone.utc)
+                    
                     session.add(user)
                     await session.flush()
                     await session.commit()

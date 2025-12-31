@@ -2,6 +2,7 @@ import asyncio
 
 from app.services.core.rabbitmq import RabbitMQService
 from app.services.notification.telegram import TelegramNotificationService
+from app.services.server.user import UserService
 from app.core.logging import logger
 from app.core.config import config
 from app.models.rabbitmq import OpportunityNotification
@@ -17,6 +18,7 @@ class ServerConsumer:
         self.retry_delay = 5  # Initial retry delay in seconds
         self.max_retry_delay = 300  # Maximum retry delay (5 minutes)
         self._should_stop = False
+        self.user_service = UserService()
     
     async def _create_new_rabbitmq_service(self) -> None:
         """Create a new RabbitMQ service instance to avoid stale connections"""
@@ -44,6 +46,19 @@ class ServerConsumer:
 
             logger.info(f"Processing notification for username: {username}")
 
+            # Check user notification preferences before sending
+            preferences = self.user_service.get_notification_preferences(username)
+            if preferences:
+                if preferences.get("notifications_paused", False):
+                    logger.info(f"Notifications paused for {username}, skipping notification")
+                    return
+                
+                # For daily/weekly frequencies, we would queue for batch sending
+                # For now, we'll still send realtime but log the preference
+                frequency = preferences.get("notification_frequency", "realtime")
+                if frequency != "realtime":
+                    logger.debug(f"User {username} has {frequency} frequency preference, but sending immediately (batch not implemented yet)")
+
             # Log enriched notification metadata if available
             if data.matched_skills or data.opportunity_type or data.location_match is not None:
                 logger.info(
@@ -56,7 +71,10 @@ class ServerConsumer:
             telegram_notification_service = TelegramNotificationService(username=username)
             await telegram_notification_service.initialize()
             
-            await telegram_notification_service.send_notification(text)
+            await telegram_notification_service.send_notification(
+                text,
+                opportunity_id=data.opportunity_id
+            )
             await telegram_notification_service.end()
             logger.info(f"Successfully sent enriched notification to username: {username}")
             

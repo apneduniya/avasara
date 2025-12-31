@@ -29,6 +29,8 @@ class BotController:
 
     ROUTERS = [
         handlers.base_router,
+        handlers.controls_router,
+        handlers.feedback_router,
     ]
 
     def __init__(self):

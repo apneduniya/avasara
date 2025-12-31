@@ -74,19 +74,37 @@ class TelegramNotificationService(BaseNotificationService):
                 "This is a Telegram API limitation."
             )
 
-    async def send_notification(self, message: str) -> None:
+    async def send_notification(self, message: str, opportunity_id: t.Optional[int] = None) -> None:
         """
         Send an opportunity notification to the user.
 
         Args:
             message: Notification text (supports Markdown formatting)
+            opportunity_id: Optional opportunity ID for feedback buttons
         """
+        from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+        
+        # Create inline keyboard with feedback buttons if opportunity_id is provided
+        reply_markup = None
+        if opportunity_id:
+            keyboard = InlineKeyboardMarkup(inline_keyboard=[
+                [
+                    InlineKeyboardButton(text="👍 Helpful", callback_data=f"feedback:{opportunity_id}:helpful"),
+                    InlineKeyboardButton(text="👎 Not relevant", callback_data=f"feedback:{opportunity_id}:not_relevant"),
+                ],
+                [
+                    InlineKeyboardButton(text="💾 Save for later", callback_data=f"feedback:{opportunity_id}:save"),
+                ]
+            ])
+            reply_markup = keyboard
+        
         await self._bot.send_message(
             chat_id=self.chat_id,
             text=message,
-            parse_mode="Markdown"
+            parse_mode="Markdown",
+            reply_markup=reply_markup
         )
-        logger.info(f"Sent notification to {self.username} (chat_id: {self.chat_id})")
+        logger.info(f"Sent notification to {self.username} (chat_id: {self.chat_id}, opportunity_id: {opportunity_id})")
     
     async def _get_chat_id_from_backend(self, username: str) -> t.Optional[int]:
         """

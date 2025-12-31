@@ -50,6 +50,10 @@ class Config(BaseSettings):
     # Metrics Configuration
     METRICS_ENABLED: bool = True
 
+    # PostHog Configuration
+    POSTHOG_API_KEY: str = ""
+    POSTHOG_HOST: str = "https://us.i.posthog.com"
+
     # Sentry Configuration
     SENTRY_ENABLED: bool = False
     SENTRY_DSN: str = ""

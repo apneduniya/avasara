@@ -93,7 +93,6 @@ export default function OpportunityCard({
               <Link
                 href={opportunity.know_more_link}
                 target="_blank"
-                rel="noopener noreferrer"
                 onClick={handleViewClick}
               >
                 <button className="bg-blue-primary text-white px-7 py-2.5 rounded-2xl flex items-center gap-1 cursor-pointer hover:bg-blue-primary/90 transition-colors">
@@ -390,7 +389,6 @@ export function MiniOpportunityCard({
       <Link
         href={opportunity.know_more_link}
         target="_blank"
-        rel="noopener noreferrer"
       >
         <button className="w-full cursor-pointer">
           <div className="w-full bg-[#FEEEEC] border border-[#1B1B1B]/[10.2%] rounded-4xl p-6 flex flex-col items-start gap-2.5">

@@ -124,6 +124,38 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
                     f"Error retrieving opportunity by platform {platform_name} and platform_id {platform_id}: {e}", exc_info=True)
                 raise
 
+    async def get_by_slug(self, slug: str) -> Optional[OpportunityOrm]:
+        """
+        Retrieve an opportunity by slug.
+        
+        Args:
+            slug: The SEO-friendly slug
+            
+        Returns:
+            OpportunityOrm: The opportunity record if found, None otherwise
+        """
+        logger.debug(f"Searching for opportunity by slug: {slug}")
+        
+        if not slug or not slug.strip():
+            logger.warning("Empty slug provided to get_by_slug")
+            return None
+        
+        async with get_db_session() as session:
+            try:
+                stmt = select(OpportunityOrm).where(OpportunityOrm.slug == slug)
+                result = await session.execute(stmt)
+                opportunity = result.scalar_one_or_none()
+                
+                if opportunity:
+                    logger.debug(f"Found opportunity with slug: {slug}")
+                else:
+                    logger.debug(f"No opportunity found with slug: {slug}")
+                
+                return opportunity
+            except Exception as e:
+                logger.error(f"Error retrieving opportunity by slug {slug}: {e}", exc_info=True)
+                raise
+    
     async def get_by_platform_name_and_multiple_platform_ids(
         self,
         platform_name: str,

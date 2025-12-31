@@ -3,6 +3,8 @@ import asyncio
 from collections import defaultdict
 import math
 
+from app.repository.core.session import get_db_session
+
 from app.schemas.opportunity import OpportunitySchema
 from app.models.core.pageable import PageRequestSchema, PageResponseSchema
 from app.repository.opportunity import OpportunityRepository
@@ -11,7 +13,9 @@ from app.core.logging import logger
 from app.utils.currency_converter import CurrencyConverter
 from app.utils.currency_formatter import CurrencyFormatter
 from app.service.opportunity.ranker import OpportunityRanker
+from app.service.opportunity.cold_start import ColdStartService
 from app.config.settings import config
+from app.utils.opportunity_link import get_custom_opportunity_link
 
 
 class OpportunityService:
@@ -23,7 +27,8 @@ class OpportunityService:
         self.opportunity_repository = OpportunityRepository()
         self.interaction_repository = UserOpportunityInteractionRepository()
         self.ranker = OpportunityRanker()
-        logger.debug("Initialized OpportunityService with OpportunityRanker")
+        self.cold_start_service = ColdStartService()
+        logger.debug("Initialized OpportunityService with OpportunityRanker and ColdStartService")
 
     async def save(self, opportunity: OpportunitySchema):
         """
@@ -39,8 +44,35 @@ class OpportunityService:
         logger.debug(f"Opportunity details - type: {opportunity.opportunity_type}, location: {opportunity.location}")
         
         try:
-            await self.opportunity_repository.save(opportunity.to_orm())
-            logger.info(f"OpportunityService: Successfully saved opportunity '{opportunity.title}'")
+            orm = opportunity.to_orm()
+            
+            # Generate slug if not already set
+            if not orm.slug:
+                from app.utils.slug import generate_slug
+                base_slug = generate_slug(opportunity.title)
+                
+                # Check for uniqueness and add suffix if needed
+                existing = await self.opportunity_repository.get_by_slug(base_slug)
+                if existing and existing.id != orm.id:
+                    # Slug exists, generate unique one
+                    counter = 1
+                    while existing:
+                        new_slug = f"{base_slug}-{counter}"
+                        existing = await self.opportunity_repository.get_by_slug(new_slug)
+                        if existing and existing.id == orm.id:
+                            break
+                        if not existing:
+                            base_slug = new_slug
+                            break
+                        counter += 1
+                    else:
+                        base_slug = f"{base_slug}-{counter}"
+                
+                orm.slug = base_slug
+                logger.debug(f"Generated slug '{orm.slug}' for opportunity '{opportunity.title}'")
+            
+            await self.opportunity_repository.save(orm)
+            logger.info(f"OpportunityService: Successfully saved opportunity '{opportunity.title}' with slug '{orm.slug}'")
         except Exception as e:
             logger.error(f"OpportunityService: Error saving opportunity '{opportunity.title}': {e}", exc_info=True)
             raise
@@ -104,7 +136,7 @@ class OpportunityService:
                         location=opportunity.location,
                         reward_amount=opportunity.reward_amount,
                         currency=opportunity.currency,
-                        know_more_link=opportunity.know_more_link,
+                        know_more_link=get_custom_opportunity_link(opportunity_id=opportunity.id, title=opportunity.title, slug=opportunity.slug or ""),
                         platform_id=opportunity.platform_id,
                         exclusive=opportunity.exclusive,
                         active=opportunity.active,
@@ -189,6 +221,39 @@ class OpportunityService:
             f"deadline filter: {deadline}, expired: {expired}, type_category: {type_category}"
         )
         
+        # Check if user is in cold start state
+        if self.cold_start_service.is_cold_start_user(user_skills):
+            logger.info(f"Cold start user detected (skills: {len(user_skills)}), returning trending opportunities")
+            try:
+                trending_opportunities = await self.cold_start_service.get_trending_opportunities(
+                    limit=pageable.size or 25
+                )
+                
+                # Convert and format opportunities
+                trending_opportunities = await self._convert_and_format_opportunities(
+                    trending_opportunities,
+                    preferred_currency
+                )
+                
+                # Paginate
+                page = pageable.page or 1
+                size = pageable.size or 25
+                offset = (page - 1) * size
+                paginated_opportunities = trending_opportunities[offset:offset + size]
+                total_pages = math.ceil(len(trending_opportunities) / size) if trending_opportunities else 0
+                
+                logger.info(f"Returning {len(paginated_opportunities)} trending opportunities for cold start user")
+                
+                return PageResponseSchema[OpportunitySchema](
+                    data=paginated_opportunities,
+                    total_count=len(trending_opportunities),
+                    page_size=size,
+                    total_pages=total_pages
+                )
+            except Exception as e:
+                logger.error(f"Error getting trending opportunities for cold start user: {e}", exc_info=True)
+                # Fall through to normal flow if cold start fails
+        
         if not user_skills:
             logger.warning("No user skills provided, returning empty result")
             return PageResponseSchema[OpportunitySchema](
@@ -247,7 +312,7 @@ class OpportunityService:
                         key_skills=[skill.strip() for skill in opportunity.key_skills.split(",")] if opportunity.key_skills else [],
                         opportunity_type=opportunity.opportunity_type,
                         location=opportunity.location,
-                        know_more_link=opportunity.know_more_link,
+                        know_more_link=get_custom_opportunity_link(opportunity_id=opportunity.id, title=opportunity.title, slug=opportunity.slug or ""),
                         platform_id=opportunity.platform_id,
                         exclusive=opportunity.exclusive,
                         active=opportunity.active,
@@ -267,6 +332,7 @@ class OpportunityService:
             )
             
             user_feedback_patterns = None
+            user_positive_feedback = None
             interactions = {}
             
             if user_id:
@@ -274,12 +340,14 @@ class OpportunityService:
                 
                 try:
                     feedback_task = self._extract_user_feedback_patterns(user_id, opportunities_schema_list)
+                    positive_feedback_task = self._extract_user_positive_feedback(user_id, opportunities_schema_list)
                     interactions_task = self.interaction_repository.get_user_interactions_for_opportunities(
                         user_id, opportunity_ids
                     )
                     
-                    user_feedback_patterns, interactions = await asyncio.gather(
+                    user_feedback_patterns, user_positive_feedback, interactions = await asyncio.gather(
                         feedback_task,
+                        positive_feedback_task,
                         interactions_task,
                         return_exceptions=True
                     )
@@ -294,6 +362,12 @@ class OpportunityService:
                             f"reward_ranges: {len(user_feedback_patterns.get('disliked_reward_ranges', []))}, "
                             f"skills: {len(user_feedback_patterns.get('disliked_skills', set()))}"
                         )
+                    
+                    if isinstance(user_positive_feedback, Exception):
+                        logger.warning(f"Error extracting positive feedback: {user_positive_feedback}, continuing without positive feedback")
+                        user_positive_feedback = None
+                    elif user_positive_feedback:
+                        logger.info(f"Extracted positive feedback for {len(user_positive_feedback)} opportunities")
                     
                     if isinstance(interactions, Exception):
                         logger.warning(f"Error fetching user interactions: {interactions}, continuing without interaction state")
@@ -316,7 +390,8 @@ class OpportunityService:
             opportunities_schema_list = self.ranker.rank_opportunities(
                 opportunities_schema_list,
                 user_skills,
-                user_feedback_patterns
+                user_feedback_patterns,
+                user_positive_feedback
             )
             logger.info(f"Ranking complete - {len(opportunities_schema_list)} opportunities sorted by relevance")
             

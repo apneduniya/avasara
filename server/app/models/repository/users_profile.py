@@ -1,6 +1,6 @@
 import typing as t
 
-from sqlalchemy import Column, String, Integer, Text, Boolean, JSON, ForeignKey, UniqueConstraint, Index
+from sqlalchemy import Column, String, Integer, Text, Boolean, JSON, ForeignKey, UniqueConstraint, Index, DateTime
 
 from app.models.core.base import BaseOrm
 
@@ -47,6 +47,14 @@ class UserProfileOrm(BaseOrm):
 
     # Activity status: active/inactive
     status = Column(String, nullable=False, default="inactive")
+    
+    # Onboarding status
+    onboarding_completed = Column(Boolean, nullable=False, default=False)
+    onboarding_completed_at = Column(DateTime(timezone=True), nullable=True)
+    
+    # Notification preferences
+    notifications_paused = Column(Boolean, nullable=False, default=False)
+    notification_frequency = Column(String, nullable=False, default="realtime")  # realtime/daily/weekly
 
     __table_args__ = (
         UniqueConstraint("email", name="uq_users_profiles_email"),

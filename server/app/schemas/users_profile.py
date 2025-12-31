@@ -1,4 +1,5 @@
 from typing import List, Literal, Optional, Mapping, Any
+import datetime
 from pydantic import BaseModel
 from app.models.core.base import BaseSchema
 
@@ -82,6 +83,14 @@ class UserProfileSchema(BaseSchema):
 
     # Activity status
     status: Optional[Literal["active", "inactive"]] = "active"
+    
+    # Onboarding status
+    onboarding_completed: Optional[bool] = False
+    onboarding_completed_at: Optional[datetime.datetime] = None
+    
+    # Notification preferences
+    notifications_paused: Optional[bool] = False
+    notification_frequency: Optional[Literal["realtime", "daily", "weekly"]] = "realtime"
 
     # Other custom fields which gets added in run time and not in the database
     onboarding_status: Optional[bool] = False
@@ -128,6 +137,12 @@ class UserProfileSchema(BaseSchema):
         orm.preferred_currency = self.preferred_currency or "USD"
 
         orm.status = self.status or "inactive"
+        
+        # Onboarding and notification preferences
+        orm.onboarding_completed = self.onboarding_completed or False
+        orm.onboarding_completed_at = self.onboarding_completed_at
+        orm.notifications_paused = self.notifications_paused or False
+        orm.notification_frequency = self.notification_frequency or "realtime"
 
         return orm
 
@@ -157,6 +172,10 @@ class UserProfileSchema(BaseSchema):
             invited_by_user_id=orm.invited_by_user_id,
             preferred_currency=orm.preferred_currency or "USD",
             status=orm.status or "inactive",
+            onboarding_completed=orm.onboarding_completed or False,
+            onboarding_completed_at=orm.onboarding_completed_at,
+            notifications_paused=orm.notifications_paused or False,
+            notification_frequency=orm.notification_frequency or "realtime",
         )
 
 
@@ -212,6 +231,12 @@ class PartialUserProfileUpdate(BaseModel):
     
     # Activity status
     status: Optional[Literal["active", "inactive"]] = None
+    
+    # Onboarding and notification preferences
+    onboarding_completed: Optional[bool] = None
+    onboarding_completed_at: Optional[datetime.datetime] = None
+    notifications_paused: Optional[bool] = None
+    notification_frequency: Optional[Literal["realtime", "daily", "weekly"]] = None
 
 
 class UpdateTelegramChatIdRequest(BaseModel):

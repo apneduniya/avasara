@@ -15,6 +15,7 @@ from app.schemas.users_profile import UserProfileSchema
 from app.utils.currency_formatter import CurrencyFormatter
 from app.utils.currency_converter import CurrencyConverter
 from app.core.logging import logger
+from app.utils.opportunity_link import get_custom_opportunity_link
 
 
 # Mapping of opportunity types to user-friendly category names
@@ -188,10 +189,23 @@ async def format_enriched_opportunity(
     message_parts.append(f"*{title}*")
     message_parts.append("")  # Empty line
     
-    # Why for me? - Matched skills
+    # Why for me? - Matched skills with reasoning
     if matched_skills:
-        skill_labels = [format_skill_for_display(skill) for skill in matched_skills[:3]]
-        message_parts.append(f"✅ Matches your skills: {', '.join(skill_labels)}")
+        # Calculate match strength for each skill
+        total_skills = len(opportunity.key_skills)
+        skill_reasoning = []
+        for skill in matched_skills[:3]:
+            # Count how many times this skill appears in opportunity requirements
+            match_count = opportunity.key_skills.count(skill)
+            match_strength = min(3, match_count)  # Max 3 stars
+            stars = "★" * match_strength + "☆" * (3 - match_strength)
+            skill_label = format_skill_for_display(skill)
+            skill_reasoning.append(f"{stars} {skill_label}")
+        
+        message_parts.append("✨ *Why this match:*")
+        for reasoning in skill_reasoning:
+            message_parts.append(reasoning)
+        message_parts.append("")  # Empty line
     
     # Why for me? - Location match
     if check_location_match(opportunity, user):
@@ -226,8 +240,25 @@ async def format_enriched_opportunity(
     deadline_str = opportunity.deadline.strftime("%b %d, %Y")
     message_parts.append(f"📅 Deadline: {deadline_str}")
     
-    # Link
-    message_parts.append(f"🔗 [Know More]({opportunity.know_more_link})")
+    # Link with custom opportunity page (frontend will handle tracking)
+    
+    telegram_username = None
+    if user.opportunity_delivery_channel and hasattr(user.opportunity_delivery_channel, 'telegram_username'):
+        telegram_username = user.opportunity_delivery_channel.telegram_username
+    
+    # Use custom opportunity link format (frontend page)
+    # Frontend will handle authentication and redirect to actual link
+    # Note: opportunity.slug may not be available in schema, generate from title if needed
+    custom_link = get_custom_opportunity_link(
+        opportunity_id=opportunity.id, 
+        title=opportunity.title, 
+        slug=getattr(opportunity, 'slug', None) or ""
+    )
+    if telegram_username:
+        # Add telegram_username as query param for tracking
+        custom_link += f"?telegram_username={telegram_username}"
+    
+    message_parts.append(f"🔗 [Know More]({custom_link})")
     
     return "\n".join(message_parts)
 

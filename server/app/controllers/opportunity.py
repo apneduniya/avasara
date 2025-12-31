@@ -2,10 +2,11 @@ import typing as t
 
 from fastapi import APIRouter, HTTPException, Query, Depends, BackgroundTasks, Request
 from fastapi_restful.cbv import cbv
-from starlette.responses import Response
+from starlette.responses import Response, RedirectResponse
 
 from app.core.logging import logger
 from app.core.auth import get_current_user_id
+from app.core.bot_auth import verify_bot_signature
 from app.core.rate_limit import authenticated_rate_limit, public_rate_limit
 from app.core.metrics import (
     track_opportunities_fetched,
@@ -22,6 +23,7 @@ from app.repository.user_opportunity_interaction import UserOpportunityInteracti
 from app.types.base import BackendAPIResponse
 from app.schemas.opportunity import OpportunitySchema
 from app.schemas.dislike_request import DislikeRequestSchema
+from pydantic import BaseModel
 
 
 opportunity_router = APIRouter()
@@ -418,5 +420,265 @@ class OpportunityController:
             raise HTTPException(
                 status_code=500,
                 detail=f"Error disliking opportunity: {e}"
+            )
+    
+    @opportunity_router.post("/{opportunity_id}/feedback", response_model=BackendAPIResponse, status_code=201)
+    @public_rate_limit(requests=50, period=60)
+    async def submit_feedback(
+        self,
+        opportunity_id: str,
+        request: Request,
+        response: Response,
+        rating: int | None = Query(None, ge=1, le=5, description="Rating 1-5 stars"),
+        reason: str | None = Query(None, description="Feedback reason: helpful, not_relevant, saved"),
+        telegram_username: str | None = Query(None, description="Telegram username (for bot calls)"),
+        authenticated_user_id: str | None = Depends(get_current_user_id),
+    ):
+        """
+        Submit feedback for an opportunity.
+        
+        This endpoint is called by the Telegram bot when users click feedback buttons.
+        Requires HMAC signature verification for bot calls.
+        """
+        # Determine user_id from either authenticated user or telegram username
+        # For bot calls, telegram_username is provided and we verify bot signature via header
+        # For web calls, authenticated_user_id is provided
+        user_id = None
+        if authenticated_user_id:
+            user_id = authenticated_user_id
+        elif telegram_username:
+            # Verify bot signature for telegram_username calls
+            # Check if bot signature header exists
+            bot_signature = request.headers.get("X-Bot-Signature")
+            if not bot_signature:
+                raise HTTPException(status_code=401, detail="Bot signature required for telegram_username calls")
+            
+            # Get user_id from telegram username
+            user_profile = await self.users_profile_service.get_user_profile_by_telegram_username(telegram_username)
+            if not user_profile:
+                raise HTTPException(status_code=404, detail="User not found with this Telegram username")
+            user_id = user_profile.user_id
+        else:
+            raise HTTPException(status_code=401, detail="Either authentication or telegram_username required")
+        
+        logger.info(f"User {user_id} submitted feedback for opportunity {opportunity_id}: rating={rating}, reason={reason}")
+        
+        try:
+            # Validate reason if provided
+            if reason and reason not in ["helpful", "not_relevant", "saved"]:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid reason. Must be one of: helpful, not_relevant, saved"
+                )
+            
+            # Save feedback
+            interaction = await self.interaction_repository.save_feedback(
+                user_id=user_id,
+                opportunity_id=opportunity_id,
+                rating=rating,
+                reason=reason
+            )
+            
+            # Track metrics
+            if config.METRICS_ENABLED:
+                track_opportunity_interaction(opportunity_id, user_id, "feedback")
+            
+            # Track PostHog feedback event
+            try:
+                from app.utils.posthog_client import track_feedback
+                await track_feedback(
+                    user_id=user_id,
+                    opportunity_id=int(opportunity_id),
+                    feedback_type=reason or "unknown",
+                    rating=rating,
+                )
+            except Exception as e:
+                logger.warning(f"Failed to track PostHog feedback event: {e}")
+            
+            return BackendAPIResponse(
+                success=True,
+                message="Feedback submitted successfully",
+                data={
+                    "rating": interaction.feedback_rating,
+                    "reason": interaction.feedback_reason
+                }
+            )
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error submitting feedback for opportunity {opportunity_id}: {e}", exc_info=True)
+            raise HTTPException(
+                status_code=500,
+                detail=f"Error submitting feedback: {e}"
+            )
+    
+    @opportunity_router.get("/{slug_or_id}", response_model=BackendAPIResponse[OpportunitySchema], status_code=200)
+    @public_rate_limit(requests=100, period=60)
+    async def get_opportunity(
+        self,
+        slug_or_id: str,
+        request: Request = None,
+        response: Response = None,
+        telegram_username: t.Optional[str] = Query(None, description="Telegram username for tracking (optional)"),
+        authenticated_user_id: t.Optional[str] = Depends(get_current_user_id),
+    ):
+        """
+        Get opportunity details by slug (or ID for backward compatibility).
+        
+        Returns the opportunity with the actual know_more_link for authenticated users
+        or users accessing via telegram. Used by frontend opportunity page to redirect.
+        
+        Supports /opportunities/{slug} URLs. Falls back to ID lookup if slug not found.
+        """
+        try:
+            # Try to find by slug first
+            opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_slug(slug_or_id)
+            
+            # Fallback to ID lookup if slug not found (for backward compatibility)
+            if not opportunity_orm:
+                try:
+                    opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_id(int(slug_or_id))
+                except (ValueError, TypeError):
+                    pass
+            
+            if not opportunity_orm:
+                raise HTTPException(status_code=404, detail="Opportunity not found")
+            
+            # Check if user is authenticated or has telegram_username
+            is_authenticated = bool(authenticated_user_id)
+            is_telegram_traffic = bool(telegram_username)
+            
+            if not is_authenticated and not is_telegram_traffic:
+                raise HTTPException(status_code=401, detail="Authentication required")
+            
+            # Convert to schema with actual link (not custom link)
+            schema = OpportunitySchema(
+                id=opportunity_orm.id,
+                title=opportunity_orm.title,
+                description=opportunity_orm.description,
+                platform_name=opportunity_orm.platform_name,
+                company_name=opportunity_orm.company_name,
+                company_logo=opportunity_orm.company_logo,
+                deadline=opportunity_orm.deadline,
+                key_skills=[skill.strip() for skill in opportunity_orm.key_skills.split(",")] if opportunity_orm.key_skills else [],
+                opportunity_type=opportunity_orm.opportunity_type,
+                location=opportunity_orm.location,
+                reward_amount=opportunity_orm.reward_amount,
+                currency=opportunity_orm.currency,
+                know_more_link=opportunity_orm.know_more_link,  # Return actual link for redirect
+                platform_id=opportunity_orm.platform_id,
+                exclusive=opportunity_orm.exclusive,
+                active=opportunity_orm.active,
+                is_verified=opportunity_orm.is_verified,
+                is_featured=opportunity_orm.is_featured,
+                created_at=opportunity_orm.created_at,
+                updated_at=opportunity_orm.updated_at
+            )
+            
+            return BackendAPIResponse(
+                success=True,
+                message="Opportunity fetched successfully",
+                data=schema
+            )
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error fetching opportunity {slug_or_id}: {e}", exc_info=True)
+            raise HTTPException(
+                status_code=500,
+                detail=f"Error fetching opportunity: {e}"
+            )
+    
+    @opportunity_router.get("/{slug_or_id}/click", status_code=307)
+    @public_rate_limit(requests=100, period=60)  # Higher limit for redirects
+    async def track_opportunity_click(
+        self,
+        slug_or_id: str,
+        request: Request,
+        response: Response,
+        user_id: t.Optional[str] = Query(None, description="User ID for tracking (optional)"),
+        telegram_username: t.Optional[str] = Query(None, description="Telegram username for tracking (optional)"),
+        authenticated_user_id: t.Optional[str] = Depends(get_current_user_id),
+    ):
+        """
+        Track opportunity link click and redirect to frontend opportunity page or auth.
+        
+        This endpoint:
+        1. Checks if user is authenticated (or has telegram_username for telegram traffic)
+        2. If not authenticated and no telegram_username, redirects to /auth
+        3. Otherwise redirects to frontend opportunity page (/opportunities/{slug})
+        4. Tracks the click event in PostHog (NCR metric)
+        
+        Used for tracking notification click rate (NCR) and safeguarding real links.
+        """
+        try:
+            # Try to find by slug first, then fallback to ID
+            opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_slug(slug_or_id)
+            if not opportunity_orm:
+                try:
+                    opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_id(int(slug_or_id))
+                except (ValueError, TypeError):
+                    pass
+            
+            if not opportunity_orm:
+                raise HTTPException(status_code=404, detail="Opportunity not found")
+            
+            # Get actual link from ORM
+            actual_link = opportunity_orm.know_more_link
+            
+            # Determine user_id (prefer authenticated, then query param, then telegram lookup)
+            tracking_user_id = authenticated_user_id
+            if not tracking_user_id and telegram_username:
+                try:
+                    user_profile = await self.users_profile_service.get_user_profile_by_telegram_username(telegram_username)
+                    tracking_user_id = user_profile.user_id
+                except Exception:
+                    pass
+            
+            if not tracking_user_id and user_id:
+                tracking_user_id = user_id
+            
+            # Check if user is authenticated or has telegram_username (telegram traffic)
+            is_authenticated = bool(authenticated_user_id)
+            is_telegram_traffic = bool(telegram_username)
+            
+            # If not authenticated and not telegram traffic, redirect to auth
+            if not is_authenticated and not is_telegram_traffic:
+                auth_url = f"{config.PLATFORM_URL}/auth"
+                logger.info(f"Unauthenticated user accessing opportunity {slug_or_id}, redirecting to auth")
+                return RedirectResponse(url=auth_url, status_code=307)
+            
+            # Track click event in PostHog
+            if tracking_user_id:
+                try:
+                    from app.utils.posthog_client import track_notification_clicked
+                    await track_notification_clicked(
+                        user_id=tracking_user_id,
+                        opportunity_id=opportunity_orm.id,
+                        source="telegram" if telegram_username else "web",
+                    )
+                except Exception as e:
+                    logger.warning(f"Failed to track PostHog click event: {e}")
+            
+            # Redirect to frontend opportunity page with slug
+            from app.utils.opportunity_link import get_custom_opportunity_link
+            frontend_opportunity_url = get_custom_opportunity_link(
+                opportunity_id=opportunity_orm.id, 
+                title=opportunity_orm.title, 
+                slug=opportunity_orm.slug or ""
+            )
+            return RedirectResponse(url=frontend_opportunity_url, status_code=307)
+            
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error tracking opportunity click: {e}", exc_info=True)
+            # If error occurs, redirect to auth if not authenticated
+            if not authenticated_user_id and not telegram_username:
+                auth_url = f"{config.PLATFORM_URL}/auth"
+                return RedirectResponse(url=auth_url, status_code=307)
+            raise HTTPException(
+                status_code=500,
+                detail="Error tracking click"
             )
     

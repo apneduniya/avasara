@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import DashboardSidebar from "@/components/sections/dashboard/sidebar";
 import useMediaQuery from "@/hooks/use-media-query";
 import styles from "@/styles/navbar.module.css";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -24,9 +24,19 @@ export default function DashboardOutlet({
   children: React.ReactNode;
   className?: string;
 }) {
+  const { isAuthenticated, isOnboardingCompleted, isLoading } = useAuth();
+  const router = useRouter();
   const isTablet = useMediaQuery("(max-width: 1024px)");
   const isMobile = useMediaQuery("(max-width: 768px)");
   const isSmallLaptop = useMediaQuery("(max-width: 1280px)");
+
+  // Client-side onboarding check (backup to middleware optimization)
+  useEffect(() => {
+    if (isLoading) return;
+    if (isAuthenticated && !isOnboardingCompleted) {
+      router.replace("/onboarding");
+    }
+  }, [isAuthenticated, isOnboardingCompleted, isLoading, router]);
 
   return (
     <>
