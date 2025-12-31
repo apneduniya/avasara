@@ -23,6 +23,8 @@ from app.repository.opportunity import OpportunityRepository
 from app.service.opportunity.matcher import OpportunityMatcher
 from app.helpers.notification.enriched_message import format_enriched_opportunity, check_location_match
 from app.schemas.users_profile import UserProfileSchema
+from app.schemas.opportunity import OpportunitySchema
+from app.models.core.pageable import PageRequestSchema
 
 
 async def test_telegram_notification(telegram_username_input: str):
@@ -79,19 +81,46 @@ async def test_telegram_notification(telegram_username_input: str):
     # Step 2: Get a real opportunity
     print("\n📦 Step 2: Fetching a live opportunity from database...")
     opp_repo = OpportunityRepository()
+    pageable = PageRequestSchema(page=1, size=5, sort='created_at', direction='DESC')
     opportunities = await opp_repo.get_paged_items_with_deadline(
-        pageable={'page': 1, 'size': 5}
+        pageable=pageable,
     )
     
     if not opportunities or len(opportunities[0]) == 0:
         print("   ❌ No opportunities found in database!")
         return
     
-    opportunity = opportunities[0][0]  # Get first opportunity
+    opportunity_orm = opportunities[0][0]  # Get first opportunity (ORM object)
+    
+    # Convert ORM to Schema (key_skills needs to be converted from string to list)
+    opportunity = OpportunitySchema(
+        id=opportunity_orm.id,
+        title=opportunity_orm.title,
+        description=opportunity_orm.description,
+        platform_name=opportunity_orm.platform_name,
+        company_name=opportunity_orm.company_name,
+        company_logo=opportunity_orm.company_logo,
+        deadline=opportunity_orm.deadline,
+        key_skills=[skill.strip() for skill in opportunity_orm.key_skills.split(",")] if opportunity_orm.key_skills else [],
+        opportunity_type=opportunity_orm.opportunity_type,
+        location=opportunity_orm.location,
+        reward_amount=opportunity_orm.reward_amount,
+        currency=opportunity_orm.currency,
+        know_more_link=opportunity_orm.know_more_link,
+        platform_id=opportunity_orm.platform_id,
+        exclusive=opportunity_orm.exclusive,
+        active=opportunity_orm.active,
+        is_verified=opportunity_orm.is_verified,
+        is_featured=opportunity_orm.is_featured,
+        created_at=opportunity_orm.created_at,
+        updated_at=opportunity_orm.updated_at
+    )
+    
     print(f"   ✅ Found opportunity: {opportunity.title[:50]}...")
     print(f"   💰 Reward: {opportunity.reward_amount} {opportunity.currency}")
     print(f"   🏢 Platform: {opportunity.platform_name}")
     print(f"   🔗 Link: {opportunity.know_more_link[:60]}...")
+    print(f"   🛠️  Skills: {', '.join(opportunity.key_skills[:5])}...")
     
     # Step 3: Match opportunity with user to get matched skills
     print("\n🔍 Step 3: Matching opportunity with user to get matched skills...")
@@ -119,6 +148,7 @@ async def test_telegram_notification(telegram_username_input: str):
         print(f"   ✅ Found {len(matched_skills)} matched skills: {', '.join(matched_skills[:3])}")
     except Exception as e:
         print(f"   ⚠️  Warning: Could not match skills: {e}")
+        logger.error(f"Error matching skills: {e}", exc_info=True)
         print("   💡 Using opportunity skills as fallback...")
         matched_skills = opportunity.key_skills[:3] if opportunity.key_skills else []
     
@@ -145,6 +175,19 @@ async def test_telegram_notification(telegram_username_input: str):
     print("\n🐰 Step 5: Publishing to RabbitMQ...")
     
     try:
+        # Check RabbitMQ connection first with timeout
+        print("   🔌 Checking RabbitMQ connection...")
+        from app.service.core.rabbitmq import test_rabbitmq_connection
+        connection_ok = await test_rabbitmq_connection(timeout=5.0)
+        if not connection_ok:
+            print("   ❌ RabbitMQ connection failed!")
+            print("   💡 Make sure RabbitMQ is running:")
+            print("      - Local: docker-compose up rabbitmq")
+            print("      - Or set RABBITMQ_URL in your .env file")
+            print("      - Check if RabbitMQ is accessible at the configured host/port")
+            return
+        print("   ✅ RabbitMQ connection OK")
+        
         rabbitmq = RabbitMQService()
         
         # Create notification using the same structure as production
@@ -167,11 +210,18 @@ async def test_telegram_notification(telegram_username_input: str):
             }
         )
         
-        await rabbitmq.publish(message)
+        # Publish with timeout
+        print("   📤 Publishing message...")
+        await asyncio.wait_for(rabbitmq.publish(message), timeout=10.0)
         print("   ✅ Message published to queue: opportunity_notifications")
         
         await rabbitmq.close()
         
+    except asyncio.TimeoutError:
+        print("   ❌ Publishing timed out!")
+        print("   💡 RabbitMQ might be slow or unresponsive")
+        logger.error("RabbitMQ publish timeout", exc_info=True)
+        return
     except Exception as e:
         print(f"   ❌ Failed to publish message: {e}")
         logger.error(f"RabbitMQ publish error: {e}", exc_info=True)

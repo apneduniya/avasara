@@ -116,12 +116,12 @@ class TelegramNotificationService(BaseNotificationService):
     
     async def end(self) -> None:
         """
-        Restart the bot controller to resume normal bot operation.
+        Called after sending notifications.
         
-        Called after sending notifications to allow the bot to continue
-        handling user commands.
+        Note: No need to restart polling - start_bot() task in main.py
+        automatically restarts polling when stop_polling() returns.
         """
-        await self._bot_controller.start()
+        logger.debug("Notification sent, bot controller will automatically resume polling")
 
 
 if __name__ == "__main__":

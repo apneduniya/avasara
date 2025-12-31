@@ -30,8 +30,12 @@ class AutoAnswerMiddleware(BaseMiddleware):
         if result is not None:
             if isinstance(result, list):
                 for item in result:
-                    await message.answer(text=item, disable_web_page_preview=False)
+                    # Skip empty strings - Telegram rejects them
+                    if item and item.strip():
+                        await message.answer(text=item, disable_web_page_preview=False)
             else:
-                await message.answer(text=result, disable_web_page_preview=False)
+                # Only send if not empty
+                if result and str(result).strip():
+                    await message.answer(text=result, disable_web_page_preview=False)
             
             return None

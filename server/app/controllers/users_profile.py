@@ -1,16 +1,25 @@
 from typing import List
 
-from fastapi import APIRouter, HTTPException, Query, Depends, BackgroundTasks
+from fastapi import APIRouter, HTTPException, Query, Depends, BackgroundTasks, Request
 from fastapi_restful.cbv import cbv
+from starlette.responses import Response
 
 from app.core.logging import logger
 from app.core.auth import get_current_user_id
+from app.core.bot_auth import verify_bot_signature
 from app.models.core.pageable import PageRequestSchema
 from app.schemas.users_profile import UserProfileSchema, RequestUserOnboarding, PartialUserProfileUpdate, UpdateTelegramChatIdRequest
 from app.service.opportunity.recompute import RecomputeForYouService
 from app.types.base import BackendAPIResponse
 from app.service.users.profile import UsersProfileService, UserProfileAlreadyExistsError, UserProfileNotFoundError
 from app.utils.country_currency import get_currency_from_country
+from app.core.rate_limit import critical_rate_limit, authenticated_rate_limit, public_rate_limit
+from app.core.metrics import (
+    track_user_onboarding,
+    track_user_profile_update,
+    track_invite_code_created
+)
+from app.config.settings import config
 
 
 users_profile_router = APIRouter()
@@ -24,8 +33,11 @@ class UsersProfileController:
         self.recompute_service = RecomputeForYouService()
 
     @users_profile_router.get("/get-chat-id-by-username", response_model=BackendAPIResponse[int])
+    @critical_rate_limit(requests=10, period=60)  # Bot endpoint - limit to 10/min
     async def get_chat_id_by_username(
         self,
+        request: Request,
+        response: Response,
         telegram_username: str = Query(..., description="Telegram username"),
     ):
         """
@@ -62,10 +74,13 @@ class UsersProfileController:
             raise HTTPException(status_code=500, detail=str(e))
 
     @users_profile_router.post('/onboarding', response_model=BackendAPIResponse, status_code=201)
+    @authenticated_rate_limit(requests=5, period=60)  # Critical: onboarding should be limited
     async def user_onboarding(
         self,
-        background_tasks: BackgroundTasks,
         user_data: RequestUserOnboarding,
+        request: Request,
+        response: Response,
+        background_tasks: BackgroundTasks,
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
@@ -101,6 +116,10 @@ class UsersProfileController:
             )
             await self.users_profile_service.create_user_profile(data)
             
+            # Track metrics
+            if config.METRICS_ENABLED:
+                track_user_onboarding("success")
+            
             # Trigger background recompute of personalized opportunities
             logger.info(f"Triggering background recompute for user {authenticated_user_id} after onboarding")
             background_tasks.add_task(
@@ -111,14 +130,19 @@ class UsersProfileController:
             return BackendAPIResponse(success=True, message="User onboarding successful")
         except UserProfileAlreadyExistsError:
             logger.warning(f"User profile already exists for user_id: {authenticated_user_id}")
+            if config.METRICS_ENABLED:
+                track_user_onboarding("already_exists")
             raise HTTPException(status_code=400, detail="User profile already exists")
         except Exception as e:
             logger.error(f"Error onboarding user: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=str(e))
 
     @users_profile_router.get('/onboarding-status', response_model=BackendAPIResponse[bool], status_code=200)
+    @authenticated_rate_limit(requests=30, period=60)  # Can be checked frequently
     async def has_onboarding_completed(
-        self, 
+        self,
+        request: Request,
+        response: Response,
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
@@ -132,8 +156,11 @@ class UsersProfileController:
         return BackendAPIResponse(success=True, message="User onboarding status retrieved", data=data)
 
     @users_profile_router.get('/profile', response_model=BackendAPIResponse[UserProfileSchema], status_code=200)
+    @authenticated_rate_limit(requests=60, period=60)  # Profile can be fetched frequently
     async def get_user_profile(
-        self, 
+        self,
+        request: Request,
+        response: Response,
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
@@ -158,8 +185,11 @@ class UsersProfileController:
         response_model=BackendAPIResponse[List[UserProfileSchema]],
         status_code=200
     )
+    @authenticated_rate_limit(requests=30, period=60)  # Moderate rate limit
     async def get_invited_users(
         self,
+        request: Request,
+        response: Response,
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
@@ -192,8 +222,11 @@ class UsersProfileController:
         response_model=BackendAPIResponse[int],
         status_code=200
     )
+    @authenticated_rate_limit(requests=60, period=60)  # Count can be checked frequently
     async def count_invited_users(
         self,
+        request: Request,
+        response: Response,
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
@@ -222,10 +255,13 @@ class UsersProfileController:
             raise HTTPException(status_code=500, detail=f"Error counting invited users: {e}")
     
     @users_profile_router.put('/profile', response_model=BackendAPIResponse[UserProfileSchema], status_code=200)
+    @authenticated_rate_limit(requests=20, period=60)  # Profile updates should be limited
     async def update_user_profile(
         self,
-        background_tasks: BackgroundTasks,
         update_data: PartialUserProfileUpdate,
+        request: Request,
+        response: Response,
+        background_tasks: BackgroundTasks,
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
@@ -270,6 +306,17 @@ class UsersProfileController:
                 full_update_data
             )
             
+            # Track metrics
+            if config.METRICS_ENABLED:
+                update_type = "partial"
+                if skills_changed and currency_changed:
+                    update_type = "skills_currency"
+                elif skills_changed:
+                    update_type = "skills"
+                elif currency_changed:
+                    update_type = "currency"
+                track_user_profile_update(update_type)
+            
             # Check if key_skills or preferred_currency changed
             # Use update_dict to check what was actually updated
             skills_changed = (
@@ -305,9 +352,13 @@ class UsersProfileController:
             raise HTTPException(status_code=500, detail=f"Error updating user profile: {e}")
     
     @users_profile_router.put("/update-telegram-chat-id", response_model=BackendAPIResponse, status_code=200)
+    @critical_rate_limit(requests=5, period=60)
     async def update_telegram_chat_id(
         self,
-        request: UpdateTelegramChatIdRequest,
+        update_telegram_chat_id_request: UpdateTelegramChatIdRequest,
+        request: Request,
+        response: Response,
+        _: None = Depends(verify_bot_signature),
     ):
         """
         Update Telegram chat_id for a user by their username.
@@ -315,26 +366,29 @@ class UsersProfileController:
         This endpoint is called by the Telegram bot when a user starts the bot.
         It stores the chat_id so the bot can send messages to the user.
         
-        Note: This endpoint does not require authentication as it's called by the bot.
-        The bot verifies the username matches before calling this.
+        Note: This endpoint requires HMAC signature verification via X-Bot-Signature header.
+        The bot must sign the request body with BOT_SECRET_KEY using HMAC-SHA256.
         """
-        logger.info(f"Updating telegram chat_id for username: {request.telegram_username}, chat_id: {request.chat_id}")
+        # FastAPI already parsed and validated the request body into update_telegram_chat_id_request
+        update_request = update_telegram_chat_id_request
         
-        if not request.telegram_username or not request.telegram_username.strip():
+        logger.info(f"Updating telegram chat_id for username: {update_request.telegram_username}, chat_id: {update_request.chat_id}")
+        
+        if not update_request.telegram_username or not update_request.telegram_username.strip():
             logger.warning("Empty telegram username provided")
             raise HTTPException(status_code=400, detail="Telegram username cannot be empty")
         
         try:
             success = await self.users_profile_service.update_chat_id_by_telegram_username(
-                request.telegram_username, 
-                request.chat_id
+                update_request.telegram_username, 
+                update_request.chat_id
             )
             
             if not success:
-                logger.warning(f"Failed to update chat_id for username: {request.telegram_username}")
+                logger.warning(f"Failed to update chat_id for username: {update_request.telegram_username}")
                 raise HTTPException(status_code=404, detail="User not found with this Telegram username")
             
-            logger.info(f"Successfully updated chat_id {request.chat_id} for username: {request.telegram_username}")
+            logger.info(f"Successfully updated chat_id {update_request.chat_id} for username: {update_request.telegram_username}")
             return BackendAPIResponse(
                 success=True,
                 message="Telegram chat_id updated successfully"
@@ -342,5 +396,5 @@ class UsersProfileController:
         except HTTPException:
             raise
         except Exception as e:
-            logger.error(f"Error updating telegram chat_id for username {request.telegram_username}: {e}", exc_info=True)
+            logger.error(f"Error updating telegram chat_id for username {update_request.telegram_username}: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=f"Error updating telegram chat_id: {e}")

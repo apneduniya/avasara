@@ -11,7 +11,10 @@ import sentry_sdk
 from app.config import exception_config as exh
 from app.config.settings import config
 from app.core.logging import logger
-from app.repository.core.session import check_database_connection
+from app.core.middleware import RequestIDMiddleware
+from app.core.rate_limit import setup_rate_limiting
+from app.core.metrics import metrics_endpoint, update_db_connections
+from app.repository.core.session import check_database_connection, get_pool_status
 from app.service.scheduler.manager import SchedulerManager
 from app.service.scheduler.resource_hub_scheduler import ResourceHubScheduler
 from app.service.platforms.superteam.superteam_bounty_listing import SuperteamBountyListingResourceHub
@@ -97,14 +100,64 @@ async def lifespan(app: FastAPI):
     
     yield
 
-    # Shut Down Event
+    # Shut Down Event - Graceful shutdown with timeout
+    logger.info("🛑 Shutdown signal received, starting graceful shutdown...")
+    
+    import asyncio
+    shutdown_timeout = 30  # 30 seconds timeout for shutdown
+    
+    try:
+        # Wait for in-flight requests with timeout
+        logger.info("⏳ Waiting for in-flight requests to complete...")
+        await asyncio.wait_for(asyncio.sleep(2), timeout=5.0)  # Give requests 2 seconds to complete
+    except asyncio.TimeoutError:
+        logger.warning("⏰ Shutdown timeout reached, forcing shutdown...")
+    
+    # Shutdown schedulers
     if scheduler_enabled:
         logger.info("⏹️  Shutting Down Schedulers...")
-        scheduler_manager.shutdown_all()
+        try:
+            scheduler_manager.shutdown_all()
+            logger.info("✅ Schedulers shut down successfully")
+        except Exception as e:
+            logger.error(f"❌ Error shutting down schedulers: {e}", exc_info=True)
+    
+    # Close RabbitMQ connections
+    logger.info("🐰 Closing RabbitMQ connections...")
+    try:
+        from app.service.core.rabbitmq import RabbitMQService
+        rabbitmq_service = RabbitMQService()
+        await rabbitmq_service.close()
+        logger.info("✅ RabbitMQ connections closed")
+    except Exception as e:
+        logger.warning(f"⚠️  Error closing RabbitMQ connections: {e}", exc_info=True)
     
     # Close Redis connections
-    from app.utils.redis import close_redis
-    await close_redis()
+    logger.info("🔴 Closing Redis connections...")
+    try:
+        from app.utils.redis import close_redis
+        await close_redis()
+        logger.info("✅ Redis connections closed")
+    except Exception as e:
+        logger.warning(f"⚠️  Error closing Redis connections: {e}", exc_info=True)
+    
+    # Close database connections
+    logger.info("🗄️  Closing database connections...")
+    try:
+        from app.repository.core.session import shutdown as shutdown_db
+        await shutdown_db()
+        logger.info("✅ Database connections closed")
+    except Exception as e:
+        logger.warning(f"⚠️  Error closing database connections: {e}", exc_info=True)
+    
+    # Cancel metrics update task if running
+    if hasattr(app.state, 'metrics_task'):
+        logger.info("📊 Cancelling metrics update task...")
+        try:
+            app.state.metrics_task.cancel()
+            await app.state.metrics_task
+        except Exception as e:
+            logger.debug(f"Error cancelling metrics task: {e}")
     
     logger.info("👋 SERVER SHUTDOWN COMPLETE")
 
@@ -123,6 +176,9 @@ def create_application() -> FastAPI:
         app.docs_url = None
         app.redoc_url = None
 
+    # Request ID middleware (must be first to generate IDs for all requests)
+    app.add_middleware(RequestIDMiddleware)
+    
     app.add_middleware(
         CORSMiddleware,
         allow_origins=config.ORIGINS,
@@ -141,6 +197,19 @@ def create_application() -> FastAPI:
 
     app.add_exception_handler(HTTPError, exh.http_error_handler)
     app.add_exception_handler(HTTPException, exh.http_exception_handler)
+    
+    # Global exception handler for all unhandled exceptions (must be last)
+    app.add_exception_handler(Exception, exh.unhandled_exception_handler)
+
+    logger.info("Setting up rate limiting...")
+    setup_rate_limiting(app)
+
+    # Setup metrics endpoint if enabled
+    if config.METRICS_ENABLED:
+        logger.info("Setting up metrics endpoint...")
+        app.add_route("/metrics", metrics_endpoint, methods=["GET"])
+        logger.info("Metrics endpoint available at /metrics")
+        
 
     logger.info("Including routers...")
 
@@ -154,6 +223,10 @@ def create_application() -> FastAPI:
 
     logger.info("Application setup complete")
     return app
+
+
+# Create app instance for gunicorn
+app = create_application()
 
 
 if __name__ == "__main__":

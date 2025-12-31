@@ -27,6 +27,13 @@ class Config(BaseSettings):
     # Frontend Configuration
     FRONTEND_URL: str = "http://localhost:3000"
 
+    # Bot Authentication
+    BOT_SECRET_KEY: str = ""  # Shared secret for HMAC signature verification
+    
+    # Telegram Bot Timeout Configuration
+    TELEGRAM_BOT_TIMEOUT: int = 60  # Request timeout in seconds (default: 60)
+    TELEGRAM_BOT_CONNECT_TIMEOUT: int = 30  # Connection timeout in seconds (default: 30)
+
     class Config:
         env_file = ".env"
         case_sensitive = True

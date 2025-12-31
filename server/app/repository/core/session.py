@@ -1,5 +1,7 @@
 from contextlib import asynccontextmanager
+from typing import AsyncGenerator
 
+from fastapi import Depends
 from sqlalchemy import AsyncAdaptedQueuePool, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine, AsyncSession
 
@@ -44,6 +46,45 @@ sessionmaker = async_sessionmaker(
 
 @asynccontextmanager
 async def get_db_session() -> AsyncSession:  # type: ignore
+    """
+    Context manager for database sessions.
+    
+    This is the low-level session manager. For FastAPI dependencies, use get_db() instead.
+    """
+    session = sessionmaker()
+    try:
+        yield session
+        await session.commit()
+    except Exception as e:
+        await session.rollback()
+        # Log connection pool errors specifically
+        if "TooManyConnections" in str(e) or "connection" in str(e).lower():
+            pool = engine.pool
+            logger.error(
+                f"❌ Connection Pool Error | "
+                f"Pool size: {pool.size()}, Checked out: {pool.checkedout()}, "
+                f"Overflow: {pool.overflow()}, Error: {str(e)[:200]}"
+            )
+        raise
+    finally:
+        await session.close()
+
+
+async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    """
+    FastAPI dependency for database sessions.
+    
+    This dependency provides a database session that is automatically committed
+    on success or rolled back on error. The session is automatically closed after
+    the request completes.
+    
+    Usage:
+        @router.get("/users")
+        async def get_users(db: AsyncSession = Depends(get_db)):
+            # Use db session here
+            result = await db.execute(select(User))
+            return result.scalars().all()
+    """
     session = sessionmaker()
     try:
         yield session

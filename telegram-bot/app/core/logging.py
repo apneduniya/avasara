@@ -1,15 +1,32 @@
 import logging
 import sys
 import os
+from contextvars import ContextVar
 from app.core.config import config
 
+# Context variable for request ID (for consistency with server)
+request_id_context: ContextVar[str] = ContextVar('request_id', default='')
 
-INFO_LOG_FORMAT = "%(asctime)s - [%(levelname)s] - %(message)s"
-DEBUG_LOG_FORMAT = "%(asctime)s - [%(levelname)s] - (%(filename)s:%(lineno)d) - %(message)s"
+# Standardized log formats matching server format
+INFO_LOG_FORMAT = "[%(request_id)s] %(levelname)s\t%(message)s"
+DEBUG_LOG_FORMAT = "[%(request_id)s] %(asctime)s\t%(levelname)s\t(%(filename)s:%(lineno)d)\t%(message)s"
+
+
+class RequestIDFilter(logging.Filter):
+    """Filter to add request ID to log records"""
+    
+    def filter(self, record):
+        record.request_id = request_id_context.get('')[:8] if request_id_context.get('') else 'no-req-id'
+        return True
+
 
 # Create logger
 logger = logging.getLogger("bot_logger")
 logger.setLevel(config.LOG_LEVEL)
+
+# Add request ID filter
+request_id_filter = RequestIDFilter()
+logger.addFilter(request_id_filter)
 
 # Create console handler
 console_handler = logging.StreamHandler(sys.stdout)

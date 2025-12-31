@@ -1,20 +1,7 @@
+# Setup shared module path before any other imports
+from app.core import path_setup  # noqa: F401
+
 import asyncio
-import sys
-import os
-from pathlib import Path
-
-
-pythonpath = os.environ.get("PYTHONPATH", "")
-is_docker = "/shared" in pythonpath or any("/shared" in p for p in sys.path)
-
-if not is_docker:
-    # Local development: add workspace root to path
-    workspace_root = Path(__file__).parent.parent.parent
-    workspace_root_str = str(workspace_root)
-    # Only add if it's a valid path, exists, contains shared/, and not already in sys.path
-    shared_path = workspace_root / "shared"
-    if workspace_root_str not in sys.path and shared_path.exists() and shared_path.is_dir():
-        sys.path.insert(0, workspace_root_str)
 
 from app.core.logging import logger
 from app.provider.bot_controller import get_bot_controller
@@ -25,18 +12,37 @@ _bot_controller = None
 _server_consumer = None
 
 
-async def start_bot() -> None:
-    """Start the bot controller"""
+async def start_bot(shutdown_event: asyncio.Event) -> None:
+    """Start the bot controller with automatic restart on stop.
+    
+    This function runs continuously, restarting polling when it stops.
+    This allows TelegramNotificationService to temporarily stop polling
+    for sending messages, and polling will automatically resume.
+    """
     global _bot_controller
     _bot_controller = get_bot_controller()
-    try:
-        await _bot_controller.start()
-    except asyncio.CancelledError:
-        logger.info("Bot cancelled, shutting down...")
-        raise
-    except Exception as e:
-        logger.error(f"Bot error: {e}")
-        raise
+    
+    while not shutdown_event.is_set():
+        try:
+            await _bot_controller.start()
+            # If start() returns, polling was stopped (e.g., by TelegramNotificationService)
+            # Check if shutdown was requested before restarting
+            if shutdown_event.is_set():
+                logger.info("Shutdown requested, stopping bot...")
+                break
+            # Wait a bit before restarting to avoid rapid restart loops
+            logger.info("Polling stopped, will restart in 1 second...")
+            await asyncio.sleep(1)
+        except asyncio.CancelledError:
+            logger.info("Bot cancelled, shutting down...")
+            raise
+        except Exception as e:
+            if shutdown_event.is_set():
+                logger.info("Shutdown requested during error handling, stopping bot...")
+                break
+            logger.error(f"Bot error: {e}")
+            # On error, wait before retrying to avoid rapid error loops
+            await asyncio.sleep(5)
 
 
 async def start_server_consumer() -> None:
@@ -58,24 +64,48 @@ async def start_server_consumer() -> None:
 
 
 async def shutdown() -> None:
-    """Gracefully shutdown all services"""
-    logger.info("Shutting down gracefully...")
+    """Gracefully shutdown all services with proper error handling"""
+    logger.info("🛑 Shutdown signal received, starting graceful shutdown...")
     
-    # Close consumer
+    import asyncio
+    shutdown_timeout = 30  # 30 seconds timeout for shutdown
+    
+    try:
+        # Wait for in-flight operations with timeout
+        logger.info("⏳ Waiting for in-flight operations to complete...")
+        await asyncio.wait_for(asyncio.sleep(2), timeout=5.0)  # Give operations 2 seconds to complete
+    except asyncio.TimeoutError:
+        logger.warning("⏰ Shutdown timeout reached, forcing shutdown...")
+    
+    # Close RabbitMQ consumer
     if _server_consumer:
+        logger.info("🐰 Closing RabbitMQ consumer...")
         try:
             await _server_consumer.close()
+            logger.info("✅ RabbitMQ consumer closed")
         except Exception as e:
-            logger.warning(f"Error closing consumer: {e}")
+            logger.warning(f"⚠️  Error closing consumer: {e}", exc_info=True)
     
-    # Close bot
+    # Close RabbitMQ connections
+    logger.info("🐰 Closing RabbitMQ connections...")
+    try:
+        from app.services.core.rabbitmq import RabbitMQService
+        rabbitmq_service = RabbitMQService()
+        await rabbitmq_service.close()
+        logger.info("✅ RabbitMQ connections closed")
+    except Exception as e:
+        logger.warning(f"⚠️  Error closing RabbitMQ connections: {e}", exc_info=True)
+    
+    # Close bot controller
     if _bot_controller:
+        logger.info("🤖 Closing bot controller...")
         try:
             await _bot_controller.close()
+            logger.info("✅ Bot controller closed")
         except Exception as e:
-            logger.warning(f"Error closing bot: {e}")
+            logger.warning(f"⚠️  Error closing bot: {e}", exc_info=True)
     
-    logger.info("Shutdown complete")
+    logger.info("👋 Shutdown complete")
 
 
 async def main() -> None:
@@ -83,18 +113,43 @@ async def main() -> None:
     
     Starts both the bot and the RabbitMQ consumer.
     The bot will start even if RabbitMQ is unavailable.
-    Both services run concurrently and only shut down on KeyboardInterrupt.
+    Both services run concurrently and shut down gracefully on SIGTERM/SIGINT.
     """
+    import signal
+    
     bot_task = None
     consumer_task = None
+    shutdown_event = asyncio.Event()
+    
+    def signal_handler(signum, frame):
+        """Handle shutdown signals"""
+        sig_name = signal.Signals(signum).name
+        logger.info(f"Received {sig_name} signal, initiating shutdown...")
+        shutdown_event.set()
+    
+    # Register signal handlers
+    signal.signal(signal.SIGTERM, signal_handler)
+    signal.signal(signal.SIGINT, signal_handler)
     
     try:
         # Create tasks for bot and consumer
-        bot_task = asyncio.create_task(start_bot())
+        bot_task = asyncio.create_task(start_bot(shutdown_event))
         consumer_task = asyncio.create_task(start_server_consumer())
         
-        # Run both tasks concurrently
-        await asyncio.gather(bot_task, consumer_task, return_exceptions=True)
+        # Wait for shutdown signal or task completion
+        done, pending = await asyncio.wait(
+            [bot_task, consumer_task, asyncio.create_task(shutdown_event.wait())],
+            return_when=asyncio.FIRST_COMPLETED
+        )
+        
+        # Cancel remaining tasks
+        for task in pending:
+            if not task.done():
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
                 
     except KeyboardInterrupt:
         logger.info("Keyboard interrupt received...")

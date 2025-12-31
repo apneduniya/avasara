@@ -61,9 +61,10 @@ class OpportunityMatcher:
                 logger.debug(f"Found {len(users)} users for skill '{key_skill}'")
                 
                 for user in users:
-                    if user.id not in user_skill_map:
-                        user_skill_map[user.id] = []
-                    user_skill_map[user.id].append(key_skill)
+                    # Use user.user_id (auth user ID) instead of user.id (database ID)
+                    if user.user_id not in user_skill_map:
+                        user_skill_map[user.user_id] = []
+                    user_skill_map[user.user_id].append(key_skill)
                     
             except Exception as e:
                 logger.error(f"Error fetching users for skill '{key_skill}': {e}")
@@ -160,7 +161,8 @@ class OpportunityMatcher:
         user_scores: List[Tuple[UserProfileSchema, float]] = []
         
         for user in users:
-            matching_skills = user_skill_map.get(user.id, [])
+            # Use user.user_id (auth user ID) instead of user.id (database ID)
+            matching_skills = user_skill_map.get(user.user_id, [])
             num_matches = len(matching_skills)
             
             # Coverage: What percentage of required skills does user have?
@@ -178,9 +180,9 @@ class OpportunityMatcher:
         if user_scores:
             top_score = user_scores[0][1]
             logger.debug(
-                f"Top match - User: {user_scores[0][0].id}, "
+                f"Top match - User: {user_scores[0][0].user_id}, "
                 f"Score: {top_score:.2f}, "
-                f"Skills: {len(user_skill_map.get(user_scores[0][0].id, []))}"
+                f"Skills: {len(user_skill_map.get(user_scores[0][0].user_id, []))}"
             )
         
         return [user for user, _ in user_scores]
@@ -224,9 +226,10 @@ class OpportunityMatcher:
                 logger.debug(f"Found {len(users)} users for skill '{key_skill}'")
                 
                 for user in users:
-                    if user.id not in user_skill_map:
-                        user_skill_map[user.id] = []
-                    user_skill_map[user.id].append(key_skill)
+                    # Use user.user_id (auth user ID) instead of user.id (database ID)
+                    if user.user_id not in user_skill_map:
+                        user_skill_map[user.user_id] = []
+                    user_skill_map[user.user_id].append(key_skill)
                     
             except Exception as e:
                 logger.error(f"Error fetching users for skill '{key_skill}': {e}")

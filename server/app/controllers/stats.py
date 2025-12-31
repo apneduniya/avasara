@@ -1,7 +1,9 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi_restful.cbv import cbv
+from starlette.responses import Response
 
 from app.core.logging import logger
+from app.core.rate_limit import public_rate_limit
 from app.service.stats.data import StatsService
 from app.schemas.stats import PublicOpportunitiesStatsSchema
 from app.types.base import BackendAPIResponse
@@ -20,8 +22,11 @@ class StatsController:
         response_model=BackendAPIResponse[PublicOpportunitiesStatsSchema],
         status_code=200
     )
+    @public_rate_limit(requests=60, period=60)  # Public stats - high limit
     async def get_public_opportunities_stats(
         self,
+        request: Request,
+        response: Response,
         currency: str = Query(default="USD", description="Currency code for total opportunity value (e.g., USD, INR, EUR)")
     ):
         """
