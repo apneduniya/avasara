@@ -672,6 +672,136 @@ class OpportunityService:
             logger.error(f"Error extracting feedback patterns for user {user_id}: {e}", exc_info=True)
             return None
     
+    async def _extract_user_positive_feedback(
+        self,
+        user_id: str,
+        opportunities: List[OpportunitySchema]
+    ) -> Optional[Dict[str, float]]:
+        """
+        Extract user positive feedback and calculate similarity scores.
+        
+        Args:
+            user_id: User ID
+            opportunities: List of opportunities to score
+            
+        Returns:
+            Dict mapping opportunity_id -> similarity_score (0.0-1.0)
+            Higher scores indicate more similarity to liked opportunities
+        """
+        try:
+            # Fetch all user likes
+            like_interactions = await self.interaction_repository.get_user_likes(user_id)
+            
+            if not like_interactions:
+                return None
+            
+            logger.debug(f"Found {len(like_interactions)} like interactions for user {user_id}")
+            
+            # Fetch liked opportunities
+            liked_opportunity_ids = [interaction.opportunity_id for interaction in like_interactions]
+            liked_opportunities = []
+            
+            for opp_id in liked_opportunity_ids:
+                try:
+                    opp_orm = await self.opportunity_repository.get_by_id(int(opp_id))
+                    if opp_orm:
+                        opp = OpportunitySchema(
+                            id=opp_orm.id,
+                            title=opp_orm.title,
+                            description=opp_orm.description,
+                            platform_name=opp_orm.platform_name,
+                            company_name=opp_orm.company_name,
+                            company_logo=opp_orm.company_logo,
+                            deadline=opp_orm.deadline,
+                            key_skills=[skill.strip() for skill in opp_orm.key_skills.split(",")] if opp_orm.key_skills else [],
+                            opportunity_type=opp_orm.opportunity_type,
+                            location=opp_orm.location,
+                            reward_amount=opp_orm.reward_amount,
+                            currency=opp_orm.currency,
+                            know_more_link=opp_orm.know_more_link,
+                            platform_id=opp_orm.platform_id,
+                            exclusive=opp_orm.exclusive,
+                            active=opp_orm.active,
+                            is_verified=opp_orm.is_verified,
+                            is_featured=opp_orm.is_featured,
+                            created_at=opp_orm.created_at,
+                            updated_at=opp_orm.updated_at
+                        )
+                        liked_opportunities.append(opp)
+                except Exception as e:
+                    logger.debug(f"Could not fetch liked opportunity {opp_id}: {e}")
+                    continue
+            
+            if not liked_opportunities:
+                return None
+            
+            # Calculate similarity scores for each opportunity
+            similarity_scores: Dict[str, float] = {}
+            
+            for opp in opportunities:
+                opp_id = str(opp.id)
+                max_similarity = 0.0
+                
+                # Compare with each liked opportunity
+                for liked_opp in liked_opportunities:
+                    similarity = self._calculate_opportunity_similarity(opp, liked_opp)
+                    max_similarity = max(max_similarity, similarity)
+                
+                # Average similarity across all liked opportunities
+                if max_similarity > 0:
+                    similarity_scores[opp_id] = max_similarity
+            
+            return similarity_scores if similarity_scores else None
+            
+        except Exception as e:
+            logger.error(f"Error extracting positive feedback for user {user_id}: {e}", exc_info=True)
+            return None
+    
+    def _calculate_opportunity_similarity(
+        self,
+        opp1: OpportunitySchema,
+        opp2: OpportunitySchema
+    ) -> float:
+        """
+        Calculate similarity score between two opportunities (0.0-1.0).
+        
+        Factors:
+        - Skill overlap (40%)
+        - Same opportunity type (30%)
+        - Same platform (20%)
+        - Similar reward range (10%)
+        """
+        score = 0.0
+        
+        # Skill overlap (40%)
+        skills1 = set(skill.lower().strip() for skill in (opp1.key_skills or []))
+        skills2 = set(skill.lower().strip() for skill in (opp2.key_skills or []))
+        
+        if skills1 and skills2:
+            intersection = len(skills1 & skills2)
+            union = len(skills1 | skills2)
+            skill_similarity = intersection / union if union > 0 else 0.0
+            score += 0.4 * skill_similarity
+        
+        # Same opportunity type (30%)
+        if opp1.opportunity_type == opp2.opportunity_type:
+            score += 0.3
+        
+        # Same platform (20%)
+        if opp1.platform_name == opp2.platform_name:
+            score += 0.2
+        
+        # Similar reward range (10%)
+        if opp1.reward_amount and opp2.reward_amount:
+            # Check if rewards are in similar range (within 50% of each other)
+            reward_diff = abs(opp1.reward_amount - opp2.reward_amount)
+            avg_reward = (opp1.reward_amount + opp2.reward_amount) / 2
+            if avg_reward > 0:
+                reward_similarity = 1.0 - min(1.0, reward_diff / avg_reward)
+                score += 0.1 * reward_similarity
+        
+        return min(1.0, score)
+    
     def _merge_reward_ranges(self, ranges: List[Tuple[float, float]]) -> List[Tuple[float, float]]:
         """
         Merge overlapping reward ranges.

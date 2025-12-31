@@ -5,7 +5,7 @@ from fastapi_restful.cbv import cbv
 from starlette.responses import Response, RedirectResponse
 
 from app.core.logging import logger
-from app.core.auth import get_current_user_id
+from app.core.auth import get_current_user_id, get_optional_user_id
 from app.core.bot_auth import verify_bot_signature
 from app.core.rate_limit import authenticated_rate_limit, public_rate_limit
 from app.core.metrics import (
@@ -520,13 +520,13 @@ class OpportunityController:
         request: Request = None,
         response: Response = None,
         telegram_username: t.Optional[str] = Query(None, description="Telegram username for tracking (optional)"),
-        authenticated_user_id: t.Optional[str] = Depends(get_current_user_id),
+        authenticated_user_id: t.Optional[str] = Depends(get_optional_user_id),
     ):
         """
         Get opportunity details by slug (or ID for backward compatibility).
         
-        Returns the opportunity with the actual know_more_link for authenticated users
-        or users accessing via telegram. Used by frontend opportunity page to redirect.
+        Public endpoint - returns opportunity data for SEO and client-side redirect.
+        Returns the actual know_more_link for all users (authentication not required).
         
         Supports /opportunities/{slug} URLs. Falls back to ID lookup if slug not found.
         """
@@ -541,15 +541,15 @@ class OpportunityController:
                 except (ValueError, TypeError):
                     pass
             
+            # Fallback: try to find by matching generated slug from title
+            # This handles cases where opportunities don't have slugs set
             if not opportunity_orm:
+                logger.debug(f"Trying to find opportunity by generated slug: {slug_or_id}")
+                opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_generated_slug(slug_or_id, limit=1000)
+            
+            if not opportunity_orm:
+                logger.warning(f"Opportunity not found: {slug_or_id}")
                 raise HTTPException(status_code=404, detail="Opportunity not found")
-            
-            # Check if user is authenticated or has telegram_username
-            is_authenticated = bool(authenticated_user_id)
-            is_telegram_traffic = bool(telegram_username)
-            
-            if not is_authenticated and not is_telegram_traffic:
-                raise HTTPException(status_code=401, detail="Authentication required")
             
             # Convert to schema with actual link (not custom link)
             schema = OpportunitySchema(

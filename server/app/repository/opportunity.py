@@ -156,6 +156,85 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
                 logger.error(f"Error retrieving opportunity by slug {slug}: {e}", exc_info=True)
                 raise
     
+    async def get_by_generated_slug(self, requested_slug: str, limit: int = 200) -> Optional[OpportunityOrm]:
+        """
+        Find an opportunity by matching generated slug from title.
+        This is a fallback for opportunities that don't have slugs set or have mismatched slugs.
+        
+        Args:
+            requested_slug: The slug to match against
+            limit: Maximum number of opportunities to check (for performance)
+            
+        Returns:
+            OpportunityOrm: The opportunity record if found, None otherwise
+        """
+        logger.info(f"Fallback: Searching for opportunity by generated slug: {requested_slug}")
+        
+        if not requested_slug or not requested_slug.strip():
+            return None
+        
+        from app.utils.slug import generate_slug
+        
+        async with get_db_session() as session:
+            try:
+                # First, try opportunities without slugs (most likely to match)
+                stmt_no_slug = select(OpportunityOrm).where(
+                    or_(
+                        OpportunityOrm.slug.is_(None),
+                        OpportunityOrm.slug == ""
+                    )
+                ).limit(limit)
+                result = await session.execute(stmt_no_slug)
+                opportunities = result.scalars().all()
+                
+                logger.debug(f"Checking {len(opportunities)} opportunities without slugs")
+                
+                # Try to match by generating slug from title
+                for opportunity in opportunities:
+                    generated_slug = generate_slug(opportunity.title)
+                    logger.debug(f"Generated slug '{generated_slug}' from title '{opportunity.title}'")
+                    if generated_slug == requested_slug:
+                        logger.info(f"Found opportunity by generated slug match: {opportunity.title} (ID: {opportunity.id})")
+                        # Update the slug for future lookups
+                        if not opportunity.slug:
+                            opportunity.slug = generated_slug
+                            session.add(opportunity)
+                            await session.flush()
+                            await session.commit()
+                            logger.info(f"Updated opportunity {opportunity.id} with slug: {generated_slug}")
+                        return opportunity
+                
+                # If not found, also check opportunities with slugs that don't match
+                # This handles cases where slug was generated differently
+                checked_ids = {opp.id for opp in opportunities}
+                logger.debug(f"Checking opportunities with existing slugs for partial match")
+                stmt_with_slug = select(OpportunityOrm).limit(limit)
+                result = await session.execute(stmt_with_slug)
+                all_opportunities = result.scalars().all()
+                
+                for opportunity in all_opportunities:
+                    # Skip if we already checked this one
+                    if opportunity.id in checked_ids:
+                        continue
+                    
+                    generated_slug = generate_slug(opportunity.title)
+                    if generated_slug == requested_slug:
+                        logger.info(f"Found opportunity by generated slug match (had different slug): {opportunity.title} (ID: {opportunity.id})")
+                        # Update slug if it's different
+                        if opportunity.slug != generated_slug:
+                            opportunity.slug = generated_slug
+                            session.add(opportunity)
+                            await session.flush()
+                            await session.commit()
+                            logger.info(f"Updated opportunity {opportunity.id} slug from '{opportunity.slug}' to '{generated_slug}'")
+                        return opportunity
+                
+                logger.warning(f"No opportunity found with generated slug: {requested_slug} (checked {len(opportunities)} opportunities without slugs)")
+                return None
+            except Exception as e:
+                logger.error(f"Error retrieving opportunity by generated slug {requested_slug}: {e}", exc_info=True)
+                raise
+    
     async def get_by_platform_name_and_multiple_platform_ids(
         self,
         platform_name: str,

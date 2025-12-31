@@ -124,6 +124,29 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
             result = await session.execute(stmt)
             return list(result.scalars().all())
     
+    async def get_user_likes(
+        self,
+        user_id: str
+    ) -> list[UserOpportunityInteractionOrm]:
+        """
+        Get all like interactions for a user.
+        
+        Args:
+            user_id: User ID
+            
+        Returns:
+            List of like interactions
+        """
+        async with get_db_session() as session:
+            stmt = select(UserOpportunityInteractionOrm).where(
+                and_(
+                    UserOpportunityInteractionOrm.user_id == user_id,
+                    UserOpportunityInteractionOrm.interaction_type == 'like'
+                )
+            )
+            result = await session.execute(stmt)
+            return list(result.scalars().all())
+    
     async def get_user_interactions_for_opportunities(
         self,
         user_id: str,

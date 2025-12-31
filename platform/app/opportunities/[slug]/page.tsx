@@ -1,8 +1,8 @@
 import { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
 import { constructMetaData } from "@/utils/create-metadata";
 import basicInfo from "@/data/basic.json";
 import OpportunityRedirectClient from "./client";
+import StatusSection from "@/components/sections/status";
 
 
 interface Opportunity {
@@ -28,7 +28,7 @@ interface Opportunity {
     updated_at: string;
 }
 
-async function getOpportunity(slug: string): Promise<Opportunity | null> {
+async function getOpportunity(slug: string): Promise<{ opportunity: Opportunity | null; error: string | null }> {
     try {
         const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
         if (!apiUrl) {
@@ -43,14 +43,22 @@ async function getOpportunity(slug: string): Promise<Opportunity | null> {
         });
 
         if (!response.ok) {
-            return null;
+            const errorText = await response.text();
+            let errorMessage = "Opportunity not found";
+            try {
+                const errorData = JSON.parse(errorText);
+                errorMessage = errorData.detail || errorMessage;
+            } catch {
+                // If response is not JSON, use default message
+            }
+            return { opportunity: null, error: errorMessage };
         }
 
         const data = await response.json();
-        return data.data || null;
+        return { opportunity: data.data || null, error: null };
     } catch (error) {
         console.error("Error fetching opportunity:", error);
-        return null;
+        return { opportunity: null, error: error instanceof Error ? error.message : "Failed to fetch opportunity" };
     }
 }
 
@@ -60,7 +68,7 @@ export async function generateMetadata({
     params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
     const { slug } = await params;
-    const opportunity = await getOpportunity(slug);
+    const { opportunity } = await getOpportunity(slug);
 
     if (!opportunity) {
         return constructMetaData({
@@ -143,10 +151,19 @@ export default async function OpportunityPage({
 }) {
     const { slug } = await params;
     const resolvedSearchParams = await searchParams;
-    const opportunity = await getOpportunity(slug);
+    const { opportunity, error } = await getOpportunity(slug);
 
     if (!opportunity) {
-        notFound();
+        return (
+            <StatusSection title="Opportunity Not Found" success={false}>
+                <p>{error || "The opportunity you're looking for doesn't exist."}</p>
+                <p className="mt-2 text-xs">
+                    <a href="/" className="text-blue-500 hover:underline">
+                        Return to home
+                    </a>
+                </p>
+            </StatusSection>
+        );
     }
 
     // Format deadline

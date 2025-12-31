@@ -50,18 +50,36 @@ def upgrade() -> None:
 def downgrade() -> None:
     """Remove user preferences and feedback fields."""
     
-    # Remove check constraints
-    op.drop_constraint('ck_user_opportunity_interactions_feedback_rating', 'user_opportunity_interactions', type_='check')
-    op.drop_constraint('ck_users_profiles_notification_frequency', 'users_profiles', type_='check')
+    # Remove check constraints (with IF EXISTS check)
+    connection = op.get_bind()
+    inspector = sa.inspect(connection)
     
-    # Remove columns from user_opportunity_interactions
-    op.drop_column('user_opportunity_interactions', 'feedback_timestamp')
-    op.drop_column('user_opportunity_interactions', 'feedback_reason')
-    op.drop_column('user_opportunity_interactions', 'feedback_rating')
+    # Check if constraints exist before dropping
+    constraints = [c['name'] for c in inspector.get_check_constraints('user_opportunity_interactions')]
+    if 'ck_user_opportunity_interactions_feedback_rating' in constraints:
+        op.drop_constraint('ck_user_opportunity_interactions_feedback_rating', 'user_opportunity_interactions', type_='check')
     
-    # Remove columns from users_profiles
-    op.drop_column('users_profiles', 'notification_frequency')
-    op.drop_column('users_profiles', 'notifications_paused')
-    op.drop_column('users_profiles', 'onboarding_completed_at')
-    op.drop_column('users_profiles', 'onboarding_completed')
+    constraints = [c['name'] for c in inspector.get_check_constraints('users_profiles')]
+    if 'ck_users_profiles_notification_frequency' in constraints:
+        op.drop_constraint('ck_users_profiles_notification_frequency', 'users_profiles', type_='check')
+    
+    # Remove columns from user_opportunity_interactions (check if they exist first)
+    columns = [c['name'] for c in inspector.get_columns('user_opportunity_interactions')]
+    if 'feedback_timestamp' in columns:
+        op.drop_column('user_opportunity_interactions', 'feedback_timestamp')
+    if 'feedback_reason' in columns:
+        op.drop_column('user_opportunity_interactions', 'feedback_reason')
+    if 'feedback_rating' in columns:
+        op.drop_column('user_opportunity_interactions', 'feedback_rating')
+    
+    # Remove columns from users_profiles (check if they exist first)
+    columns = [c['name'] for c in inspector.get_columns('users_profiles')]
+    if 'notification_frequency' in columns:
+        op.drop_column('users_profiles', 'notification_frequency')
+    if 'notifications_paused' in columns:
+        op.drop_column('users_profiles', 'notifications_paused')
+    if 'onboarding_completed_at' in columns:
+        op.drop_column('users_profiles', 'onboarding_completed_at')
+    if 'onboarding_completed' in columns:
+        op.drop_column('users_profiles', 'onboarding_completed')
 
