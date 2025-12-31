@@ -10,7 +10,6 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-development}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       FRONTEND_URL: ${FRONTEND_URL}
-      PLATFORM_URL: ${PLATFORM_URL:-http://localhost:3000}
 
       # Database Configuration
       DATABASE_URL: ${DATABASE_URL}

@@ -636,7 +636,7 @@ class OpportunityController:
             
             # If not authenticated and not telegram traffic, redirect to auth
             if not is_authenticated and not is_telegram_traffic:
-                auth_url = f"{config.PLATFORM_URL}/auth"
+                auth_url = f"{config.FRONTEND_URL}/auth"
                 logger.info(f"Unauthenticated user accessing opportunity {slug_or_id}, redirecting to auth")
                 return RedirectResponse(url=auth_url, status_code=307)
             
@@ -676,7 +676,7 @@ class OpportunityController:
             logger.error(f"Error tracking opportunity click: {e}", exc_info=True)
             # If error occurs, redirect to auth if not authenticated
             if not authenticated_user_id and not telegram_username:
-                auth_url = f"{config.PLATFORM_URL}/auth"
+                auth_url = f"{config.FRONTEND_URL}/auth"
                 return RedirectResponse(url=auth_url, status_code=307)
             raise HTTPException(status_code=500, detail="Internal server error")
     
@@ -726,7 +726,7 @@ class OpportunityController:
         except Exception as e:
             # If error occurs, redirect to auth if not authenticated
             if not authenticated_user_id:
-                auth_url = f"{config.PLATFORM_URL}/auth"
+                auth_url = f"{config.FRONTEND_URL}/auth"
                 return RedirectResponse(url=auth_url, status_code=307)
             raise HTTPException(
                 status_code=500,
