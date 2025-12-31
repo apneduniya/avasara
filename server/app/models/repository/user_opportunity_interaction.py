@@ -5,7 +5,7 @@ Stores user interactions (like/dislike) with opportunities.
 """
 
 import sqlalchemy as sa
-from sqlalchemy import Column, String, ForeignKey, DateTime, Index, Text
+from sqlalchemy import Column, String, ForeignKey, DateTime, Index, Text, Integer
 
 from app.models.core.base import BaseOrm
 
@@ -23,6 +23,12 @@ class UserOpportunityInteractionOrm(BaseOrm):
     interaction_type = Column(String, nullable=False)  # 'like' or 'dislike'
     dislike_reason = Column(String, nullable=True)  # Predefined reason code for dislikes
     dislike_feedback_text = Column(Text, nullable=True)  # Optional user text feedback
+    
+    # Feedback fields
+    feedback_rating = Column(Integer, nullable=True)  # 1-5 stars rating
+    feedback_reason = Column(String, nullable=True)  # Reason for feedback
+    feedback_timestamp = Column(DateTime(timezone=True), nullable=True)  # When feedback was given
+    
     # Note: created_at is inherited from BaseOrm
     
     # Composite index for efficient lookups

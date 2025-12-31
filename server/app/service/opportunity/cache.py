@@ -99,4 +99,17 @@ class ForYouCacheService(BaseCacheService):
         """
         key = self.get_cache_key(user_id)
         await super().invalidate_cache(key)
+    
+    async def get_cache_age(self, user_id: str) -> Optional[int]:
+        """
+        Get remaining TTL (age) of cached opportunities for user.
+        
+        Args:
+            user_id: User ID
+            
+        Returns:
+            Remaining TTL in seconds, None if cache doesn't exist
+        """
+        key = self.get_cache_key(user_id)
+        return await super().get_ttl(key)
 

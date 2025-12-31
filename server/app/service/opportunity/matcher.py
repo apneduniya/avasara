@@ -3,6 +3,7 @@ from typing import List, Dict, Tuple
 from app.core.logging import logger
 from app.service.users.profile import UsersProfileService
 from app.static.key_skills import AVAILABLE_KEY_SKILLS
+from app.static.skill_synonyms import normalize_skill, is_skill_match
 from app.schemas.users_profile import UserProfileSchema
 from app.schemas.opportunity import OpportunitySchema
 
@@ -25,7 +26,7 @@ class OpportunityMatcher:
     async def match_opportunity_with_users_by_key_skills(
         self,
         opportunity: OpportunitySchema,
-        min_skill_overlap: int = 1,
+        min_skill_overlap: int = 2,
         rank_by_relevance: bool = True
     ) -> List[UserProfileSchema]:
         """
@@ -114,6 +115,7 @@ class OpportunityMatcher:
         Validate and normalize skill list.
         
         - Strips whitespace
+        - Normalizes using skill synonyms
         - Validates against available skills
         - Defaults invalid skills to 'other'
         - Removes duplicates
@@ -125,16 +127,26 @@ class OpportunityMatcher:
         seen = set()
         
         for skill in skills:
-            normalized = skill.strip()
+            # Normalize using skill synonyms
+            normalized = normalize_skill(skill)
             
             # Skip duplicates
             if normalized in seen:
                 continue
             
-            # Validate against available skills
+            # Validate against available skills (after normalization)
             if normalized not in AVAILABLE_KEY_SKILLS:
-                logger.warning(f"Invalid skill '{normalized}', defaulting to 'other'")
-                normalized = "other"
+                # Try fuzzy matching with available skills
+                matched = False
+                for available_skill in AVAILABLE_KEY_SKILLS:
+                    if is_skill_match(normalized, available_skill, threshold=0.8):
+                        normalized = available_skill
+                        matched = True
+                        break
+                
+                if not matched:
+                    logger.warning(f"Invalid skill '{skill}' (normalized: '{normalized}'), defaulting to 'other'")
+                    normalized = "other"
             
             if normalized not in seen:
                 validated.append(normalized)
@@ -190,7 +202,7 @@ class OpportunityMatcher:
     async def match_opportunity_with_users_and_skills(
         self,
         opportunity: OpportunitySchema,
-        min_skill_overlap: int = 1,
+        min_skill_overlap: int = 2,
         rank_by_relevance: bool = True
     ) -> List[Tuple[UserProfileSchema, List[str]]]:
         """

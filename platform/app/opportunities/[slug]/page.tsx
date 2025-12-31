@@ -1,0 +1,295 @@
+import { Metadata } from "next";
+import { constructMetaData } from "@/utils/create-metadata";
+import basicInfo from "@/data/basic.json";
+import OpportunityRedirectClient from "./client";
+import StatusSection from "@/components/sections/status";
+
+
+interface Opportunity {
+    id: number;
+    title: string;
+    description: string;
+    company_name: string | null;
+    platform_name: string;
+    deadline: string;
+    key_skills: string[];
+    opportunity_type: string;
+    location: string | null;
+    reward_amount: number | null;
+    currency: string | null;
+    formatted_reward_amount: string | null;
+    know_more_link: string;
+    platform_id: string | null;
+    exclusive: boolean;
+    active: boolean;
+    is_verified: boolean;
+    is_featured: boolean;
+    created_at: string;
+    updated_at: string;
+}
+
+async function getOpportunity(slug: string): Promise<{ opportunity: Opportunity | null; error: string | null }> {
+    try {
+        const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+        if (!apiUrl) {
+            throw new Error("API_BASE_URL not configured");
+        }
+
+        const response = await fetch(`${apiUrl}/opportunities/${slug}`, {
+            headers: {
+                "Content-Type": "application/json",
+            },
+            next: { revalidate: 300 }, // Revalidate every 5 minutes
+        });
+
+        if (!response.ok) {
+            const errorText = await response.text();
+            let errorMessage = "Opportunity not found";
+            try {
+                const errorData = JSON.parse(errorText);
+                errorMessage = errorData.detail || errorMessage;
+            } catch {
+                // If response is not JSON, use default message
+            }
+            return { opportunity: null, error: errorMessage };
+        }
+
+        const data = await response.json();
+        return { opportunity: data.data || null, error: null };
+    } catch (error) {
+        console.error("Error fetching opportunity:", error);
+        return { opportunity: null, error: error instanceof Error ? error.message : "Failed to fetch opportunity" };
+    }
+}
+
+export async function generateMetadata({
+    params,
+}: {
+    params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+    const { slug } = await params;
+    const { opportunity } = await getOpportunity(slug);
+
+    if (!opportunity) {
+        return constructMetaData({
+            title: "Opportunity Not Found",
+            description: "The opportunity you're looking for doesn't exist.",
+        });
+    }
+
+    // Format reward for display
+    const rewardText = opportunity.reward_amount
+        ? `${opportunity.currency?.toUpperCase() || "USD"} ${opportunity.reward_amount.toLocaleString()}`
+        : "";
+
+    // Format deadline
+    const deadline = new Date(opportunity.deadline);
+    const deadlineText = deadline.toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+    });
+
+    // Create SEO-optimized title (optimize for 50-60 chars, brand at end)
+    // Google shows ~60 chars, but we want the key info first
+    const titleMaxLength = 60;
+    const brandSuffix = ` | ${basicInfo.name}`;
+    const titlePrefix = opportunity.title.length + brandSuffix.length > titleMaxLength
+        ? opportunity.title.substring(0, titleMaxLength - brandSuffix.length - 3) + "..."
+        : opportunity.title;
+    const title = `${titlePrefix}${brandSuffix}`;
+
+    // Create rich description with key details
+    const descriptionParts = [
+        opportunity.description,
+        opportunity.company_name && `by ${opportunity.company_name}`,
+        rewardText && `Reward: ${rewardText}`,
+        `Deadline: ${deadlineText}`,
+        opportunity.location && `Location: ${opportunity.location}`,
+    ].filter(Boolean);
+
+    const description = descriptionParts.join(" • ").substring(0, 160);
+
+    // Build canonical URL
+    const canonicalUrl = `${basicInfo.website}/opportunities/${slug}`;
+
+    // OG Image URL
+    const ogImageUrl = `${basicInfo.website}/api/og/opportunity/${slug}`;
+
+    // Keywords from skills
+    const keywords = [
+        opportunity.opportunity_type,
+        ...(opportunity.key_skills || []),
+        opportunity.platform_name,
+        opportunity.company_name,
+        "opportunity",
+        "job",
+        "grant",
+        "scholarship",
+        "hackathon",
+        "freelance",
+    ]
+        .filter(Boolean)
+        .join(", ");
+
+    return constructMetaData({
+        title,
+        description,
+        ogImage: ogImageUrl,
+        url: canonicalUrl,
+        keywords,
+        type: "article",
+    });
+}
+
+export default async function OpportunityPage({
+    params,
+    searchParams,
+}: {
+    params: Promise<{ slug: string }>;
+    searchParams: Promise<{ telegram_username?: string }>;
+}) {
+    const { slug } = await params;
+    const resolvedSearchParams = await searchParams;
+    const { opportunity, error } = await getOpportunity(slug);
+
+    if (!opportunity) {
+        return (
+            <StatusSection title="Opportunity Not Found" success={false}>
+                <p>{error || "The opportunity you're looking for doesn't exist."}</p>
+                <p className="mt-2 text-xs">
+                    <a href="/" className="text-blue-500 hover:underline">
+                        Return to home
+                    </a>
+                </p>
+            </StatusSection>
+        );
+    }
+
+    // Format deadline
+    const deadline = new Date(opportunity.deadline);
+    const deadlineText = deadline.toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+    });
+
+  // Breadcrumb Structured Data (JSON-LD) for SEO
+  const breadcrumbData = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Home",
+        item: basicInfo.website,
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Opportunities",
+        item: basicInfo.website,
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: opportunity.title,
+        item: `${basicInfo.website}/opportunities/${slug}`,
+      },
+    ],
+  };
+
+  // Structured Data (JSON-LD) for SEO
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@type": opportunity.opportunity_type === "job" 
+      ? "JobPosting" 
+      : opportunity.opportunity_type === "grant" || opportunity.opportunity_type === "scholarship"
+      ? "Grant"
+      : "Event",
+    title: opportunity.title,
+    description: opportunity.description,
+    datePosted: opportunity.created_at,
+    dateModified: opportunity.updated_at,
+    validThrough: opportunity.deadline,
+    ...(opportunity.company_name && {
+      hiringOrganization: {
+        "@type": "Organization",
+        name: opportunity.company_name,
+      },
+    }),
+    ...(opportunity.location && {
+      jobLocation: {
+        "@type": "Place",
+        address: {
+          "@type": "PostalAddress",
+          addressLocality: opportunity.location,
+        },
+      },
+    }),
+    ...(opportunity.reward_amount && {
+      baseSalary: {
+        "@type": "MonetaryAmount",
+        currency: opportunity.currency || "USD",
+        value: {
+          "@type": "QuantitativeValue",
+          value: opportunity.reward_amount,
+        },
+      },
+    }),
+    ...(opportunity.key_skills && opportunity.key_skills.length > 0 && {
+      skills: opportunity.key_skills.join(", "),
+    }),
+    url: `${basicInfo.website}/opportunities/${slug}`,
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": `${basicInfo.website}/opportunities/${slug}`,
+    },
+  };
+
+  return (
+    <>
+      {/* Breadcrumb Structured Data for SEO */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbData) }}
+      />
+      
+      {/* Opportunity Structured Data for SEO */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+      />
+
+            {/* Visible SEO-friendly content - NOT hidden (Google penalizes hidden content) */}
+            <div className="sr-only">
+                <h1>{opportunity.title}</h1>
+                <p>{opportunity.description}</p>
+                {opportunity.company_name && <p>Company: {opportunity.company_name}</p>}
+                <p>Platform: {opportunity.platform_name}</p>
+                <p>Type: {opportunity.opportunity_type}</p>
+                <p>Deadline: {deadlineText}</p>
+                {opportunity.location && <p>Location: {opportunity.location}</p>}
+                {opportunity.reward_amount && (
+                    <p>
+                        Reward: {opportunity.currency?.toUpperCase() || "USD"} {opportunity.reward_amount.toLocaleString()}
+                    </p>
+                )}
+                {opportunity.key_skills && opportunity.key_skills.length > 0 && (
+                    <p>Skills: {opportunity.key_skills.join(", ")}</p>
+                )}
+            </div>
+
+            {/* Client component handles redirect */}
+            <OpportunityRedirectClient
+                opportunity={{
+                    id: opportunity.id,
+                    title: opportunity.title,
+                    know_more_link: opportunity.know_more_link,
+                }}
+                telegramUsername={resolvedSearchParams.telegram_username}
+            />
+        </>
+    );
+}

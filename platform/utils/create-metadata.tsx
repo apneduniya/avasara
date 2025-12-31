@@ -8,6 +8,9 @@ export function constructMetaData({
   ogImage,
   creator,
   publisher,
+  url,
+  keywords,
+  type = "website",
 }: {
   title?: string;
   description?: string;
@@ -15,11 +18,23 @@ export function constructMetaData({
   ogImage?: string;
   creator?: string;
   publisher?: string;
+  url?: string;
+  keywords?: string;
+  type?: "website" | "article";
 } = {}): Metadata {
+  const finalTitle = title || `${basicInfo.name} - ${basicInfo.title}`;
+  const finalDescription = description || basicInfo.description;
+  const finalUrl = url || basicInfo.website;
+  const finalOgImage = ogImage || `${basicInfo.website}/og-image.png`;
+
   return {
-    title: title || `${basicInfo.name} - ${basicInfo.title}`,
-    description: description || basicInfo.description,
+    title: finalTitle,
+    description: finalDescription,
+    keywords: keywords,
     metadataBase: new URL(basicInfo.website),
+    alternates: {
+      canonical: url || basicInfo.website,
+    },
     icons: {
       icon: "/favicon.ico?v=1",
       apple: "/apple-touch-icon.png?v=1",
@@ -27,26 +42,46 @@ export function constructMetaData({
     },
     manifest: "/site.webmanifest",
     openGraph: {
-      type: "website",
-      url: basicInfo.website,
-      title: basicInfo.name,
-      description: basicInfo.description,
+      type: type,
+      url: finalUrl,
+      title: finalTitle,
+      description: finalDescription,
       siteName: basicInfo.name,
-      images: [ogImage || `${basicInfo.website}/og-image.png`],
+      images: [
+        {
+          url: finalOgImage,
+          width: 1200,
+          height: 630,
+          alt: finalTitle,
+        },
+      ],
+      locale: "en_US",
     },
     authors: authors || basicInfo.authors,
     creator: creator || basicInfo.authors.name,
     publisher: publisher || basicInfo.authors.name,
     twitter: {
       card: "summary_large_image",
-      title: basicInfo.name,
-      description: basicInfo.description,
-      images: [ogImage || `${basicInfo.website}/og-image.png`],
-      creator: `@${basicInfo.name.toLowerCase()}`,
+      title: finalTitle,
+      description: finalDescription,
+      images: [finalOgImage],
+      creator: basicInfo.socials.twitter_handle,
+      site: basicInfo.socials.twitter_handle,
     },
     robots: {
       index: true,
       follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-video-preview": -1,
+        "max-image-preview": "large",
+        "max-snippet": -1,
+      },
+    },
+    verification: {
+      // Add Google Search Console verification if needed
+      // google: "your-verification-code",
     },
   };
 }

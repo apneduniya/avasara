@@ -242,4 +242,36 @@ class BaseCacheService(ABC):
                 exc_info=True
             )
             return False
+    
+    async def get_ttl(self, key: str) -> Optional[int]:
+        """
+        Get remaining TTL (time to live) for a cache key in seconds.
+        
+        Args:
+            key: Cache key to check
+            
+        Returns:
+            Remaining TTL in seconds, None if key doesn't exist, or -1 if key exists but has no expiration
+        """
+        client = await get_redis_client()
+        if not client:
+            return None
+        
+        try:
+            ttl = await client.ttl(key)
+            if ttl == -2:  # Key doesn't exist
+                return None
+            return ttl  # -1 means no expiration, positive number is seconds remaining
+        except (RedisError, RedisConnectionError, RedisTimeoutError) as e:
+            logger.warning(
+                f"Redis error getting TTL for key {key}: {e}",
+                exc_info=False
+            )
+            return None
+        except Exception as e:
+            logger.error(
+                f"Unexpected error getting TTL for key {key}: {e}",
+                exc_info=True
+            )
+            return None
 

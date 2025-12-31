@@ -226,8 +226,25 @@ class UsersProfileService:
         except Exception as e:
             logger.error(f"Error updating chat_id by Telegram username {telegram_username}: {e}", exc_info=True)
             raise
-        except UserProfileNotFoundError:
-            raise
+    
+    async def get_user_profile_by_telegram_username(self, telegram_username: str) -> UserProfileSchema | None:
+        """
+        Get user profile by Telegram username.
+        
+        Args:
+            telegram_username: The Telegram username
+            
+        Returns:
+            UserProfileSchema if found, None otherwise
+        """
+        try:
+            user_profile_orm = await self.users_profile_repository.get_by_telegram_username(telegram_username)
+            if not user_profile_orm:
+                return None
+            
+            user_profile_schema = UserProfileSchema.from_orm_entity(user_profile_orm)
+            user_profile_schema.onboarding_status = True
+            return user_profile_schema
         except Exception as e:
-            logger.error(f"Error updating chat_id by Telegram username {telegram_username}: {e}", exc_info=True)
+            logger.error(f"Error getting user profile by Telegram username {telegram_username}: {e}", exc_info=True)
             raise

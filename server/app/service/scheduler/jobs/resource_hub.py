@@ -130,6 +130,35 @@ async def create_resource_hub_background_job(resource_hub_class: t.Type[Resource
                                 location_match=location_match
                             )
                             
+                            # Track notification sent event (PostHog)
+                            try:
+                                from app.utils.posthog_client import track_notification_sent, track_first_notification
+                                from datetime import datetime, timezone
+                                
+                                # Track notification sent
+                                await track_notification_sent(
+                                    user_id=user.user_id,
+                                    opportunity_id=opportunity.id,
+                                    opportunity_type=opportunity.opportunity_type,
+                                    matched_skills=matched_skills,
+                                    telegram_username=user.opportunity_delivery_channel.telegram_username,
+                                )
+                                
+                                # Track TTFVN: Check if this is user's first notification
+                                # We'll use PostHog's event history to determine if this is first
+                                # For now, calculate days since signup if user.created_at exists
+                                if hasattr(user, 'created_at') and user.created_at:
+                                    days_since_signup = (datetime.now(timezone.utc) - user.created_at).total_seconds() / 86400
+                                    # If less than 1 day, likely first notification
+                                    if days_since_signup < 1.0:
+                                        await track_first_notification(
+                                            user_id=user.user_id,
+                                            opportunity_id=opportunity.id,
+                                            days_since_signup=days_since_signup,
+                                        )
+                            except Exception as e:
+                                logger.warning(f"Failed to track PostHog event for notification: {e}")
+                            
                             logger.info(
                                 f"Sent enriched notification to {user.opportunity_delivery_channel.telegram_username} "
                                 f"for opportunity: {opportunity.title}"

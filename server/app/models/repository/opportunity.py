@@ -31,6 +31,7 @@ class OpportunityOrm(BaseOrm):
     currency = Column(String, nullable=True, default="USD")
     know_more_link = Column(String, nullable=False)
     platform_id = Column(String, nullable=True)
+    slug = Column(String, nullable=True, unique=True, index=True)  # SEO-friendly slug, unique
     exclusive = Column(Boolean, nullable=True, default=False)
     active = Column(Boolean, nullable=True, default=True)
     is_verified = Column(Boolean, nullable=True, default=False)

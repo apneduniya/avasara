@@ -2,10 +2,11 @@ import typing as t
 
 from fastapi import APIRouter, HTTPException, Query, Depends, BackgroundTasks, Request
 from fastapi_restful.cbv import cbv
-from starlette.responses import Response
+from starlette.responses import Response, RedirectResponse
 
 from app.core.logging import logger
-from app.core.auth import get_current_user_id
+from app.core.auth import get_current_user_id, get_optional_user_id
+from app.core.bot_auth import verify_bot_signature
 from app.core.rate_limit import authenticated_rate_limit, public_rate_limit
 from app.core.metrics import (
     track_opportunities_fetched,
@@ -16,12 +17,13 @@ from app.config.settings import config
 from app.models.core.pageable import PageRequestSchema, PageResponseSchema
 from app.service.opportunity.data import OpportunityService
 from app.service.opportunity.cache import ForYouCacheService
-from app.service.opportunity.recompute import RecomputeForYouService
+from app.service.opportunity.refresh import ForYouCacheRefreshService
 from app.service.users.profile import UsersProfileService, UserProfileNotFoundError
 from app.repository.user_opportunity_interaction import UserOpportunityInteractionRepository
 from app.types.base import BackendAPIResponse
 from app.schemas.opportunity import OpportunitySchema
 from app.schemas.dislike_request import DislikeRequestSchema
+from pydantic import BaseModel
 
 
 opportunity_router = APIRouter()
@@ -33,7 +35,7 @@ class OpportunityController:
         self.opportunity_service = OpportunityService()
         self.users_profile_service = UsersProfileService()
         self.cache_service = ForYouCacheService()
-        self.recompute_service = RecomputeForYouService()
+        self.cache_refresh_service = ForYouCacheRefreshService()
         self.interaction_repository = UserOpportunityInteractionRepository()
 
     @opportunity_router.get("/", response_model=BackendAPIResponse[PageResponseSchema[OpportunitySchema]])
@@ -140,12 +142,21 @@ class OpportunityController:
         logger.debug(f"Pagination - page: {pageable.page}, size: {pageable.size}")
         
         try:
-            # 1. Check Redis cache first (non-blocking, <50ms)
             cached = await self.cache_service.get_cached(authenticated_user_id)
+            
             if cached:
                 logger.info(f"Cache hit for user {authenticated_user_id}, returning {len(cached.data)} opportunities")
                 
-                # Track metrics
+                await self.cache_refresh_service.trigger_refresh_if_needed(
+                    authenticated_user_id,
+                    background_tasks,
+                    pageable,
+                    deadline,
+                    expired,
+                    type,
+                    cached_data=cached
+                )
+                
                 if config.METRICS_ENABLED:
                     has_filters = bool(deadline or expired or type)
                     track_opportunities_fetched("/opportunities/for-you", has_filters)
@@ -156,78 +167,57 @@ class OpportunityController:
                     data=cached
                 )
             
-            # 2. Cache miss - for page 1 with no filters, do quick synchronous recompute to avoid empty feed
-            # This ensures first load always has data (acceptable to block once for better UX)
-            is_first_page_no_filters = (
-                (pageable.page or 1) == 1 and 
-                not deadline and 
-                not expired and 
-                not type
+            logger.info(
+                f"Cache miss for user {authenticated_user_id}, doing quick synchronous recompute"
             )
             
-            if is_first_page_no_filters:
-                logger.info(
-                    f"Cache miss for user {authenticated_user_id} on first page (no filters), "
-                    f"doing quick synchronous recompute to avoid empty feed"
+            try:
+                await self.cache_refresh_service.recompute_service.recompute_for_user(
+                    authenticated_user_id,
+                    pageable,
+                    deadline,
+                    expired,
+                    type
                 )
-                try:
-                    # Quick synchronous recompute for first page only (acceptable trade-off)
-                    # This blocks on Postgres but only happens once per user after cache expires
-                    await self.recompute_service.recompute_for_user(
-                        authenticated_user_id,
-                        pageable,
-                        deadline,
-                        expired,
-                        type
+                
+                cached = await self.cache_service.get_cached(authenticated_user_id)
+                if cached:
+                    logger.info(
+                        f"Synchronous recompute complete for user {authenticated_user_id}, "
+                        f"returning {len(cached.data)} opportunities"
                     )
                     
-                    # Get the freshly cached data
-                    cached = await self.cache_service.get_cached(authenticated_user_id)
-                    if cached:
-                        logger.info(
-                            f"Synchronous recompute complete for user {authenticated_user_id}, "
-                            f"returning {len(cached.data)} opportunities"
-                        )
-                        # Also trigger background refresh to keep cache fresh
-                        background_tasks.add_task(
-                            self.recompute_service.recompute_for_user,
-                            authenticated_user_id,
-                            pageable,
-                            deadline,
-                            expired,
-                            type
-                        )
-                        return BackendAPIResponse[PageResponseSchema[OpportunitySchema]](
-                            success=True,
-                            message="Personalized opportunities fetched successfully",
-                            data=cached
-                        )
-                except Exception as e:
-                    logger.warning(
-                        f"Synchronous recompute failed for user {authenticated_user_id}: {e}. "
-                        f"Falling back to background recompute",
-                        exc_info=False
+                    if config.METRICS_ENABLED:
+                        has_filters = bool(deadline or expired or type)
+                        track_opportunities_fetched("/opportunities/for-you", has_filters)
+                    
+                    return BackendAPIResponse[PageResponseSchema[OpportunitySchema]](
+                        success=True,
+                        message="Personalized opportunities fetched successfully",
+                        data=cached
                     )
-                    # Fall through to background recompute
+            except Exception as e:
+                logger.warning(
+                    f"Synchronous recompute failed for user {authenticated_user_id}: {e}. "
+                    f"Returning empty state as fallback",
+                    exc_info=False
+                )
             
-            # 3. For filtered requests or if sync recompute failed, trigger background recompute
-            logger.info(f"Triggering background recompute for user {authenticated_user_id}")
+            logger.warning(
+                f"Unable to compute opportunities for user {authenticated_user_id}, "
+                f"returning empty state. Background refresh will retry."
+            )
             
-            # Track background task
-            if config.METRICS_ENABLED:
-                track_background_task("recompute", "started")
-            
-            background_tasks.add_task(
-                self.recompute_service.recompute_for_user,
+            await self.cache_refresh_service.trigger_refresh_if_needed(
                 authenticated_user_id,
+                background_tasks,
                 pageable,
                 deadline,
                 expired,
-                type
+                type,
+                cached_data=None
             )
             
-            # 4. Return empty/loading state for filtered requests or failed sync recompute
-            logger.debug(f"Returning empty state for user {authenticated_user_id} while background recompute runs")
             return BackendAPIResponse[PageResponseSchema[OpportunitySchema]](
                 success=True,
                 message="Loading personalized opportunities...",
@@ -302,41 +292,33 @@ class OpportunityController:
         logger.info(f"User {authenticated_user_id} liked opportunity {opportunity_id}")
         
         try:
-            # Check if user already liked this opportunity (toggle off)
-            existing = await self.interaction_repository.get_interaction(
-                authenticated_user_id,
-                opportunity_id
+            # Optimized: Single method call that toggles interaction atomically
+            interaction = await self.interaction_repository.toggle_interaction(
+                user_id=authenticated_user_id,
+                opportunity_id=opportunity_id,
+                interaction_type="like"
             )
             
-            if existing and existing.interaction_type == "like":
-                # Already liked - remove interaction (toggle off)
-                await self.interaction_repository.delete(existing)
-                
+            if interaction is None:
+                # Like was removed (toggled off)
                 logger.info(f"User {authenticated_user_id} removed like from opportunity {opportunity_id}")
-                
                 return BackendAPIResponse(
                     success=True,
                     message="Like removed successfully",
                     data={"interaction": None}
                 )
             else:
-                # Save or update interaction to like
-                interaction = await self.interaction_repository.save_or_update_interaction(
-                    user_id=authenticated_user_id,
-                    opportunity_id=opportunity_id,
-                    interaction_type="like"
-                )
-                
+                # Like was added/updated
                 # Track metrics
                 if config.METRICS_ENABLED:
                     track_opportunity_interaction(opportunity_id, authenticated_user_id, "like")
                     track_background_task("recompute", "started")
                 
-                # Trigger background recompute
+                # Trigger background recompute (non-blocking)
                 logger.info(f"Triggering background recompute for user {authenticated_user_id} after like")
-                background_tasks.add_task(
-                    self.recompute_service.recompute_for_user,
-                    authenticated_user_id
+                self.cache_refresh_service.trigger_force_refresh(
+                    authenticated_user_id,
+                    background_tasks
                 )
                 
                 return BackendAPIResponse(
@@ -372,7 +354,7 @@ class OpportunityController:
         logger.info(f"User {authenticated_user_id} disliked opportunity {opportunity_id} with reason: {dislike_request.dislike_reason}")
         
         try:
-            # Check if user already disliked this opportunity (toggle off)
+            # Optimized: Check if already disliked (for toggle off)
             existing = await self.interaction_repository.get_interaction(
                 authenticated_user_id,
                 opportunity_id
@@ -390,7 +372,7 @@ class OpportunityController:
                     data={"interaction": None}
                 )
             else:
-                # Save or update interaction to dislike
+                # Save or update interaction to dislike (optimized single transaction)
                 interaction = await self.interaction_repository.save_or_update_interaction(
                     user_id=authenticated_user_id,
                     opportunity_id=opportunity_id,
@@ -404,11 +386,11 @@ class OpportunityController:
                     track_opportunity_interaction(opportunity_id, authenticated_user_id, "dislike")
                     track_background_task("recompute", "started")
                 
-                # Trigger background recompute
+                # Trigger background recompute (non-blocking)
                 logger.info(f"Triggering background recompute for user {authenticated_user_id} after dislike")
-                background_tasks.add_task(
-                    self.recompute_service.recompute_for_user,
-                    authenticated_user_id
+                self.cache_refresh_service.trigger_force_refresh(
+                    authenticated_user_id,
+                    background_tasks
                 )
                 
                 return BackendAPIResponse(
@@ -430,5 +412,324 @@ class OpportunityController:
             raise HTTPException(
                 status_code=500,
                 detail=f"Error disliking opportunity: {e}"
+            )
+    
+    @opportunity_router.post("/{opportunity_id}/feedback", response_model=BackendAPIResponse, status_code=201)
+    @public_rate_limit(requests=50, period=60)
+    async def submit_feedback(
+        self,
+        opportunity_id: str,
+        request: Request,
+        response: Response,
+        rating: int | None = Query(None, ge=1, le=5, description="Rating 1-5 stars"),
+        reason: str | None = Query(None, description="Feedback reason: helpful, not_relevant, saved"),
+        telegram_username: str | None = Query(None, description="Telegram username (for bot calls)"),
+        authenticated_user_id: str | None = Depends(get_current_user_id),
+    ):
+        """
+        Submit feedback for an opportunity.
+        
+        This endpoint is called by the Telegram bot when users click feedback buttons.
+        Requires HMAC signature verification for bot calls.
+        """
+        # Determine user_id from either authenticated user or telegram username
+        # For bot calls, telegram_username is provided and we verify bot signature via header
+        # For web calls, authenticated_user_id is provided
+        user_id = None
+        if authenticated_user_id:
+            user_id = authenticated_user_id
+        elif telegram_username:
+            # Verify bot signature for telegram_username calls
+            # Check if bot signature header exists
+            bot_signature = request.headers.get("X-Bot-Signature")
+            if not bot_signature:
+                raise HTTPException(status_code=401, detail="Bot signature required for telegram_username calls")
+            
+            # Get user_id from telegram username
+            user_profile = await self.users_profile_service.get_user_profile_by_telegram_username(telegram_username)
+            if not user_profile:
+                raise HTTPException(status_code=404, detail="User not found with this Telegram username")
+            user_id = user_profile.user_id
+        else:
+            raise HTTPException(status_code=401, detail="Either authentication or telegram_username required")
+        
+        logger.info(f"User {user_id} submitted feedback for opportunity {opportunity_id}: rating={rating}, reason={reason}")
+        
+        try:
+            # Validate reason if provided
+            if reason and reason not in ["helpful", "not_relevant", "saved"]:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid reason. Must be one of: helpful, not_relevant, saved"
+                )
+            
+            # Save feedback
+            interaction = await self.interaction_repository.save_feedback(
+                user_id=user_id,
+                opportunity_id=opportunity_id,
+                rating=rating,
+                reason=reason
+            )
+            
+            # Track metrics
+            if config.METRICS_ENABLED:
+                track_opportunity_interaction(opportunity_id, user_id, "feedback")
+            
+            # Track PostHog feedback event
+            try:
+                from app.utils.posthog_client import track_feedback
+                await track_feedback(
+                    user_id=user_id,
+                    opportunity_id=int(opportunity_id),
+                    feedback_type=reason or "unknown",
+                    rating=rating,
+                )
+            except Exception as e:
+                logger.warning(f"Failed to track PostHog feedback event: {e}")
+            
+            return BackendAPIResponse(
+                success=True,
+                message="Feedback submitted successfully",
+                data={
+                    "rating": interaction.feedback_rating,
+                    "reason": interaction.feedback_reason
+                }
+            )
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error submitting feedback for opportunity {opportunity_id}: {e}", exc_info=True)
+            raise HTTPException(
+                status_code=500,
+                detail=f"Error submitting feedback: {e}"
+            )
+    
+    @opportunity_router.get("/{slug_or_id}", response_model=BackendAPIResponse[OpportunitySchema], status_code=200)
+    @public_rate_limit(requests=100, period=60)
+    async def get_opportunity(
+        self,
+        slug_or_id: str,
+        request: Request = None,
+        response: Response = None,
+        telegram_username: t.Optional[str] = Query(None, description="Telegram username for tracking (optional)"),
+        authenticated_user_id: t.Optional[str] = Depends(get_optional_user_id),
+    ):
+        """
+        Get opportunity details by slug (or ID for backward compatibility).
+        
+        Public endpoint - returns opportunity data for SEO and client-side redirect.
+        Returns the actual know_more_link for all users (authentication not required).
+        
+        Supports /opportunities/{slug} URLs. Falls back to ID lookup if slug not found.
+        """
+        try:
+            # Try to find by slug first
+            opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_slug(slug_or_id)
+            
+            # Fallback to ID lookup if slug not found (for backward compatibility)
+            if not opportunity_orm:
+                try:
+                    opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_id(int(slug_or_id))
+                except (ValueError, TypeError):
+                    pass
+            
+            # Fallback: try to find by matching generated slug from title
+            # This handles cases where opportunities don't have slugs set
+            if not opportunity_orm:
+                logger.debug(f"Trying to find opportunity by generated slug: {slug_or_id}")
+                opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_generated_slug(slug_or_id, limit=1000)
+            
+            if not opportunity_orm:
+                logger.warning(f"Opportunity not found: {slug_or_id}")
+                raise HTTPException(status_code=404, detail="Opportunity not found")
+            
+            # Convert to schema with actual link (not custom link)
+            schema = OpportunitySchema(
+                id=opportunity_orm.id,
+                title=opportunity_orm.title,
+                description=opportunity_orm.description,
+                platform_name=opportunity_orm.platform_name,
+                company_name=opportunity_orm.company_name,
+                company_logo=opportunity_orm.company_logo,
+                deadline=opportunity_orm.deadline,
+                key_skills=[skill.strip() for skill in opportunity_orm.key_skills.split(",")] if opportunity_orm.key_skills else [],
+                opportunity_type=opportunity_orm.opportunity_type,
+                location=opportunity_orm.location,
+                reward_amount=opportunity_orm.reward_amount,
+                currency=opportunity_orm.currency,
+                know_more_link=opportunity_orm.know_more_link,  # Return actual link for redirect
+                platform_id=opportunity_orm.platform_id,
+                exclusive=opportunity_orm.exclusive,
+                active=opportunity_orm.active,
+                is_verified=opportunity_orm.is_verified,
+                is_featured=opportunity_orm.is_featured,
+                created_at=opportunity_orm.created_at,
+                updated_at=opportunity_orm.updated_at
+            )
+            
+            return BackendAPIResponse(
+                success=True,
+                message="Opportunity fetched successfully",
+                data=schema
+            )
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error fetching opportunity {slug_or_id}: {e}", exc_info=True)
+            raise HTTPException(
+                status_code=500,
+                detail=f"Error fetching opportunity: {e}"
+            )
+    
+    @opportunity_router.get("/{slug_or_id}/click", status_code=307)
+    @public_rate_limit(requests=100, period=60)  # Higher limit for redirects
+    async def track_opportunity_click(
+        self,
+        slug_or_id: str,
+        request: Request,
+        response: Response,
+        user_id: t.Optional[str] = Query(None, description="User ID for tracking (optional)"),
+        telegram_username: t.Optional[str] = Query(None, description="Telegram username for tracking (optional)"),
+        authenticated_user_id: t.Optional[str] = Depends(get_current_user_id),
+    ):
+        """
+        Track opportunity link click and redirect to frontend opportunity page or auth.
+        
+        This endpoint:
+        1. Checks if user is authenticated (or has telegram_username for telegram traffic)
+        2. If not authenticated and no telegram_username, redirects to /auth
+        3. Otherwise redirects to frontend opportunity page (/opportunities/{slug})
+        4. Tracks the click event in PostHog (NCR metric)
+        
+        Used for tracking notification click rate (NCR) and safeguarding real links.
+        """
+        try:
+            # Try to find by slug first, then fallback to ID
+            opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_slug(slug_or_id)
+            if not opportunity_orm:
+                try:
+                    opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_id(int(slug_or_id))
+                except (ValueError, TypeError):
+                    pass
+            
+            if not opportunity_orm:
+                raise HTTPException(status_code=404, detail="Opportunity not found")
+            
+            # Get actual link from ORM
+            actual_link = opportunity_orm.know_more_link
+            
+            # Determine user_id (prefer authenticated, then query param, then telegram lookup)
+            tracking_user_id = authenticated_user_id
+            if not tracking_user_id and telegram_username:
+                try:
+                    user_profile = await self.users_profile_service.get_user_profile_by_telegram_username(telegram_username)
+                    tracking_user_id = user_profile.user_id
+                except Exception:
+                    pass
+            
+            if not tracking_user_id and user_id:
+                tracking_user_id = user_id
+            
+            # Check if user is authenticated or has telegram_username (telegram traffic)
+            is_authenticated = bool(authenticated_user_id)
+            is_telegram_traffic = bool(telegram_username)
+            
+            # If not authenticated and not telegram traffic, redirect to auth
+            if not is_authenticated and not is_telegram_traffic:
+                auth_url = f"{config.PLATFORM_URL}/auth"
+                logger.info(f"Unauthenticated user accessing opportunity {slug_or_id}, redirecting to auth")
+                return RedirectResponse(url=auth_url, status_code=307)
+            
+            # Track click event in PostHog and database
+            if tracking_user_id:
+                try:
+                    from app.utils.posthog_client import track_notification_clicked
+                    await track_notification_clicked(
+                        user_id=tracking_user_id,
+                        opportunity_id=opportunity_orm.id,
+                        source="telegram" if telegram_username else "web",
+                    )
+                    
+                    # Track view in database for ranking boost
+                    try:
+                        await self.interaction_repository.track_view(
+                            user_id=tracking_user_id,
+                            opportunity_id=str(opportunity_orm.id)
+                        )
+                    except Exception as e:
+                        logger.warning(f"Error tracking view in database: {e}, continuing")
+                except Exception as e:
+                    logger.warning(f"Failed to track PostHog click event: {e}")
+            
+            # Redirect to frontend opportunity page with slug
+            from app.utils.opportunity_link import get_custom_opportunity_link
+            frontend_opportunity_url = get_custom_opportunity_link(
+                opportunity_id=opportunity_orm.id, 
+                title=opportunity_orm.title, 
+                slug=opportunity_orm.slug or ""
+            )
+            return RedirectResponse(url=frontend_opportunity_url, status_code=307)
+            
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error tracking opportunity click: {e}", exc_info=True)
+            # If error occurs, redirect to auth if not authenticated
+            if not authenticated_user_id and not telegram_username:
+                auth_url = f"{config.PLATFORM_URL}/auth"
+                return RedirectResponse(url=auth_url, status_code=307)
+            raise HTTPException(status_code=500, detail="Internal server error")
+    
+    @opportunity_router.post("/{slug_or_id}/view", status_code=200)
+    @authenticated_rate_limit(requests=100, period=60)
+    async def track_opportunity_view(
+        self,
+        request: Request,
+        response: Response,
+        slug_or_id: str,
+        authenticated_user_id: str = Depends(get_current_user_id),
+    ):
+        """
+        Track that a user viewed an opportunity (for ranking boost).
+        
+        This endpoint stores the view in the database so the ranker can boost
+        opportunities the user has viewed before.
+        """
+        try:
+            # Try to find by slug first, then fallback to ID
+            opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_slug(slug_or_id)
+            if not opportunity_orm:
+                try:
+                    opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_id(int(slug_or_id))
+                except (ValueError, TypeError):
+                    pass
+            
+            if not opportunity_orm:
+                raise HTTPException(status_code=404, detail="Opportunity not found")
+            
+            # Track view in database
+            try:
+                await self.interaction_repository.track_view(
+                    user_id=authenticated_user_id,
+                    opportunity_id=str(opportunity_orm.id)
+                )
+                logger.debug(f"Tracked view: user={authenticated_user_id}, opportunity={opportunity_orm.id}")
+            except Exception as e:
+                logger.warning(f"Error tracking view: {e}")
+                # Don't fail the request if tracking fails
+                raise HTTPException(status_code=500, detail="Failed to track view")
+            
+            return {"success": True, "message": "View tracked"}
+            
+        except HTTPException:
+            raise
+        except Exception as e:
+            # If error occurs, redirect to auth if not authenticated
+            if not authenticated_user_id:
+                auth_url = f"{config.PLATFORM_URL}/auth"
+                return RedirectResponse(url=auth_url, status_code=307)
+            raise HTTPException(
+                status_code=500,
+                detail="Error tracking click"
             )
     

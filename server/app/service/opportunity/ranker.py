@@ -11,21 +11,25 @@ class OpportunityRanker:
     Opportunity ranking system for personalized recommendations.
     
     Scoring Factors:
-    1. Skill Match (38%) - How well user skills align with opportunity requirements
-    2. Freshness (14%) - Newer opportunities ranked higher
+    1. Skill Match (35%) - How well user skills align with opportunity requirements
+    2. Freshness (13%) - Newer opportunities ranked higher
     3. Deadline Urgency (14%) - Opportunities expiring soon get priority
     4. Quality Signals (19%) - Featured, verified, exclusive opportunities
     5. Reward Value (10%) - Normalized reward amount consideration
     6. Company Logo (5%) - Opportunities with company logos get slight boost
+    7. User Feedback (5%) - Boost opportunities similar to ones user liked
+    8. View History (3%) - Boost opportunities similar to ones user has viewed
     """
     
     # Scoring weights (must sum to 1.0)
-    WEIGHT_SKILL_MATCH = 0.38
-    WEIGHT_FRESHNESS = 0.14
+    WEIGHT_SKILL_MATCH = 0.35
+    WEIGHT_FRESHNESS = 0.13 
     WEIGHT_DEADLINE = 0.14
     WEIGHT_QUALITY = 0.19
     WEIGHT_REWARD = 0.10
     WEIGHT_COMPANY_LOGO = 0.05
+    WEIGHT_USER_FEEDBACK = 0.05  # Positive feedback boost
+    WEIGHT_VIEW_HISTORY = 0.03  # Boost opportunities similar to ones user has viewed
     
     # Quality signal multipliers
     BOOST_FEATURED = 1.5
@@ -38,14 +42,17 @@ class OpportunityRanker:
             f"Scoring weights - Skill: {self.WEIGHT_SKILL_MATCH}, "
             f"Freshness: {self.WEIGHT_FRESHNESS}, Deadline: {self.WEIGHT_DEADLINE}, "
             f"Quality: {self.WEIGHT_QUALITY}, Reward: {self.WEIGHT_REWARD}, "
-            f"Logo: {self.WEIGHT_COMPANY_LOGO}"
+            f"Logo: {self.WEIGHT_COMPANY_LOGO}, Feedback: {self.WEIGHT_USER_FEEDBACK}, "
+            f"View History: {self.WEIGHT_VIEW_HISTORY}"
         )
     
     def rank_opportunities(
         self,
         opportunities: List[OpportunitySchema],
         user_skills: List[str],
-        user_feedback_patterns: Optional[Dict[str, any]] = None  # type: ignore
+        user_feedback_patterns: Optional[Dict[str, any]] = None,  # type: ignore
+        user_positive_feedback: Optional[Dict[str, float]] = None,  # opportunity_id -> similarity score
+        viewed_opportunity_similarity: Optional[Dict[str, float]] = None  # opportunity_id -> similarity score to viewed opportunities
     ) -> List[OpportunitySchema]:
         """
         Rank opportunities by relevance to user, returning sorted list (best first).
@@ -58,6 +65,10 @@ class OpportunityRanker:
                 - disliked_platforms: set of platform names
                 - disliked_reward_ranges: list of (min, max) tuples
                 - disliked_skills: set of skills (from not_my_skillset feedback)
+            user_positive_feedback: Optional dict mapping opportunity_id -> similarity_score
+                for opportunities similar to ones user liked
+            viewed_opportunity_similarity: Optional dict mapping opportunity_id -> similarity_score
+                for opportunities similar to ones user has viewed
             
         Returns:
             Sorted list of opportunities with highest relevance first
@@ -86,7 +97,9 @@ class OpportunityRanker:
                     opp,
                     user_skills_normalized,
                     reward_stats,
-                    user_feedback_patterns
+                    user_feedback_patterns,
+                    user_positive_feedback,
+                    viewed_opportunity_similarity
                 )
                 scored_opportunities.append((opp, score))
                 logger.debug(
@@ -118,7 +131,9 @@ class OpportunityRanker:
         opportunity: OpportunitySchema,
         user_skills_normalized: List[str],
         reward_stats: Dict[str, float],
-        user_feedback_patterns: Optional[Dict[str, any]] = None  # type: ignore
+        user_feedback_patterns: Optional[Dict[str, any]] = None,  # type: ignore
+        user_positive_feedback: Optional[Dict[str, float]] = None,  # opportunity_id -> similarity score
+        viewed_opportunity_similarity: Optional[Dict[str, float]] = None  # opportunity_id -> similarity score to viewed opportunities
     ) -> float:
         """
         Calculate comprehensive relevance score for an opportunity.
@@ -154,6 +169,19 @@ class OpportunityRanker:
         # 6. Company Logo Score (5%)
         logo_score = self._calculate_company_logo_score(opportunity.company_logo)
         
+        # 7. User Feedback Score (5%) - Boost opportunities similar to ones user liked
+        feedback_score = self._calculate_user_feedback_score(
+            str(opportunity.id),
+            opportunity,
+            user_positive_feedback
+        )
+        
+        # 8. View History Score (3%) - Boost opportunities similar to ones user has viewed
+        view_score = self._calculate_view_history_score(
+            str(opportunity.id),
+            viewed_opportunity_similarity
+        )
+        
         # Weighted combination
         total_score = (
             self.WEIGHT_SKILL_MATCH * skill_score +
@@ -161,7 +189,9 @@ class OpportunityRanker:
             self.WEIGHT_DEADLINE * deadline_score +
             self.WEIGHT_QUALITY * quality_score +
             self.WEIGHT_REWARD * reward_score +
-            self.WEIGHT_COMPANY_LOGO * logo_score
+            self.WEIGHT_COMPANY_LOGO * logo_score +
+            self.WEIGHT_USER_FEEDBACK * feedback_score +
+            self.WEIGHT_VIEW_HISTORY * view_score
         )
         
         # Apply feedback penalties if user feedback patterns are provided
@@ -180,7 +210,9 @@ class OpportunityRanker:
             f"Score breakdown for '{opportunity.title[:30]}...' - "
             f"Skill: {skill_score:.2f}, Fresh: {freshness_score:.2f}, "
             f"Deadline: {deadline_score:.2f}, Quality: {quality_score:.2f}, "
-            f"Reward: {reward_score:.2f}, Logo: {logo_score:.2f}, Total: {total_score:.3f}"
+            f"Reward: {reward_score:.2f}, Logo: {logo_score:.2f}, "
+            f"Feedback: {feedback_score:.2f}, View: {view_score:.2f}, "
+            f"Total: {total_score:.3f}"
         )
         
         return total_score
@@ -483,4 +515,60 @@ class OpportunityRanker:
             'min': min(rewards),
             'max': max(rewards)
         }
+    
+    def _calculate_user_feedback_score(
+        self,
+        opportunity_id: str,
+        opportunity: OpportunitySchema,
+        user_positive_feedback: Optional[Dict[str, float]] = None
+    ) -> float:
+        """
+        Calculate user feedback score based on similarity to opportunities user liked.
+        
+        Args:
+            opportunity_id: Current opportunity ID
+            opportunity: Current opportunity schema
+            user_positive_feedback: Dict mapping opportunity_id to similarity score (0.0-1.0)
+            
+        Returns:
+            Score between 0.0 and 1.0 (higher = more similar to liked opportunities)
+        """
+        if not user_positive_feedback:
+            return 0.5  # Neutral score if no feedback data
+        
+        # Check if we have similarity scores for this opportunity
+        # The similarity score should be pre-calculated based on:
+        # - Skill overlap with liked opportunities
+        # - Same opportunity type/platform
+        # - Similar reward ranges
+        
+        similarity_score = user_positive_feedback.get(opportunity_id, 0.5)
+        
+        # Normalize to [0.0, 1.0] range
+        return max(0.0, min(1.0, similarity_score))
+    
+    def _calculate_view_history_score(
+        self,
+        opportunity_id: str,
+        viewed_opportunity_similarity: Optional[Dict[str, float]] = None
+    ) -> float:
+        """
+        Calculate view history score - boost opportunities similar to ones user has viewed.
+        
+        Uses similarity scores to boost opportunities that are similar to viewed ones,
+        enabling broader discovery of related opportunities.
+        
+        Args:
+            opportunity_id: Current opportunity ID
+            viewed_opportunity_similarity: Dict mapping opportunity_id -> similarity_score (0.0-1.0)
+                Higher scores indicate more similarity to viewed opportunities
+            
+        Returns:
+            Score: Similarity score (0.0-1.0) if available, 0.0 otherwise
+        """
+        if not viewed_opportunity_similarity:
+            return 0.0
+        
+        # Return similarity score for this opportunity, or 0.0 if not found
+        return viewed_opportunity_similarity.get(opportunity_id, 0.0)
 

@@ -12,4 +12,16 @@ class UserAPIRoutes(Enum):
     
     # Retrieve chat_id for sending notifications
     GET_CHAT_ID_BY_USERNAME: str = "/users/get-chat-id-by-username"
+    
+    # Notification preferences
+    UPDATE_NOTIFICATION_PREFERENCES: str = "/users/preferences/notifications"
+    GET_NOTIFICATION_PREFERENCES: str = "/users/preferences/notifications"
+
+
+class OpportunityAPIRoutes(Enum):
+    """API routes for opportunity-related operations"""
+    BASE: str = config.API_URL
+    
+    # Feedback
+    SUBMIT_FEEDBACK: str = "/opportunities/{opportunity_id}/feedback"
 

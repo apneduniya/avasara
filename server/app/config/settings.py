@@ -50,6 +50,10 @@ class Config(BaseSettings):
     # Metrics Configuration
     METRICS_ENABLED: bool = True
 
+    # PostHog Configuration
+    POSTHOG_API_KEY: str = ""
+    POSTHOG_HOST: str = "https://us.i.posthog.com"
+
     # Sentry Configuration
     SENTRY_ENABLED: bool = False
     SENTRY_DSN: str = ""
@@ -104,9 +108,18 @@ class Config(BaseSettings):
     REDIS_DEFAULT_VERSION: str = "v1"
     
     # Cache-specific TTLs (optional overrides)
-    REDIS_FOR_YOU_TTL: int = 60 * 10  # 10 minutes
+    REDIS_FOR_YOU_TTL: int = 60 * 60 * 24  # 24 hours - opportunities don't change frequently, longer cache prevents slow loads for returning users
+    
+    # Ranking Configuration
+    FOR_YOU_RANKING_LIMIT: int = 1000  # Maximum number of opportunities to rank before pagination (improves performance)
     REDIS_STATS_TTL: int = 60 * 60 * 2  # 2 hours
     REDIS_USER_PROFILE_TTL: int = 60 * 60  # 1 hour
+    
+    # Location Filter Configuration
+    GEOAPIFY_API_KEY: str = ""  # API key for Geoapify geocoding service (3k requests/day, 5 req/s free tier)
+    LOCATION_FILTER_MAX_DISTANCE_KM: float = 50.0  # Default maximum distance threshold in kilometers
+    LOCATION_FILTER_ENABLED: bool = True  # Feature flag to enable/disable location filtering
+    LOCATION_GEOCODE_CACHE_TTL: int = 60 * 60 * 24 * 7  # 7 days cache TTL for geocoding results
 
     # LLM Rate Limiting Configuration
     LLM_CHUNK_SIZE: int = 10  # Number of opportunities to process per LLM call
