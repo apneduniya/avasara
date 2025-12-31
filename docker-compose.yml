@@ -84,6 +84,8 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.server.rule=Host(`api.useavasara.com`)"
+      - "traefik.http.routers.server.tls=true"
+      - "traefik.http.routers.server.tls.certresolver=letsencrypt"
 
   # Telegram Bot
   telegram-bot:
@@ -139,16 +141,16 @@ services:
   traefik:
     image: traefik:v3.6
     ports:
-      - 8008:80
-      - 8443:443  # HTTPS port
-      - 8081:8080
-      - 9090:9090 # for metrics
+      - "80:80"      # HTTP - standard port for production
+      - "443:443"    # HTTPS - standard port for production
+      - "9090:9090"  # Metrics endpoint
     volumes:
       - "./traefik.toml:/etc/traefik/traefik.toml"
       - "/var/run/docker.sock:/var/run/docker.sock:ro"
       - "./traefik-public-certificates:/certificates"
     networks:
       - monitoring
+    restart: unless-stopped
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.dashboard.rule=Host(`traefik.useavasara.com`) && PathPrefix(`/`)"
