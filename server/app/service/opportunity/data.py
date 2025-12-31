@@ -14,6 +14,8 @@ from app.utils.currency_converter import CurrencyConverter
 from app.utils.currency_formatter import CurrencyFormatter
 from app.service.opportunity.ranker import OpportunityRanker
 from app.service.opportunity.cold_start import ColdStartService
+from app.service.opportunity.filter.location import LocationFilter
+from app.service.users.profile import UsersProfileService, UserProfileNotFoundError
 from app.config.settings import config
 from app.utils.opportunity_link import get_custom_opportunity_link
 
@@ -28,6 +30,7 @@ class OpportunityService:
         self.interaction_repository = UserOpportunityInteractionRepository()
         self.ranker = OpportunityRanker()
         self.cold_start_service = ColdStartService()
+        self.users_profile_service = UsersProfileService()
         logger.debug("Initialized OpportunityService with OpportunityRanker and ColdStartService")
 
     async def save(self, opportunity: OpportunitySchema):
@@ -331,9 +334,42 @@ class OpportunityService:
                 f"(total available: {total_count}, ranking limit: {ranking_limit})"
             )
             
+            # Apply location filter if enabled and user_id is provided
+            if config.LOCATION_FILTER_ENABLED and user_id:
+                try:
+                    user_profile = await self.users_profile_service.get_user_profile(user_id)
+                    if user_profile and user_profile.city:
+                        location_filter = LocationFilter()
+                        user_location = f"{user_profile.city}"
+                        if user_profile.country:
+                            user_location += f", {user_profile.country}"
+                        
+                        original_count = len(opportunities_schema_list)
+                        filtered_opportunities = []
+                        
+                        for opp in opportunities_schema_list:
+                            is_reachable = await location_filter.is_reachable(
+                                user_location,
+                                opp.location,
+                                opp.opportunity_type
+                            )
+                            if is_reachable:
+                                filtered_opportunities.append(opp)
+                        
+                        opportunities_schema_list = filtered_opportunities
+                        logger.info(
+                            f"Location filter: {original_count} -> {len(opportunities_schema_list)} opportunities "
+                            f"(user location: {user_location})"
+                        )
+                except UserProfileNotFoundError:
+                    logger.debug(f"User profile not found for {user_id}, skipping location filter")
+                except Exception as e:
+                    logger.warning(f"Error applying location filter: {e}, continuing without filter", exc_info=True)
+            
             user_feedback_patterns = None
             user_positive_feedback = None
             interactions = {}
+            viewed_opportunity_similarity = None
             
             if user_id:
                 opportunity_ids = [str(opp.id) for opp in opportunities_schema_list]
@@ -344,11 +380,15 @@ class OpportunityService:
                     interactions_task = self.interaction_repository.get_user_interactions_for_opportunities(
                         user_id, opportunity_ids
                     )
+                    viewed_similarity_task = self._extract_user_viewed_opportunities_similarity(
+                        user_id, opportunities_schema_list
+                    )
                     
-                    user_feedback_patterns, user_positive_feedback, interactions = await asyncio.gather(
+                    user_feedback_patterns, user_positive_feedback, interactions, viewed_opportunity_similarity = await asyncio.gather(
                         feedback_task,
                         positive_feedback_task,
                         interactions_task,
+                        viewed_similarity_task,
                         return_exceptions=True
                     )
                     
@@ -381,6 +421,12 @@ class OpportunityService:
                                     opp.user_dislike_reason = interaction.dislike_reason
                             else:
                                 opp.user_interaction = None
+                    
+                    if isinstance(viewed_opportunity_similarity, Exception):
+                        logger.warning(f"Error extracting viewed opportunities similarity: {viewed_opportunity_similarity}, continuing without view history")
+                        viewed_opportunity_similarity = None
+                    elif viewed_opportunity_similarity:
+                        logger.info(f"Extracted view similarity scores for {len(viewed_opportunity_similarity)} opportunities")
                 except Exception as e:
                     logger.warning(f"Error in parallel fetch operations: {e}, continuing without feedback/interactions")
             
@@ -391,7 +437,8 @@ class OpportunityService:
                 opportunities_schema_list,
                 user_skills,
                 user_feedback_patterns,
-                user_positive_feedback
+                user_positive_feedback,
+                viewed_opportunity_similarity
             )
             logger.info(f"Ranking complete - {len(opportunities_schema_list)} opportunities sorted by relevance")
             
@@ -755,6 +802,90 @@ class OpportunityService:
             
         except Exception as e:
             logger.error(f"Error extracting positive feedback for user {user_id}: {e}", exc_info=True)
+            return None
+    
+    async def _extract_user_viewed_opportunities_similarity(
+        self,
+        user_id: str,
+        opportunities: List[OpportunitySchema]
+    ) -> Optional[Dict[str, float]]:
+        """
+        Extract user viewed opportunities and calculate similarity scores.
+        
+        Args:
+            user_id: User ID
+            opportunities: List of opportunities to score
+            
+        Returns:
+            Dict mapping opportunity_id -> similarity_score (0.0-1.0)
+            Higher scores indicate more similarity to viewed opportunities
+        """
+        try:
+            # Fetch all viewed opportunity IDs
+            viewed_opportunity_ids = await self.interaction_repository.get_user_viewed_opportunities(user_id)
+            
+            if not viewed_opportunity_ids:
+                return None
+            
+            logger.debug(f"Found {len(viewed_opportunity_ids)} viewed opportunities for user {user_id}")
+            
+            # Fetch viewed opportunities
+            viewed_opportunities = []
+            
+            for opp_id in viewed_opportunity_ids:
+                try:
+                    opp_orm = await self.opportunity_repository.get_by_id(int(opp_id))
+                    if opp_orm:
+                        opp = OpportunitySchema(
+                            id=opp_orm.id,
+                            title=opp_orm.title,
+                            description=opp_orm.description,
+                            platform_name=opp_orm.platform_name,
+                            company_name=opp_orm.company_name,
+                            company_logo=opp_orm.company_logo,
+                            deadline=opp_orm.deadline,
+                            key_skills=[skill.strip() for skill in opp_orm.key_skills.split(",")] if opp_orm.key_skills else [],
+                            opportunity_type=opp_orm.opportunity_type,
+                            location=opp_orm.location,
+                            reward_amount=opp_orm.reward_amount,
+                            currency=opp_orm.currency,
+                            know_more_link=opp_orm.know_more_link,
+                            platform_id=opp_orm.platform_id,
+                            exclusive=opp_orm.exclusive,
+                            active=opp_orm.active,
+                            is_verified=opp_orm.is_verified,
+                            is_featured=opp_orm.is_featured,
+                            created_at=opp_orm.created_at,
+                            updated_at=opp_orm.updated_at
+                        )
+                        viewed_opportunities.append(opp)
+                except Exception as e:
+                    logger.debug(f"Could not fetch viewed opportunity {opp_id}: {e}")
+                    continue
+            
+            if not viewed_opportunities:
+                return None
+            
+            # Calculate similarity scores for each opportunity
+            similarity_scores: Dict[str, float] = {}
+            
+            for opp in opportunities:
+                opp_id = str(opp.id)
+                max_similarity = 0.0
+                
+                # Compare with each viewed opportunity
+                for viewed_opp in viewed_opportunities:
+                    similarity = self._calculate_opportunity_similarity(opp, viewed_opp)
+                    max_similarity = max(max_similarity, similarity)
+                
+                # Store max similarity across all viewed opportunities
+                if max_similarity > 0:
+                    similarity_scores[opp_id] = max_similarity
+            
+            return similarity_scores if similarity_scores else None
+            
+        except Exception as e:
+            logger.error(f"Error extracting viewed opportunities similarity for user {user_id}: {e}", exc_info=True)
             return None
     
     def _calculate_opportunity_similarity(

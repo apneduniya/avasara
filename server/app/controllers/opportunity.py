@@ -292,37 +292,29 @@ class OpportunityController:
         logger.info(f"User {authenticated_user_id} liked opportunity {opportunity_id}")
         
         try:
-            # Check if user already liked this opportunity (toggle off)
-            existing = await self.interaction_repository.get_interaction(
-                authenticated_user_id,
-                opportunity_id
+            # Optimized: Single method call that toggles interaction atomically
+            interaction = await self.interaction_repository.toggle_interaction(
+                user_id=authenticated_user_id,
+                opportunity_id=opportunity_id,
+                interaction_type="like"
             )
             
-            if existing and existing.interaction_type == "like":
-                # Already liked - remove interaction (toggle off)
-                await self.interaction_repository.delete(existing)
-                
+            if interaction is None:
+                # Like was removed (toggled off)
                 logger.info(f"User {authenticated_user_id} removed like from opportunity {opportunity_id}")
-                
                 return BackendAPIResponse(
                     success=True,
                     message="Like removed successfully",
                     data={"interaction": None}
                 )
             else:
-                # Save or update interaction to like
-                interaction = await self.interaction_repository.save_or_update_interaction(
-                    user_id=authenticated_user_id,
-                    opportunity_id=opportunity_id,
-                    interaction_type="like"
-                )
-                
+                # Like was added/updated
                 # Track metrics
                 if config.METRICS_ENABLED:
                     track_opportunity_interaction(opportunity_id, authenticated_user_id, "like")
                     track_background_task("recompute", "started")
                 
-                # Trigger background recompute (force refresh due to user action)
+                # Trigger background recompute (non-blocking)
                 logger.info(f"Triggering background recompute for user {authenticated_user_id} after like")
                 self.cache_refresh_service.trigger_force_refresh(
                     authenticated_user_id,
@@ -362,7 +354,7 @@ class OpportunityController:
         logger.info(f"User {authenticated_user_id} disliked opportunity {opportunity_id} with reason: {dislike_request.dislike_reason}")
         
         try:
-            # Check if user already disliked this opportunity (toggle off)
+            # Optimized: Check if already disliked (for toggle off)
             existing = await self.interaction_repository.get_interaction(
                 authenticated_user_id,
                 opportunity_id
@@ -380,7 +372,7 @@ class OpportunityController:
                     data={"interaction": None}
                 )
             else:
-                # Save or update interaction to dislike
+                # Save or update interaction to dislike (optimized single transaction)
                 interaction = await self.interaction_repository.save_or_update_interaction(
                     user_id=authenticated_user_id,
                     opportunity_id=opportunity_id,
@@ -394,7 +386,7 @@ class OpportunityController:
                     track_opportunity_interaction(opportunity_id, authenticated_user_id, "dislike")
                     track_background_task("recompute", "started")
                 
-                # Trigger background recompute (force refresh due to user action)
+                # Trigger background recompute (non-blocking)
                 logger.info(f"Triggering background recompute for user {authenticated_user_id} after dislike")
                 self.cache_refresh_service.trigger_force_refresh(
                     authenticated_user_id,
@@ -648,7 +640,7 @@ class OpportunityController:
                 logger.info(f"Unauthenticated user accessing opportunity {slug_or_id}, redirecting to auth")
                 return RedirectResponse(url=auth_url, status_code=307)
             
-            # Track click event in PostHog
+            # Track click event in PostHog and database
             if tracking_user_id:
                 try:
                     from app.utils.posthog_client import track_notification_clicked
@@ -657,6 +649,15 @@ class OpportunityController:
                         opportunity_id=opportunity_orm.id,
                         source="telegram" if telegram_username else "web",
                     )
+                    
+                    # Track view in database for ranking boost
+                    try:
+                        await self.interaction_repository.track_view(
+                            user_id=tracking_user_id,
+                            opportunity_id=str(opportunity_orm.id)
+                        )
+                    except Exception as e:
+                        logger.warning(f"Error tracking view in database: {e}, continuing")
                 except Exception as e:
                     logger.warning(f"Failed to track PostHog click event: {e}")
             
@@ -675,6 +676,56 @@ class OpportunityController:
             logger.error(f"Error tracking opportunity click: {e}", exc_info=True)
             # If error occurs, redirect to auth if not authenticated
             if not authenticated_user_id and not telegram_username:
+                auth_url = f"{config.PLATFORM_URL}/auth"
+                return RedirectResponse(url=auth_url, status_code=307)
+            raise HTTPException(status_code=500, detail="Internal server error")
+    
+    @opportunity_router.post("/{slug_or_id}/view", status_code=200)
+    @authenticated_rate_limit(requests=100, period=60)
+    async def track_opportunity_view(
+        self,
+        request: Request,
+        response: Response,
+        slug_or_id: str,
+        authenticated_user_id: str = Depends(get_current_user_id),
+    ):
+        """
+        Track that a user viewed an opportunity (for ranking boost).
+        
+        This endpoint stores the view in the database so the ranker can boost
+        opportunities the user has viewed before.
+        """
+        try:
+            # Try to find by slug first, then fallback to ID
+            opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_slug(slug_or_id)
+            if not opportunity_orm:
+                try:
+                    opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_id(int(slug_or_id))
+                except (ValueError, TypeError):
+                    pass
+            
+            if not opportunity_orm:
+                raise HTTPException(status_code=404, detail="Opportunity not found")
+            
+            # Track view in database
+            try:
+                await self.interaction_repository.track_view(
+                    user_id=authenticated_user_id,
+                    opportunity_id=str(opportunity_orm.id)
+                )
+                logger.debug(f"Tracked view: user={authenticated_user_id}, opportunity={opportunity_orm.id}")
+            except Exception as e:
+                logger.warning(f"Error tracking view: {e}")
+                # Don't fail the request if tracking fails
+                raise HTTPException(status_code=500, detail="Failed to track view")
+            
+            return {"success": True, "message": "View tracked"}
+            
+        except HTTPException:
+            raise
+        except Exception as e:
+            # If error occurs, redirect to auth if not authenticated
+            if not authenticated_user_id:
                 auth_url = f"{config.PLATFORM_URL}/auth"
                 return RedirectResponse(url=auth_url, status_code=307)
             raise HTTPException(

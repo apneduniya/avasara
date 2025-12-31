@@ -37,4 +37,3 @@ def get_deadline_range(keyword: Optional[Literal['day', 'week', 'month', 'year']
 
     return now, end
 
-

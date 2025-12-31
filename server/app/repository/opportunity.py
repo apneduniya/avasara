@@ -7,8 +7,8 @@ from app.models.repository.opportunity import OpportunityOrm
 from app.repository.core.repository import GenericRepository
 from app.repository.core.session import get_db_session
 from app.core.logging import logger
-from app.utils.deadline_filter import get_deadline_range
-from app.utils.opportunity_type_filter import get_opportunity_types_for_category
+from app.service.opportunity.filter.deadline import get_deadline_range
+from app.service.opportunity.filter.type import get_opportunity_types_for_category
 
 
 class OpportunityRepository(GenericRepository[OpportunityOrm]):

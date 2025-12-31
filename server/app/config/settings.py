@@ -114,6 +114,12 @@ class Config(BaseSettings):
     FOR_YOU_RANKING_LIMIT: int = 1000  # Maximum number of opportunities to rank before pagination (improves performance)
     REDIS_STATS_TTL: int = 60 * 60 * 2  # 2 hours
     REDIS_USER_PROFILE_TTL: int = 60 * 60  # 1 hour
+    
+    # Location Filter Configuration
+    GEOAPIFY_API_KEY: str = ""  # API key for Geoapify geocoding service (3k requests/day, 5 req/s free tier)
+    LOCATION_FILTER_MAX_DISTANCE_KM: float = 50.0  # Default maximum distance threshold in kilometers
+    LOCATION_FILTER_ENABLED: bool = True  # Feature flag to enable/disable location filtering
+    LOCATION_GEOCODE_CACHE_TTL: int = 60 * 60 * 24 * 7  # 7 days cache TTL for geocoding results
 
     # LLM Rate Limiting Configuration
     LLM_CHUNK_SIZE: int = 10  # Number of opportunities to process per LLM call
