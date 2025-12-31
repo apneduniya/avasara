@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi_restful.cbv import cbv
+from starlette.responses import Response
 
 from app.core.logging import logger
 from app.core.rate_limit import public_rate_limit
@@ -25,6 +26,7 @@ class StatsController:
     async def get_public_opportunities_stats(
         self,
         request: Request,
+        response: Response,
         currency: str = Query(default="USD", description="Currency code for total opportunity value (e.g., USD, INR, EUR)")
     ):
         """

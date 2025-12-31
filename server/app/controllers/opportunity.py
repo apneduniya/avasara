@@ -2,6 +2,7 @@ import typing as t
 
 from fastapi import APIRouter, HTTPException, Query, Depends, BackgroundTasks, Request
 from fastapi_restful.cbv import cbv
+from starlette.responses import Response
 
 from app.core.logging import logger
 from app.core.auth import get_current_user_id
@@ -40,6 +41,7 @@ class OpportunityController:
     async def get_opportunities(
         self,
         request: Request,
+        response: Response,
         pageable: PageRequestSchema = Depends(PageRequestSchema),
         deadline: t.Optional[str] = Query(
             default=None,
@@ -106,6 +108,7 @@ class OpportunityController:
         self,
         background_tasks: BackgroundTasks,
         request: Request,
+        response: Response,
         pageable: PageRequestSchema = Depends(PageRequestSchema),
         deadline: t.Optional[str] = Query(
             default=None,
@@ -286,6 +289,7 @@ class OpportunityController:
         self,
         background_tasks: BackgroundTasks,
         request: Request,
+        response: Response,
         opportunity_id: str,
         authenticated_user_id: str = Depends(get_current_user_id),
     ):
@@ -354,6 +358,7 @@ class OpportunityController:
         background_tasks: BackgroundTasks,
         opportunity_id: str,
         request: Request,
+        response: Response,
         dislike_request: DislikeRequestSchema,
         authenticated_user_id: str = Depends(get_current_user_id),
     ):

@@ -2,6 +2,7 @@ from typing import List
 
 from fastapi import APIRouter, HTTPException, Query, Depends, Request
 from fastapi_restful.cbv import cbv
+from starlette.responses import Response
 
 from app.core.logging import logger
 from app.core.auth import get_current_user_id
@@ -39,6 +40,7 @@ class InviteCodeController:
     async def create_invite_code(
         self,
         request: Request,
+        response: Response,
         create_invite_code_request: CreateInviteCodeRequest,
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
@@ -79,7 +81,7 @@ class InviteCodeController:
         status_code=200
     )
     @public_rate_limit(requests=20, period=60)  # Public validation endpoint
-    async def validate_invite_code(self, request: Request, validate_invite_code_request: ValidateInviteCodeRequest):
+    async def validate_invite_code(self, request: Request, response: Response, validate_invite_code_request: ValidateInviteCodeRequest):
         """
         Validate an invite code
         
@@ -140,7 +142,7 @@ class InviteCodeController:
         status_code=200
     )
     @public_rate_limit(requests=5, period=60)  # Critical: redemption should be limited
-    async def redeem_invite_code(self, request: Request, redeem_invite_code_request: ValidateInviteCodeRequest):
+    async def redeem_invite_code(self, request: Request, response: Response, redeem_invite_code_request: ValidateInviteCodeRequest):
         """
         Redeem an invite code (increment usage count).
         
@@ -203,6 +205,7 @@ class InviteCodeController:
     async def get_my_invite_codes(
         self,
         request: Request,
+        response: Response,
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
@@ -239,6 +242,7 @@ class InviteCodeController:
         self,
         invite_code_id: str,
         request: Request,
+        response: Response,
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """

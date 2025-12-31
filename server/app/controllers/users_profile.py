@@ -1,8 +1,8 @@
 from typing import List
-import json
 
 from fastapi import APIRouter, HTTPException, Query, Depends, BackgroundTasks, Request
 from fastapi_restful.cbv import cbv
+from starlette.responses import Response
 
 from app.core.logging import logger
 from app.core.auth import get_current_user_id
@@ -37,6 +37,7 @@ class UsersProfileController:
     async def get_chat_id_by_username(
         self,
         request: Request,
+        response: Response,
         telegram_username: str = Query(..., description="Telegram username"),
     ):
         """
@@ -78,6 +79,7 @@ class UsersProfileController:
         self,
         user_data: RequestUserOnboarding,
         request: Request,
+        response: Response,
         background_tasks: BackgroundTasks,
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
@@ -140,6 +142,7 @@ class UsersProfileController:
     async def has_onboarding_completed(
         self,
         request: Request,
+        response: Response,
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
@@ -157,6 +160,7 @@ class UsersProfileController:
     async def get_user_profile(
         self,
         request: Request,
+        response: Response,
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
@@ -185,6 +189,7 @@ class UsersProfileController:
     async def get_invited_users(
         self,
         request: Request,
+        response: Response,
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
@@ -221,6 +226,7 @@ class UsersProfileController:
     async def count_invited_users(
         self,
         request: Request,
+        response: Response,
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
         """
@@ -254,6 +260,7 @@ class UsersProfileController:
         self,
         update_data: PartialUserProfileUpdate,
         request: Request,
+        response: Response,
         background_tasks: BackgroundTasks,
         authenticated_user_id: str = Depends(get_current_user_id)
     ):
@@ -350,6 +357,7 @@ class UsersProfileController:
         self,
         update_telegram_chat_id_request: UpdateTelegramChatIdRequest,
         request: Request,
+        response: Response,
         _: None = Depends(verify_bot_signature),
     ):
         """
@@ -361,22 +369,8 @@ class UsersProfileController:
         Note: This endpoint requires HMAC signature verification via X-Bot-Signature header.
         The bot must sign the request body with BOT_SECRET_KEY using HMAC-SHA256.
         """
-        # Parse request body (signature already verified by dependency)
-        # Body is stored in request.state by verify_bot_signature dependency
-        try:
-            body = getattr(update_telegram_chat_id_request.state, 'body', None)
-            if not body:
-                raise HTTPException(status_code=400, detail="Request body not found")
-            body_data = json.loads(body.decode('utf-8'))
-            
-            # Validate with Pydantic model
-            update_request = UpdateTelegramChatIdRequest(**update_telegram_chat_id_request.model_dump())
-        except json.JSONDecodeError as e:
-            logger.warning(f"Invalid JSON in request body: {e}")
-            raise HTTPException(status_code=400, detail="Invalid JSON in request body")
-        except Exception as e:
-            logger.error(f"Error parsing request body: {e}")
-            raise HTTPException(status_code=400, detail=f"Invalid request data: {e}")
+        # FastAPI already parsed and validated the request body into update_telegram_chat_id_request
+        update_request = update_telegram_chat_id_request
         
         logger.info(f"Updating telegram chat_id for username: {update_request.telegram_username}, chat_id: {update_request.chat_id}")
         
