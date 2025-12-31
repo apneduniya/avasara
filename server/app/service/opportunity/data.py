@@ -1,4 +1,7 @@
 from typing import List, Optional, Dict, Set, Tuple
+import asyncio
+from collections import defaultdict
+import math
 
 from app.schemas.opportunity import OpportunitySchema
 from app.models.core.pageable import PageRequestSchema, PageResponseSchema
@@ -8,6 +11,7 @@ from app.core.logging import logger
 from app.utils.currency_converter import CurrencyConverter
 from app.utils.currency_formatter import CurrencyFormatter
 from app.service.opportunity.ranker import OpportunityRanker
+from app.config.settings import config
 
 
 class OpportunityService:
@@ -195,10 +199,24 @@ class OpportunityService:
             )
         
         try:
+            ranking_limit = config.FOR_YOU_RANKING_LIMIT
+            
+            ranking_pageable = PageRequestSchema(
+                page=1,
+                size=ranking_limit,
+                sort=pageable.sort,
+                direction=pageable.direction
+            )
+            
+            logger.debug(
+                f"Fetching up to {ranking_limit} opportunities for ranking "
+                f"(will paginate after ranking to page {pageable.page}, size {pageable.size})"
+            )
+            
             if deadline or expired or type_category:
                 opportunities, total_count = await self.opportunity_repository.get_opportunities_by_skills_and_deadline(
                     user_skills,
-                    pageable,
+                    ranking_pageable,
                     deadline,
                     expired,
                     type_category,
@@ -206,10 +224,12 @@ class OpportunityService:
             else:
                 opportunities, total_count = await self.opportunity_repository.get_opportunities_by_skills(
                     user_skills,
-                    pageable,
+                    ranking_pageable,
                     expired,
                     type_category,
                 )
+            
+            ranked_total_count = min(total_count, ranking_limit)
             
             opportunities_schema_list = []
             for opportunity in opportunities:
@@ -241,64 +261,86 @@ class OpportunityService:
                     logger.warning(f"OpportunityService: Error converting opportunity {opportunity.id} to schema: {e}")
                     continue
             
-            total_pages = (total_count + pageable.size - 1) // pageable.size
-            logger.info(f"OpportunityService: Found {len(opportunities_schema_list)} opportunities matching user skills out of {total_count} total")
+            logger.info(
+                f"OpportunityService: Found {len(opportunities_schema_list)} opportunities matching user skills "
+                f"(total available: {total_count}, ranking limit: {ranking_limit})"
+            )
             
-            # Fetch user feedback patterns if user_id is provided
             user_feedback_patterns = None
+            interactions = {}
+            
             if user_id:
+                opportunity_ids = [str(opp.id) for opp in opportunities_schema_list]
+                
                 try:
-                    user_feedback_patterns = await self._extract_user_feedback_patterns(user_id, opportunities_schema_list)
-                    if user_feedback_patterns:
+                    feedback_task = self._extract_user_feedback_patterns(user_id, opportunities_schema_list)
+                    interactions_task = self.interaction_repository.get_user_interactions_for_opportunities(
+                        user_id, opportunity_ids
+                    )
+                    
+                    user_feedback_patterns, interactions = await asyncio.gather(
+                        feedback_task,
+                        interactions_task,
+                        return_exceptions=True
+                    )
+                    
+                    if isinstance(user_feedback_patterns, Exception):
+                        logger.warning(f"Error extracting user feedback patterns: {user_feedback_patterns}, continuing without feedback")
+                        user_feedback_patterns = None
+                    elif user_feedback_patterns:
                         logger.info(
                             f"Extracted feedback patterns - types: {len(user_feedback_patterns.get('disliked_types', set()))}, "
                             f"platforms: {len(user_feedback_patterns.get('disliked_platforms', set()))}, "
                             f"reward_ranges: {len(user_feedback_patterns.get('disliked_reward_ranges', []))}, "
                             f"skills: {len(user_feedback_patterns.get('disliked_skills', set()))}"
                         )
+                    
+                    if isinstance(interactions, Exception):
+                        logger.warning(f"Error fetching user interactions: {interactions}, continuing without interaction state")
+                        interactions = {}
+                    else:
+                        for opp in opportunities_schema_list:
+                            interaction = interactions.get(str(opp.id))
+                            if interaction:
+                                opp.user_interaction = interaction.interaction_type  # 'like' or 'dislike'
+                                if interaction.interaction_type == 'dislike':
+                                    opp.user_dislike_reason = interaction.dislike_reason
+                            else:
+                                opp.user_interaction = None
                 except Exception as e:
-                    logger.warning(f"Error extracting user feedback patterns: {e}, continuing without feedback")
+                    logger.warning(f"Error in parallel fetch operations: {e}, continuing without feedback/interactions")
             
-            # Rank opportunities by relevance (before currency conversion for accurate reward scoring)
-            logger.info("Applying personalization ranking algorithm")
+            logger.info(
+                f"Applying personalization ranking algorithm to {len(opportunities_schema_list)} opportunities"
+            )
             opportunities_schema_list = self.ranker.rank_opportunities(
                 opportunities_schema_list,
                 user_skills,
                 user_feedback_patterns
             )
-            logger.info(f"Ranking complete - opportunities sorted by relevance")
+            logger.info(f"Ranking complete - {len(opportunities_schema_list)} opportunities sorted by relevance")
             
-            # Fetch user interactions if user_id is provided
-            if user_id:
-                try:
-                    opportunity_ids = [str(opp.id) for opp in opportunities_schema_list]
-                    interactions = await self.interaction_repository.get_user_interactions_for_opportunities(
-                        user_id,
-                        opportunity_ids
-                    )
-                    
-                    # Add interaction state to each opportunity
-                    for opp in opportunities_schema_list:
-                        interaction = interactions.get(str(opp.id))
-                        if interaction:
-                            opp.user_interaction = interaction.interaction_type  # 'like' or 'dislike'
-                            if interaction.interaction_type == 'dislike':
-                                opp.user_dislike_reason = interaction.dislike_reason
-                        else:
-                            opp.user_interaction = None
-                except Exception as e:
-                    logger.warning(f"Error fetching user interactions: {e}, continuing without interaction state")
-            
-            # Convert and format currency amounts
             opportunities_schema_list = await self._convert_and_format_opportunities(
                 opportunities_schema_list, 
                 preferred_currency
             )
             
+            page = pageable.page or 1
+            size = pageable.size or 25
+            offset = (page - 1) * size
+            
+            paginated_opportunities = opportunities_schema_list[offset:offset + size]
+            total_pages = math.ceil(ranked_total_count / size) if ranked_total_count > 0 else 0
+            
+            logger.info(
+                f"Paginated ranked results: page {page}, showing {len(paginated_opportunities)} of "
+                f"{ranked_total_count} ranked opportunities (total available: {total_count})"
+            )
+            
             return PageResponseSchema[OpportunitySchema](
-                data=opportunities_schema_list,
-                total_count=total_count,
-                page_size=pageable.size,
+                data=paginated_opportunities,
+                total_count=ranked_total_count,  # Use ranked count for pagination
+                page_size=size,
                 total_pages=total_pages
             )
                 
@@ -313,6 +355,9 @@ class OpportunityService:
     ) -> List[OpportunitySchema]:
         """
         Convert reward amounts to target currency and format display string.
+        
+        Optimized version that batches currency conversions by grouping opportunities
+        by source currency and fetching exchange rates once per unique currency pair.
         
         Args:
             opportunities: List of opportunity schemas
@@ -332,38 +377,107 @@ class OpportunityService:
         
         logger.debug(f"Converting {len(opportunities)} opportunities to {target_currency.upper()}")
         
+        # Group opportunities by source currency for batch processing
+        opportunities_by_currency: Dict[str, List[OpportunitySchema]] = defaultdict(list)
+        opportunities_without_reward = []
+        
         for opp in opportunities:
             if opp.reward_amount and opp.currency:
-                try:
-                    # Convert amount
-                    converted_amount = await converter.convert(
-                        opp.reward_amount, 
-                        opp.currency, 
-                        target_currency
-                    )
-                    
-                    # Format display string
-                    opp.formatted_reward_amount = formatter.format_with_conversion(
-                        opp.reward_amount,
-                        opp.currency,
-                        converted_amount,
-                        target_currency
-                    )
-                    
-                    logger.debug(f"Formatted opportunity '{opp.title[:30]}...': {opp.formatted_reward_amount}")
-                    
-                except Exception as e:
-                    logger.warning(f"Currency conversion failed for opportunity '{opp.title}': {e}")
-                    # Fallback to original format
+                source_currency = opp.currency.lower().strip()
+                opportunities_by_currency[source_currency].append(opp)
+            else:
+                opportunities_without_reward.append(opp)
+                opp.formatted_reward_amount = None
+        
+        # Pre-fetch exchange rates for all unique source currencies in parallel
+        # This ensures we only make one API call per unique currency (if cache miss)
+        exchange_rate_tasks = {}
+        for source_currency in opportunities_by_currency.keys():
+            if source_currency != target_currency:
+                exchange_rate_tasks[source_currency] = converter.get_exchange_rate(
+                    source_currency, target_currency
+                )
+        
+        # Fetch all exchange rates in parallel
+        exchange_rates = {}
+        if exchange_rate_tasks:
+            try:
+                rate_results = await asyncio.gather(*exchange_rate_tasks.values(), return_exceptions=True)
+                for source_currency, rate_result in zip(exchange_rate_tasks.keys(), rate_results):
+                    if isinstance(rate_result, Exception):
+                        logger.warning(f"Failed to fetch exchange rate for {source_currency}: {rate_result}")
+                        exchange_rates[source_currency] = None
+                    else:
+                        exchange_rates[source_currency] = rate_result
+            except Exception as e:
+                logger.warning(f"Error fetching exchange rates: {e}")
+        
+        # Convert and format all opportunities (now using cached/pre-fetched rates)
+        conversion_tasks = []
+        for source_currency, opps in opportunities_by_currency.items():
+            if source_currency == target_currency:
+                # Same currency - no conversion needed
+                for opp in opps:
                     opp.formatted_reward_amount = formatter.format_amount(
-                        opp.reward_amount, 
-                        opp.currency
+                        opp.reward_amount, opp.currency
                     )
             else:
-                opp.formatted_reward_amount = None
+                rate = exchange_rates.get(source_currency)
+                if rate is None:
+                    # Fallback: try individual conversion
+                    for opp in opps:
+                        conversion_tasks.append(self._convert_single_opportunity(
+                            opp, converter, formatter, target_currency
+                        ))
+                else:
+                    # Batch convert using pre-fetched rate
+                    for opp in opps:
+                        try:
+                            converted_amount = opp.reward_amount * rate
+                            opp.formatted_reward_amount = formatter.format_with_conversion(
+                                opp.reward_amount,
+                                opp.currency,
+                                converted_amount,
+                                target_currency
+                            )
+                        except Exception as e:
+                            logger.warning(f"Currency conversion failed for opportunity '{opp.title}': {e}")
+                            opp.formatted_reward_amount = formatter.format_amount(
+                                opp.reward_amount, opp.currency
+                            )
+        
+        # Execute any fallback conversions in parallel
+        if conversion_tasks:
+            await asyncio.gather(*conversion_tasks, return_exceptions=True)
         
         logger.info(f"Successfully converted and formatted {len(opportunities)} opportunities")
         return opportunities
+    
+    async def _convert_single_opportunity(
+        self,
+        opp: OpportunitySchema,
+        converter: CurrencyConverter,
+        formatter: CurrencyFormatter,
+        target_currency: str
+    ) -> None:
+        """Helper method to convert a single opportunity (fallback)."""
+        try:
+            converted_amount = await converter.convert(
+                opp.reward_amount,
+                opp.currency,
+                target_currency
+            )
+            opp.formatted_reward_amount = formatter.format_with_conversion(
+                opp.reward_amount,
+                opp.currency,
+                converted_amount,
+                target_currency
+            )
+        except Exception as e:
+            logger.warning(f"Currency conversion failed for opportunity '{opp.title}': {e}")
+            opp.formatted_reward_amount = formatter.format_amount(
+                opp.reward_amount, opp.currency
+            )
     
     async def _extract_user_feedback_patterns(
         self,

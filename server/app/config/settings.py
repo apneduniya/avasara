@@ -104,7 +104,10 @@ class Config(BaseSettings):
     REDIS_DEFAULT_VERSION: str = "v1"
     
     # Cache-specific TTLs (optional overrides)
-    REDIS_FOR_YOU_TTL: int = 60 * 10  # 10 minutes
+    REDIS_FOR_YOU_TTL: int = 60 * 60 * 24  # 24 hours - opportunities don't change frequently, longer cache prevents slow loads for returning users
+    
+    # Ranking Configuration
+    FOR_YOU_RANKING_LIMIT: int = 1000  # Maximum number of opportunities to rank before pagination (improves performance)
     REDIS_STATS_TTL: int = 60 * 60 * 2  # 2 hours
     REDIS_USER_PROFILE_TTL: int = 60 * 60  # 1 hour
 

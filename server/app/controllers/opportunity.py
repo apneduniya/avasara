@@ -16,7 +16,7 @@ from app.config.settings import config
 from app.models.core.pageable import PageRequestSchema, PageResponseSchema
 from app.service.opportunity.data import OpportunityService
 from app.service.opportunity.cache import ForYouCacheService
-from app.service.opportunity.recompute import RecomputeForYouService
+from app.service.opportunity.refresh import ForYouCacheRefreshService
 from app.service.users.profile import UsersProfileService, UserProfileNotFoundError
 from app.repository.user_opportunity_interaction import UserOpportunityInteractionRepository
 from app.types.base import BackendAPIResponse
@@ -33,7 +33,7 @@ class OpportunityController:
         self.opportunity_service = OpportunityService()
         self.users_profile_service = UsersProfileService()
         self.cache_service = ForYouCacheService()
-        self.recompute_service = RecomputeForYouService()
+        self.cache_refresh_service = ForYouCacheRefreshService()
         self.interaction_repository = UserOpportunityInteractionRepository()
 
     @opportunity_router.get("/", response_model=BackendAPIResponse[PageResponseSchema[OpportunitySchema]])
@@ -140,12 +140,21 @@ class OpportunityController:
         logger.debug(f"Pagination - page: {pageable.page}, size: {pageable.size}")
         
         try:
-            # 1. Check Redis cache first (non-blocking, <50ms)
             cached = await self.cache_service.get_cached(authenticated_user_id)
+            
             if cached:
                 logger.info(f"Cache hit for user {authenticated_user_id}, returning {len(cached.data)} opportunities")
                 
-                # Track metrics
+                await self.cache_refresh_service.trigger_refresh_if_needed(
+                    authenticated_user_id,
+                    background_tasks,
+                    pageable,
+                    deadline,
+                    expired,
+                    type,
+                    cached_data=cached
+                )
+                
                 if config.METRICS_ENABLED:
                     has_filters = bool(deadline or expired or type)
                     track_opportunities_fetched("/opportunities/for-you", has_filters)
@@ -156,78 +165,57 @@ class OpportunityController:
                     data=cached
                 )
             
-            # 2. Cache miss - for page 1 with no filters, do quick synchronous recompute to avoid empty feed
-            # This ensures first load always has data (acceptable to block once for better UX)
-            is_first_page_no_filters = (
-                (pageable.page or 1) == 1 and 
-                not deadline and 
-                not expired and 
-                not type
+            logger.info(
+                f"Cache miss for user {authenticated_user_id}, doing quick synchronous recompute"
             )
             
-            if is_first_page_no_filters:
-                logger.info(
-                    f"Cache miss for user {authenticated_user_id} on first page (no filters), "
-                    f"doing quick synchronous recompute to avoid empty feed"
+            try:
+                await self.cache_refresh_service.recompute_service.recompute_for_user(
+                    authenticated_user_id,
+                    pageable,
+                    deadline,
+                    expired,
+                    type
                 )
-                try:
-                    # Quick synchronous recompute for first page only (acceptable trade-off)
-                    # This blocks on Postgres but only happens once per user after cache expires
-                    await self.recompute_service.recompute_for_user(
-                        authenticated_user_id,
-                        pageable,
-                        deadline,
-                        expired,
-                        type
+                
+                cached = await self.cache_service.get_cached(authenticated_user_id)
+                if cached:
+                    logger.info(
+                        f"Synchronous recompute complete for user {authenticated_user_id}, "
+                        f"returning {len(cached.data)} opportunities"
                     )
                     
-                    # Get the freshly cached data
-                    cached = await self.cache_service.get_cached(authenticated_user_id)
-                    if cached:
-                        logger.info(
-                            f"Synchronous recompute complete for user {authenticated_user_id}, "
-                            f"returning {len(cached.data)} opportunities"
-                        )
-                        # Also trigger background refresh to keep cache fresh
-                        background_tasks.add_task(
-                            self.recompute_service.recompute_for_user,
-                            authenticated_user_id,
-                            pageable,
-                            deadline,
-                            expired,
-                            type
-                        )
-                        return BackendAPIResponse[PageResponseSchema[OpportunitySchema]](
-                            success=True,
-                            message="Personalized opportunities fetched successfully",
-                            data=cached
-                        )
-                except Exception as e:
-                    logger.warning(
-                        f"Synchronous recompute failed for user {authenticated_user_id}: {e}. "
-                        f"Falling back to background recompute",
-                        exc_info=False
+                    if config.METRICS_ENABLED:
+                        has_filters = bool(deadline or expired or type)
+                        track_opportunities_fetched("/opportunities/for-you", has_filters)
+                    
+                    return BackendAPIResponse[PageResponseSchema[OpportunitySchema]](
+                        success=True,
+                        message="Personalized opportunities fetched successfully",
+                        data=cached
                     )
-                    # Fall through to background recompute
+            except Exception as e:
+                logger.warning(
+                    f"Synchronous recompute failed for user {authenticated_user_id}: {e}. "
+                    f"Returning empty state as fallback",
+                    exc_info=False
+                )
             
-            # 3. For filtered requests or if sync recompute failed, trigger background recompute
-            logger.info(f"Triggering background recompute for user {authenticated_user_id}")
+            logger.warning(
+                f"Unable to compute opportunities for user {authenticated_user_id}, "
+                f"returning empty state. Background refresh will retry."
+            )
             
-            # Track background task
-            if config.METRICS_ENABLED:
-                track_background_task("recompute", "started")
-            
-            background_tasks.add_task(
-                self.recompute_service.recompute_for_user,
+            await self.cache_refresh_service.trigger_refresh_if_needed(
                 authenticated_user_id,
+                background_tasks,
                 pageable,
                 deadline,
                 expired,
-                type
+                type,
+                cached_data=None
             )
             
-            # 4. Return empty/loading state for filtered requests or failed sync recompute
-            logger.debug(f"Returning empty state for user {authenticated_user_id} while background recompute runs")
             return BackendAPIResponse[PageResponseSchema[OpportunitySchema]](
                 success=True,
                 message="Loading personalized opportunities...",
@@ -332,11 +320,11 @@ class OpportunityController:
                     track_opportunity_interaction(opportunity_id, authenticated_user_id, "like")
                     track_background_task("recompute", "started")
                 
-                # Trigger background recompute
+                # Trigger background recompute (force refresh due to user action)
                 logger.info(f"Triggering background recompute for user {authenticated_user_id} after like")
-                background_tasks.add_task(
-                    self.recompute_service.recompute_for_user,
-                    authenticated_user_id
+                self.cache_refresh_service.trigger_force_refresh(
+                    authenticated_user_id,
+                    background_tasks
                 )
                 
                 return BackendAPIResponse(
@@ -404,11 +392,11 @@ class OpportunityController:
                     track_opportunity_interaction(opportunity_id, authenticated_user_id, "dislike")
                     track_background_task("recompute", "started")
                 
-                # Trigger background recompute
+                # Trigger background recompute (force refresh due to user action)
                 logger.info(f"Triggering background recompute for user {authenticated_user_id} after dislike")
-                background_tasks.add_task(
-                    self.recompute_service.recompute_for_user,
-                    authenticated_user_id
+                self.cache_refresh_service.trigger_force_refresh(
+                    authenticated_user_id,
+                    background_tasks
                 )
                 
                 return BackendAPIResponse(
