@@ -64,6 +64,12 @@ services:
       # Metrics Configuration
       METRICS_ENABLED: ${METRICS_ENABLED:-true}
 
+      # Location Filter Configuration
+      GEOAPIFY_API_KEY: ${GEOAPIFY_API_KEY:-}
+      LOCATION_FILTER_MAX_DISTANCE_KM: ${LOCATION_FILTER_MAX_DISTANCE_KM:-50.0}
+      LOCATION_FILTER_ENABLED: ${LOCATION_FILTER_ENABLED:-true}
+      LOCATION_GEOCODE_CACHE_TTL: ${LOCATION_GEOCODE_CACHE_TTL:-604800}
+
       # Logging Configuration
       LOG_FORMAT: ${LOG_FORMAT:-text} # "json" or "text"
 
