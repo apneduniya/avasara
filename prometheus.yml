@@ -1,0 +1,28 @@
+# Prometheus configuration for scraping metrics
+global:
+  scrape_interval: 15s      # Scrape targets every 15 seconds
+  evaluation_interval: 15s   # Evaluate rules every 15 seconds
+  external_labels:
+    monitor: 'avasara-monitor'
+    environment: 'development'
+
+# Scrape configurations
+scrape_configs:
+  # Scrape Traefik metrics
+  - job_name: 'traefik'
+    static_configs:
+      - targets: ['traefik:9090']  # Traefik metrics endpoint
+        labels:
+          service: 'traefik'
+          instance: 'traefik-proxy'
+
+  # Scrape FastAPI Server metrics
+  - job_name: 'avasara-server'
+    static_configs:
+      - targets: ['server:8000']  # FastAPI server metrics endpoint
+        labels:
+          service: 'avasara-server'
+          instance: 'fastapi-app'
+    metrics_path: '/metrics'  # Path to metrics endpoint
+    scrape_interval: 15s
+

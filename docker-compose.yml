@@ -13,7 +13,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       FRONTEND_URL: ${FRONTEND_URL}
       PLATFORM_URL: ${PLATFORM_URL:-http://localhost:3000}
-      
+
       # Database Configuration
       DATABASE_URL: ${DATABASE_URL}
       ASYNC_DATABASE_URL: ${ASYNC_DATABASE_URL}
@@ -22,10 +22,10 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-avasara}
       POSTGRES_HOST: ${POSTGRES_HOST:-localhost}
       POSTGRES_PORT: ${POSTGRES_PORT:-5432}
-      
+
       # Redis Configuration
       REDIS_URL: ${REDIS_URL}
-      
+
       # RabbitMQ Configuration
       RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
       RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
@@ -35,40 +35,40 @@ services:
       RABBITMQ_URL: ${RABBITMQ_URL}
       RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
       RABBITMQ_EXCHANGE_TYPE: ${RABBITMQ_EXCHANGE_TYPE:-direct}
-      
+
       # Scheduler Configuration
       WORKER_ID: ${WORKER_ID:-0}
       APSCHEDULER_ENABLED: ${APSCHEDULER_ENABLED:-true}
       APSCHEDULER_WORKER_ID: ${APSCHEDULER_WORKER_ID:-0}
       APSCHEDULER_RUN_ON_STARTUP: ${APSCHEDULER_RUN_ON_STARTUP:-false}
-      
+
       # Sentry Configuration
       SENTRY_ENABLED: ${SENTRY_ENABLED:-false}
       SENTRY_DSN: ${SENTRY_DSN:-}
-      
+
       # LLM API Keys
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       GOOGLE_API_KEY: ${GOOGLE_API_KEY}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
-      
+
       # Scraping Configuration
       SCRAPE_DO_TOKEN: ${SCRAPE_DO_TOKEN}
       SCRAPINGANT_API_KEY: ${SCRAPINGANT_API_KEY}
-      
+
       # Telegram Bot Configuration (for notifications)
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
-      BOT_SECRET_KEY: ${BOT_SECRET_KEY:-}  # Shared secret for HMAC signature verification
-      
+      BOT_SECRET_KEY: ${BOT_SECRET_KEY:-} # Shared secret for HMAC signature verification
+
       # Rate Limiting Configuration
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
-      RATE_LIMIT_STORAGE_URL: ${RATE_LIMIT_STORAGE_URL:-}  # Optional: Redis URL for distributed rate limiting
-      
+      RATE_LIMIT_STORAGE_URL: ${RATE_LIMIT_STORAGE_URL:-} # Optional: Redis URL for distributed rate limiting
+
       # Metrics Configuration
       METRICS_ENABLED: ${METRICS_ENABLED:-true}
-      
+
       # Logging Configuration
-      LOG_FORMAT: ${LOG_FORMAT:-text}  # "json" or "text"
-      
+      LOG_FORMAT: ${LOG_FORMAT:-text} # "json" or "text"
+
       # Permission fix
       HOST_UID: ${UID:-1000}
       HOST_GID: ${GID:-1000}
@@ -79,6 +79,11 @@ services:
       - ./shared:/shared:ro
       - server-logs:/app/logs
     restart: unless-stopped
+    networks:
+      - monitoring
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.server.rule=Host(`api.useavasara.com`)"
 
   # Telegram Bot
   telegram-bot:
@@ -90,26 +95,26 @@ services:
       # Application Configuration
       ENVIRONMENT: ${ENVIRONMENT:-development}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      
+
       # Telegram Bot Configuration
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
-      BOT_SECRET_KEY: ${BOT_SECRET_KEY:-}  # Shared secret for HMAC signature verification
-      TELEGRAM_BOT_TIMEOUT: ${TELEGRAM_BOT_TIMEOUT:-60}  # Request timeout in seconds
-      TELEGRAM_BOT_CONNECT_TIMEOUT: ${TELEGRAM_BOT_CONNECT_TIMEOUT:-30}  # Connection timeout in seconds
-      
+      BOT_SECRET_KEY: ${BOT_SECRET_KEY:-} # Shared secret for HMAC signature verification
+      TELEGRAM_BOT_TIMEOUT: ${TELEGRAM_BOT_TIMEOUT:-60} # Request timeout in seconds
+      TELEGRAM_BOT_CONNECT_TIMEOUT: ${TELEGRAM_BOT_CONNECT_TIMEOUT:-30} # Connection timeout in seconds
+
       # Logging Configuration
-      LOG_FORMAT: ${LOG_FORMAT:-text}  # "json" or "text"
-      
+      LOG_FORMAT: ${LOG_FORMAT:-text} # "json" or "text"
+
       # Server Configuration
       API_URL: ${API_URL:-http://localhost:8000/}
-      
+
       # Frontend Configuration
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
-      
+
       # RabbitMQ Configuration
       # Use either RABBITMQ_URL OR individual RABBITMQ_* variables
       RABBITMQ_URL: ${RABBITMQ_URL}
-      
+
       # Alternative: Individual RabbitMQ settings (used if RABBITMQ_URL not set)
       RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
       RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
@@ -128,8 +133,97 @@ services:
       - ./shared:/shared:ro
       - telegram-bot-logs:/app/logs
     restart: unless-stopped
+    networks:
+      - monitoring
+  
+  traefik:
+    image: traefik:v3.6
+    ports:
+      - 8008:80
+      - 8443:443  # HTTPS port
+      - 8081:8080
+      - 9090:9090 # for metrics
+    volumes:
+      - "./traefik.toml:/etc/traefik/traefik.toml"
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+      - "./traefik-public-certificates:/certificates"
+    networks:
+      - monitoring
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dashboard.rule=Host(`traefik.useavasara.com`) && PathPrefix(`/`)"
+      - "traefik.http.routers.dashboard.tls=true"
+      - "traefik.http.routers.dashboard.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.dashboard.service=api@internal"
+      - "traefik.http.routers.dashboard.middlewares=auth"
+      - "traefik.http.middlewares.auth.basicauth.users=${TRAEFIK_DASHBOARD_AUTH_USERS}"
+
+  # Prometheus - Metrics collection and storage
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: avasara-prometheus
+    ports:
+      - "9091:9090"  # Prometheus UI (mapped to 9091 to avoid conflict with Traefik metrics port)
+    volumes:
+      - "./prometheus.yml:/etc/prometheus/prometheus.yml:ro"
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+      - '--storage.tsdb.retention.time=7d'  # Keep metrics for 7 days (reduced for 2GB RAM server)
+      - '--storage.tsdb.retention.size=1GB'  # Limit storage size
+    deploy:
+      resources:
+        limits:
+          memory: 400M
+          cpus: '0.5'
+        reservations:
+          memory: 200M
+          cpus: '0.25'
+    restart: unless-stopped
+    networks:
+      - monitoring
+
+  # Grafana - Metrics visualization dashboard
+  grafana:
+    image: grafana/grafana:latest
+    container_name: avasara-grafana
+    ports:
+      - "3001:3000"  # Grafana UI (mapped to 3001 to avoid conflict with Next.js on 3000)
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=${GRAFANA_ALLOW_SIGN_UP:-false}
+      - GF_DATABASE_MAX_IDLE_CONN=2  # Reduce DB connections to save memory
+      - GF_DATABASE_MAX_OPEN_CONN=5
+      - GF_SERVER_ENABLE_GZIP=true  # Enable compression
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro  # For datasource and dashboard provisioning
+      - ./grafana/dashboards:/etc/grafana/provisioning/dashboards:ro  # Dashboard JSON files
+    deploy:
+      resources:
+        limits:
+          memory: 150M
+          cpus: '0.3'
+        reservations:
+          memory: 100M
+          cpus: '0.1'
+    restart: unless-stopped
+    networks:
+      - monitoring
+    depends_on:
+      - prometheus
 
 volumes:
   server-logs:
   telegram-bot-logs:
-    
+  prometheus-data:
+  grafana-data:
+  traefik-public-certificates:
+
+networks:
+  monitoring:
+    driver: bridge
