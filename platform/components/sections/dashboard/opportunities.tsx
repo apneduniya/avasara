@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { useOpportunitiesForYou } from "@/hooks/use-opportunities";
+import { useOpportunitiesForYou, useOpportunities } from "@/hooks/use-opportunities";
 import Loading from "@/components/common/loading";
 import OpportunityCard from "@/components/common/cards/opportunity";
 import { OpportunityTypeFilter } from "@/types/opportunities";
@@ -22,13 +22,28 @@ export default function DashboardOpportunities({
 }: DashboardOpportunitiesProps) {
   const { userId, isLoading: isAuthLoading } = useAuth();
   const [currentPage, setCurrentPage] = useState(1);
+  
+  // Use non-personalized endpoint for category pages (when type is specified)
+  // Use personalized endpoint for "for-you" page (when type is not specified)
+  const usePersonalized = !type && !!userId;
+  
+  const personalizedData = useOpportunitiesForYou(
+    userId || "", 
+    { page: currentPage },
+    usePersonalized
+  );
+  const allData = useOpportunities(
+    { page: currentPage, type },
+    !usePersonalized
+  );
+  
   const {
     opportunities,
     pagination,
     isLoading: isOpportunitiesLoading,
     error,
     hasNextPage,
-  } = useOpportunitiesForYou(userId!, { type, page: currentPage });
+  } = usePersonalized ? personalizedData : allData;
 
   const sessionStartRef = useRef<number>(Date.now());
   const opportunitiesViewedRef = useRef<Set<string>>(new Set());
@@ -81,11 +96,11 @@ export default function DashboardOpportunities({
     };
   }, [type]);
 
-  if (isAuthLoading || isOpportunitiesLoading)
+  if ((usePersonalized && isAuthLoading) || isOpportunitiesLoading)
     return (
       <div className="flex-1 flex items-center justify-center max-h-dvh">
         <Loading
-          description="Finding personalized opportunities just for you"
+          description={usePersonalized ? "Finding personalized opportunities just for you" : `Mining ${type || "all"} opportunities from the internet`}
           className="!relative"
         />
       </div>

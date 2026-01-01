@@ -53,6 +53,10 @@ class OpportunityController:
             default=False,
             description="If true, return only expired opportunities. By default only live (non-expired) opportunities are returned.",
         ),
+        type: t.Optional[str] = Query(
+            default=None,
+            description="Filter by opportunity category: 'bounties' (freelance), 'projects' (job, internship, fellowship), 'grants' (grant, scholarship), or 'events' (events)",
+        ),
         authenticated_user_id: t.Optional[str] = Depends(get_current_user_id),
     ):
         """
@@ -63,7 +67,7 @@ class OpportunityController:
         logger.info(
             f"Fetching opportunities - page: {pageable.page}, size: {pageable.size}, "
             f"sort: {pageable.sort}, direction: {pageable.direction}, deadline: {deadline}, "
-            f"expired: {expired}"
+            f"expired: {expired}, type: {type}"
         )
         
         # Determine preferred currency
@@ -75,13 +79,14 @@ class OpportunityController:
         try:
             logger.debug(
                 f"Calling opportunity service with pageable parameters, currency {preferred_currency}, "
-                f"deadline filter: {deadline}, expired: {expired}"
+                f"deadline filter: {deadline}, expired: {expired}, type: {type}"
             )
             data = await self.opportunity_service.get_paged_opportunities(
                 pageable,
                 preferred_currency,
                 deadline,
                 expired,
+                type_category=type,
                 user_id=authenticated_user_id,
             )
             logger.info(f"Successfully fetched {data.total_count} total opportunities, returning {len(data.data)} items for page {pageable.page}")
@@ -89,7 +94,7 @@ class OpportunityController:
 
             # Track metrics
             if config.METRICS_ENABLED:
-                has_filters = bool(deadline or expired)
+                has_filters = bool(deadline or expired or type)
                 track_opportunities_fetched("/opportunities", has_filters)
 
             return BackendAPIResponse[PageResponseSchema[OpportunitySchema]](

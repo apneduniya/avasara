@@ -46,5 +46,9 @@ export type OpportunityTypeFilter =
 
 export interface OpportunitiesForYouParams extends IPaginationParams {
   deadline?: OpportunityDeadlineFilter;
+}
+
+export interface OpportunitiesParams extends IPaginationParams {
+  deadline?: OpportunityDeadlineFilter;
   type?: OpportunityTypeFilter;
 }

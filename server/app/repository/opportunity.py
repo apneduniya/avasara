@@ -496,6 +496,84 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
                 )
                 raise
 
+    async def get_paged_items_with_filters(
+        self,
+        pageable,
+        deadline_keyword: Optional[Literal['day', 'week', 'month', 'year']] = None,
+        expired: bool = False,
+        type_category: Optional[str] = None,
+    ) -> Tuple[List[OpportunityOrm], int]:
+        """
+        Retrieve a paginated list of opportunities with optional filters (deadline, expired, type).
+        
+        This method supports filtering by deadline window, expired status, and opportunity type category.
+        """
+        async with get_db_session() as session:
+            try:
+                conditions = []
+
+                # Base live/expired filter
+                now = datetime.datetime.now(datetime.timezone.utc)
+                if expired:
+                    conditions.append(OpportunityOrm.deadline < now)
+                    if deadline_keyword:
+                        logger.warning(
+                            "get_paged_items_with_filters: 'expired=True' used together with "
+                            "deadline filter; ignoring deadline filter as it only applies to "
+                            "upcoming windows."
+                        )
+                else:
+                    conditions.append(OpportunityOrm.deadline >= now)
+
+                    # Optional upcoming window for live opportunities
+                    deadline_range = get_deadline_range(deadline_keyword)
+                    if deadline_range:
+                        _, end = deadline_range
+                        conditions.append(OpportunityOrm.deadline <= end)
+
+                # Optional type category filter
+                opportunity_types = get_opportunity_types_for_category(type_category)
+                if opportunity_types:
+                    conditions.append(OpportunityOrm.opportunity_type.in_(opportunity_types))
+
+                # Base query and count
+                count_query = select(func.count()).select_from(OpportunityOrm)
+                if conditions:
+                    count_query = count_query.where(and_(*conditions))
+
+                total_count = (await session.execute(count_query)).scalar() or 0
+
+                opportunities: List[OpportunityOrm] = []
+                if total_count > 0:
+                    sort_column = getattr(OpportunityOrm, pageable.sort)
+
+                    query = (
+                        select(OpportunityOrm)
+                        .order_by(pageable.sql_sort(sort_column))
+                        .limit(pageable.size)
+                        .offset(pageable.offset)
+                    )
+
+                    if conditions:
+                        query = query.where(and_(*conditions))
+
+                    result = await session.execute(query)
+                    opportunities = result.scalars().all()
+
+                logger.debug(
+                    f"Found {len(opportunities)} opportunities with filters "
+                    f"(deadline: {deadline_keyword}, expired: {expired}, type: {type_category}) "
+                    f"out of {total_count} total"
+                )
+                return opportunities, total_count
+
+            except Exception as e:
+                logger.error(
+                    f"Error retrieving paged opportunities with filters: {e}",
+                    exc_info=True,
+                )
+                raise
+
     async def get_opportunities_by_skills_and_deadline(
         self,
         skills: List[str],

@@ -100,6 +100,7 @@ class OpportunityService:
         preferred_currency: str = "USD",
         deadline: Optional[str] = None,
         expired: bool = False,
+        type_category: Optional[str] = None,
         user_id: Optional[str] = None,
     ) -> PageResponseSchema[OpportunitySchema]:
         """
@@ -107,19 +108,20 @@ class OpportunityService:
         """
         logger.debug(
             f"OpportunityService: Getting paged opportunities - page: {pageable.page}, "
-            f"size: {pageable.size}, deadline filter: {deadline}, expired: {expired}"
+            f"size: {pageable.size}, deadline filter: {deadline}, expired: {expired}, type: {type_category}"
         )
         
         try:
-            # When a deadline filter or expired flag is provided, use the specialised repository method.
-            if deadline or expired:
-                opportunities, total_count = await self.opportunity_repository.get_paged_items_with_deadline(
+            # When any filter is provided, use the specialised repository method.
+            if deadline or expired or type_category:
+                opportunities, total_count = await self.opportunity_repository.get_paged_items_with_filters(
                     pageable,
                     deadline,
                     expired,
+                    type_category,
                 )
             else:
-                # Backwards-compatible behaviour: no deadline/expiry filtering
+                # Backwards-compatible behaviour: no filtering
                 opportunities, total_count = await self.opportunity_repository.get_paged_items(pageable, {})
             logger.debug(f"OpportunityService: Retrieved {len(opportunities)} opportunities out of {total_count} total")
             
@@ -176,6 +178,38 @@ class OpportunityService:
                             opp.user_interaction = None
                 except Exception as e:
                     logger.warning(f"Error fetching user interactions: {e}, continuing without interaction state")
+            
+            # Apply location filter if enabled and user_id is provided
+            if config.LOCATION_FILTER_ENABLED and user_id:
+                try:
+                    user_profile = await self.users_profile_service.get_user_profile(user_id)
+                    if user_profile and user_profile.city:
+                        location_filter = LocationFilter()
+                        user_location = f"{user_profile.city}"
+                        if user_profile.country:
+                            user_location += f", {user_profile.country}"
+                        
+                        original_count = len(opportunities_schema_list)
+                        filtered_opportunities = []
+                        
+                        for opp in opportunities_schema_list:
+                            is_reachable = await location_filter.is_reachable(
+                                user_location,
+                                opp.location,
+                                opp.opportunity_type
+                            )
+                            if is_reachable:
+                                filtered_opportunities.append(opp)
+                        
+                        opportunities_schema_list = filtered_opportunities
+                        logger.info(
+                            f"Location filter: {original_count} -> {len(opportunities_schema_list)} opportunities "
+                            f"(user location: {user_location})"
+                        )
+                except UserProfileNotFoundError:
+                    logger.debug(f"User profile not found for {user_id}, skipping location filter")
+                except Exception as e:
+                    logger.warning(f"Error applying location filter: {e}, continuing without filter", exc_info=True)
             
             # Convert and format currency amounts
             opportunities_schema_list = await self._convert_and_format_opportunities(
