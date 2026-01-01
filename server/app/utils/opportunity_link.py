@@ -16,22 +16,22 @@ def get_custom_opportunity_link(opportunity_id: int = None, title: str = "", slu
         slug: The opportunity slug (preferred, if available)
         
     Returns:
-        Custom opportunity link in format: {PLATFORM_URL}/opportunities/{slug}
-        Falls back to {PLATFORM_URL}/opportunities/{id} if slug is not available
+        Custom opportunity link in format: {FRONTEND_URL}/opportunities/{slug}
+        Falls back to {FRONTEND_URL}/opportunities/{id} if slug is not available
     """
     # Prefer slug if available
     if slug:
-        return f"{config.PLATFORM_URL}/opportunities/{slug}"
+        return f"{config.FRONTEND_URL}/opportunities/{slug}"
     
     # Generate slug from title if available
     if title:
         generated_slug = generate_slug(title)
         if generated_slug:
-            return f"{config.PLATFORM_URL}/opportunities/{generated_slug}"
+            return f"{config.FRONTEND_URL}/opportunities/{generated_slug}"
     
     # Fallback to ID if neither slug nor title available
     if opportunity_id:
-        return f"{config.PLATFORM_URL}/opportunities/{opportunity_id}"
+        return f"{config.FRONTEND_URL}/opportunities/{opportunity_id}"
     
-    return f"{config.PLATFORM_URL}/opportunities"
+    return f"{config.FRONTEND_URL}/opportunities"
 

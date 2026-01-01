@@ -1,4 +1,8 @@
 import typing as t
+import json
+import hashlib
+import asyncio
+import time
 
 from fastapi import APIRouter, HTTPException, Query, Depends, BackgroundTasks, Request
 from fastapi_restful.cbv import cbv
@@ -23,6 +27,7 @@ from app.repository.user_opportunity_interaction import UserOpportunityInteracti
 from app.types.base import BackendAPIResponse
 from app.schemas.opportunity import OpportunitySchema
 from app.schemas.dislike_request import DislikeRequestSchema
+from app.utils.redis import get_redis_client
 from pydantic import BaseModel
 
 
@@ -53,6 +58,10 @@ class OpportunityController:
             default=False,
             description="If true, return only expired opportunities. By default only live (non-expired) opportunities are returned.",
         ),
+        type: t.Optional[str] = Query(
+            default=None,
+            description="Filter by opportunity category: 'bounties' (freelance), 'projects' (job, internship, fellowship), 'grants' (grant, scholarship), or 'events' (events)",
+        ),
         authenticated_user_id: t.Optional[str] = Depends(get_current_user_id),
     ):
         """
@@ -60,49 +69,157 @@ class OpportunityController:
         
         Supports currency conversion - specify a currency parameter or authenticate to use your profile preference.
         """
+        start_time = time.time()
         logger.info(
             f"Fetching opportunities - page: {pageable.page}, size: {pageable.size}, "
             f"sort: {pageable.sort}, direction: {pageable.direction}, deadline: {deadline}, "
-            f"expired: {expired}"
+            f"expired: {expired}, type: {type}"
         )
         
-        # Determine preferred currency
-        preferred_currency = await self._get_user_preferred_currency(
-            user_id=authenticated_user_id,
-        )
-        logger.debug(f"Using currency: {preferred_currency}")
+        # Build cache key from request parameters
+        cache_params = {
+            "page": pageable.page,
+            "size": pageable.size,
+            "sort": pageable.sort,
+            "direction": pageable.direction,
+            "deadline": deadline,
+            "expired": expired,
+            "type": type,
+            "user_id": authenticated_user_id or "anonymous"
+        }
+        cache_key = f"opportunities:{hashlib.md5(json.dumps(cache_params, sort_keys=True).encode()).hexdigest()}"
         
-        try:
-            logger.debug(
-                f"Calling opportunity service with pageable parameters, currency {preferred_currency}, "
-                f"deadline filter: {deadline}, expired: {expired}"
+        # Check cache (TTL: 30 minutes for both authenticated and public)
+        cache_check_start = time.time()
+        redis = await get_redis_client()
+        if redis:
+            try:
+                cached = await redis.get(cache_key)
+                cache_check_time = time.time() - cache_check_start
+                if cached:
+                    logger.info(
+                        f"✅ Cache HIT | Endpoint: /opportunities | "
+                        f"Key: {cache_key[:50]}... | Cache check: {cache_check_time:.3f}s | "
+                        f"Total: {time.time() - start_time:.3f}s"
+                    )
+                    cached_data = json.loads(cached.decode('utf-8'))
+                    # Properly deserialize using Pydantic
+                    return BackendAPIResponse[PageResponseSchema[OpportunitySchema]].model_validate(cached_data)
+            except Exception as e:
+                logger.debug(f"Cache read error: {e}, continuing with fresh fetch")
+        
+        cache_check_time = time.time() - cache_check_start
+        logger.info(f"❌ Cache MISS | Endpoint: /opportunities | Cache check: {cache_check_time:.3f}s")
+        
+        # OPTIMIZATION: Parallelize user profile fetch and opportunities fetch
+        preferred_currency = "usd"  # Default
+        service_call_start = time.time()
+        profile_fetch_time = 0.0
+        currency_conversion_time = 0.0
+        
+        if authenticated_user_id:
+            # Fetch profile and opportunities in parallel
+            profile_fetch_start = time.time()
+            profile_task = self._get_user_preferred_currency(user_id=authenticated_user_id)
+            opportunities_task = self.opportunity_service.get_paged_opportunities(
+                pageable,
+                "usd",  # Start with default, will re-convert if needed
+                deadline,
+                expired,
+                type_category=type,
+                user_id=authenticated_user_id,
             )
+            
+            try:
+                preferred_currency, data = await asyncio.gather(
+                    profile_task,
+                    opportunities_task,
+                    return_exceptions=True
+                )
+                
+                profile_fetch_time = time.time() - profile_fetch_start
+                service_call_time = time.time() - service_call_start
+                
+                # Handle profile result
+                if isinstance(preferred_currency, Exception):
+                    logger.warning(f"Error fetching user profile: {preferred_currency}, using default currency")
+                    preferred_currency = "usd"
+                
+                if isinstance(data, Exception):
+                    raise data
+                
+                # Re-convert currency if user preference differs from default
+                if preferred_currency != "usd" and data.data:
+                    currency_conversion_start = time.time()
+                    logger.debug(f"Re-converting opportunities to {preferred_currency}")
+                    data.data = await self.opportunity_service._convert_and_format_opportunities(
+                        data.data, preferred_currency
+                    )
+                    currency_conversion_time = time.time() - currency_conversion_start
+            except Exception as e:
+                logger.error(f"Error in parallel fetch: {e}", exc_info=True)
+                raise
+        else:
+            # No auth - simple path
+            logger.debug("No authenticated user, fetching opportunities with default currency")
             data = await self.opportunity_service.get_paged_opportunities(
                 pageable,
                 preferred_currency,
                 deadline,
                 expired,
-                user_id=authenticated_user_id,
+                type_category=type,
+                user_id=None,
             )
-            logger.info(f"Successfully fetched {data.total_count} total opportunities, returning {len(data.data)} items for page {pageable.page}")
-            logger.debug(f"Total pages: {data.total_pages}, page size: {data.page_size}")
+            service_call_time = time.time() - service_call_start
+        
+        logger.info(
+            f"✅ Service Call Complete | Endpoint: /opportunities | "
+            f"Total opportunities: {data.total_count} | Items returned: {len(data.data)} | "
+            f"Page: {pageable.page}/{data.total_pages} | Duration: {service_call_time:.3f}s"
+        )
+        
+        if profile_fetch_time > 0:
+            logger.info(f"⏱️  Profile Fetch | Duration: {profile_fetch_time:.3f}s")
+        
+        if currency_conversion_time > 0:
+            logger.info(
+                f"💰 Currency Conversion | Target: {preferred_currency.upper()} | "
+                f"Opportunities: {len(data.data)} | Duration: {currency_conversion_time:.3f}s"
+            )
 
-            # Track metrics
-            if config.METRICS_ENABLED:
-                has_filters = bool(deadline or expired)
-                track_opportunities_fetched("/opportunities", has_filters)
+        # Track metrics
+        if config.METRICS_ENABLED:
+            has_filters = bool(deadline or expired or type)
+            track_opportunities_fetched("/opportunities", has_filters)
 
-            return BackendAPIResponse[PageResponseSchema[OpportunitySchema]](
-                success=True,
-                message="Opportunities fetched successfully",
-                data=data
-            )
-        except Exception as e:
-            logger.error(f"Unexpected error fetching opportunities with params {pageable.model_dump()}: {e}", exc_info=True)
-            raise HTTPException(
-                status_code=500,
-                detail=f"Error fetching opportunities: {e}"
-            )
+        response_data = BackendAPIResponse[PageResponseSchema[OpportunitySchema]](
+            success=True,
+            message="Opportunities fetched successfully",
+            data=data
+        )
+        
+        # Cache response
+        cache_write_start = time.time()
+        if redis:
+            try:
+                ttl = 60 * 30  # 30 minutes for both authenticated and public (increased from 5/10 min)
+                await redis.setex(
+                    cache_key,
+                    ttl,
+                    json.dumps(response_data.model_dump(mode='json'), default=str)
+                )
+                cache_write_time = time.time() - cache_write_start
+                logger.debug(f"💾 Cached response | TTL: {ttl}s ({ttl//60} min) | Duration: {cache_write_time:.3f}s")
+            except Exception as e:
+                logger.debug(f"Cache write error: {e}, continuing without cache")
+        
+        total_time = time.time() - start_time
+        logger.info(
+            f"✅ Request Complete | Endpoint: /opportunities | "
+            f"Total opportunities: {data.total_count} | Items: {len(data.data)} | "
+            f"Currency: {preferred_currency.upper()} | Duration: {total_time:.3f}s"
+        )
+        return response_data
 
     @opportunity_router.get("/for-you", response_model=BackendAPIResponse[PageResponseSchema[OpportunitySchema]])
     @authenticated_rate_limit(requests=60, period=60)  # Personalized feed - can be accessed frequently
@@ -312,11 +429,12 @@ class OpportunityController:
                 # Track metrics
                 if config.METRICS_ENABLED:
                     track_opportunity_interaction(opportunity_id, authenticated_user_id, "like")
-                    track_background_task("recompute", "started")
                 
-                # Trigger background recompute (non-blocking)
-                logger.info(f"Triggering background recompute for user {authenticated_user_id} after like")
-                self.cache_refresh_service.trigger_force_refresh(
+                # Use smart refresh instead of force refresh - only recomputes if cache is stale
+                # This prevents CPU pressure from rapid interactions (e.g., continuous likes)
+                # Interactions are saved to DB and will be reflected in next cache refresh
+                logger.debug(f"Like saved for user {authenticated_user_id}, cache will refresh when stale")
+                await self.cache_refresh_service.trigger_refresh_if_needed(
                     authenticated_user_id,
                     background_tasks
                 )
@@ -384,11 +502,12 @@ class OpportunityController:
                 # Track metrics
                 if config.METRICS_ENABLED:
                     track_opportunity_interaction(opportunity_id, authenticated_user_id, "dislike")
-                    track_background_task("recompute", "started")
                 
-                # Trigger background recompute (non-blocking)
-                logger.info(f"Triggering background recompute for user {authenticated_user_id} after dislike")
-                self.cache_refresh_service.trigger_force_refresh(
+                # Use smart refresh instead of force refresh - only recomputes if cache is stale
+                # This prevents CPU pressure from rapid interactions (e.g., continuous dislikes)
+                # Interactions are saved to DB and will be reflected in next cache refresh
+                logger.debug(f"Dislike saved for user {authenticated_user_id}, cache will refresh when stale")
+                await self.cache_refresh_service.trigger_refresh_if_needed(
                     authenticated_user_id,
                     background_tasks
                 )
@@ -636,7 +755,7 @@ class OpportunityController:
             
             # If not authenticated and not telegram traffic, redirect to auth
             if not is_authenticated and not is_telegram_traffic:
-                auth_url = f"{config.PLATFORM_URL}/auth"
+                auth_url = f"{config.FRONTEND_URL}/auth"
                 logger.info(f"Unauthenticated user accessing opportunity {slug_or_id}, redirecting to auth")
                 return RedirectResponse(url=auth_url, status_code=307)
             
@@ -676,7 +795,7 @@ class OpportunityController:
             logger.error(f"Error tracking opportunity click: {e}", exc_info=True)
             # If error occurs, redirect to auth if not authenticated
             if not authenticated_user_id and not telegram_username:
-                auth_url = f"{config.PLATFORM_URL}/auth"
+                auth_url = f"{config.FRONTEND_URL}/auth"
                 return RedirectResponse(url=auth_url, status_code=307)
             raise HTTPException(status_code=500, detail="Internal server error")
     
@@ -726,7 +845,7 @@ class OpportunityController:
         except Exception as e:
             # If error occurs, redirect to auth if not authenticated
             if not authenticated_user_id:
-                auth_url = f"{config.PLATFORM_URL}/auth"
+                auth_url = f"{config.FRONTEND_URL}/auth"
                 return RedirectResponse(url=auth_url, status_code=307)
             raise HTTPException(
                 status_code=500,

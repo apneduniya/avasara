@@ -3,13 +3,25 @@
 import { BriefcaseBusinessIcon } from "lucide-react";
 import { useOpportunityStats } from "@/hooks/use-opportunity-stats";
 import { useAuth } from "@/hooks/use-auth";
+import { useCountryFromIP } from "@/hooks/use-country-from-ip";
 import { Skeleton } from "@/components/ui/skeleton";
 import formatNumber from "@/utils/format-number";
+import { getCurrencyFromCountry } from "@/utils/country-to-currency";
 
 
 export default function OpportunityStatsCard() {
   const { user } = useAuth();
-  const currency = user?.preferred_currency || "usd";
+  const { country: detectedCountry } = useCountryFromIP();
+  
+  // Priority: preferred_currency > user profile country > IP-detected country > USD fallback
+  const getCurrency = () => {
+    if (user?.preferred_currency) return user.preferred_currency;
+    if (user?.country) return getCurrencyFromCountry(user.country);
+    if (detectedCountry) return getCurrencyFromCountry(detectedCountry);
+    return "usd";
+  };
+  
+  const currency = getCurrency();
   const { stats } = useOpportunityStats(currency);
 
   if (!stats) return <Skeleton className="w-full h-22 rounded-4xl" />;

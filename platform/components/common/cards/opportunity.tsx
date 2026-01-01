@@ -25,6 +25,83 @@ import { useAuth } from "@/hooks/use-auth";
 import DislikeDialog, { DislikeReason } from "@/components/common/dialog/dislike";
 
 
+export function OpportunityCardSkeleton() {
+  return (
+    <div className="w-full p-4 md:pr-10 pb-6 flex gap-4 md:gap-6 border-b border-slate-200">
+      {/* Left Side - Avatar */}
+      <div className="w-14 h-14 md:w-16 md:h-16 rounded-full bg-slate-200 animate-pulse flex-shrink-0" />
+
+      {/* Middle Section */}
+      <div className="flex flex-col justify-between gap-3 md:gap-7 flex-1 min-w-0">
+        {/* Title and Description */}
+        <div className="flex flex-col gap-2.5">
+          <div className="h-5 md:h-6 bg-slate-200 rounded animate-pulse max-w-lg lg:max-w-2xl" />
+          <div className="h-4 md:h-5 bg-slate-200 rounded animate-pulse max-w-2xl" />
+          <div className="h-4 md:h-5 bg-slate-200 rounded animate-pulse max-w-xl" />
+        </div>
+
+        {/* Bottom Section */}
+        <div className="flex flex-col-reverse md:flex-row gap-3 md:gap-7 md:items-center">
+          {/* View Button */}
+          <div className="flex flex-row justify-between md:justify-start">
+            <div className="h-9 w-20 md:w-24 bg-slate-200 rounded-2xl animate-pulse" />
+            {/* Mobile Like/Dislike buttons */}
+            <div className="flex flex-row gap-1 md:hidden">
+              <div className="h-8 w-20 bg-slate-200 rounded-2xl animate-pulse" />
+            </div>
+          </div>
+
+          {/* Other Details */}
+          <div className="flex flex-row items-center gap-2 flex-wrap">
+            <div className="h-4 w-16 bg-slate-200 rounded animate-pulse md:hidden" />
+            <div className="h-0.5 w-0.5 bg-slate-300 rounded-full md:hidden" />
+            <div className="h-4 w-20 bg-slate-200 rounded animate-pulse" />
+            <div className="h-0.5 w-0.5 bg-slate-300 rounded-full" />
+            <div className="h-4 w-16 bg-slate-200 rounded animate-pulse" />
+            <div className="h-0.5 w-0.5 bg-slate-300 rounded-full" />
+            <div className="h-4 w-20 bg-slate-200 rounded animate-pulse" />
+            <div className="h-0.5 w-0.5 bg-slate-300 rounded-full" />
+            <div className="h-4 w-24 bg-slate-200 rounded animate-pulse" />
+          </div>
+        </div>
+      </div>
+
+      {/* Right Side - Desktop Only */}
+      <div className="hidden md:flex flex-col justify-between items-end gap-2 flex-shrink-0">
+        <div className="h-6 w-24 bg-slate-200 rounded animate-pulse" />
+        <div className="h-8 w-20 bg-slate-200 rounded-2xl animate-pulse" />
+      </div>
+    </div>
+  );
+}
+
+export function MiniOpportunityCardSkeleton() {
+  return (
+    <div className="w-full flex flex-row items-center gap-4 bg-[#FEEEEC] border border-[#1B1B1B]/[10.2%] rounded-4xl p-6">
+      {/* Avatar */}
+      <div className="w-14 h-14 rounded bg-slate-200 animate-pulse flex-shrink-0" />
+
+      {/* Content */}
+      <div className="w-full flex flex-col gap-2.5">
+        {/* Title */}
+        <div className="h-4 w-full max-w-xs bg-slate-200 rounded animate-pulse" />
+
+        {/* Details Row */}
+        <div className="flex flex-row items-center gap-2">
+          <div className="h-3 w-3 bg-slate-200 rounded animate-pulse" />
+          <div className="h-3 w-16 bg-slate-200 rounded animate-pulse" />
+          <div className="h-0.5 w-0.5 bg-slate-300 rounded-full" />
+          <div className="h-3 w-12 bg-slate-200 rounded animate-pulse" />
+          <div className="h-0.5 w-0.5 bg-slate-300 rounded-full" />
+          <div className="h-3 w-3 bg-slate-200 rounded animate-pulse" />
+          <div className="h-3 w-20 bg-slate-200 rounded animate-pulse" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
 export default function OpportunityCard({
   opportunity,
 }: {
@@ -161,8 +238,14 @@ function OtherDetails({
             <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
           </>
         )}
-        <span className="font-light text-xs capitalize">{companyName}</span>
-        <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
+        {
+          companyName && (
+            <>
+              <span className="font-light text-xs capitalize">{companyName}</span>
+              <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
+            </>
+          )
+        }
         <span className="font-light text-xs capitalize">{opportunityType}</span>
         <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
         <div className="flex gap-1 items-center">
@@ -208,17 +291,17 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
 
   const handleLike = async () => {
     if (isLoading) return;
-    
+
     setIsLoading(true);
 
     try {
       // Call backend API
       const response = await opportunitiesService.likeOpportunity(opportunity.id.toString());
-      
+
       if (response.success) {
         const newInteraction = response.data?.interaction || null;
         setCurrentInteraction(newInteraction as "like" | "dislike" | null);
-        
+
         // Track in PostHog for analytics
         if (newInteraction === "like") {
           posthog.capture("opportunity_liked", {
@@ -249,7 +332,7 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
 
   const handleDislikeClick = async () => {
     if (isLoading) return;
-    
+
     // If already disliked, toggle off directly without dialog
     if (currentInteraction === "dislike") {
       setIsLoading(true);
@@ -260,11 +343,11 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
           opportunity.user_dislike_reason || "spam_irrelevant", // Use existing reason or default
           undefined
         );
-        
+
         if (response.success) {
           const newInteraction = response.data?.interaction || null;
           setCurrentInteraction(newInteraction as "like" | "dislike" | null);
-          
+
           posthog.capture("opportunity_dislike_removed", {
             opportunity_id: opportunity.id,
             opportunity_title: opportunity.title,
@@ -289,7 +372,7 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
 
   const handleDislikeConfirm = async (reason: DislikeReason, feedbackText?: string) => {
     if (isLoading) return;
-    
+
     setIsLoading(true);
     setIsDislikeDialogOpen(false);
 
@@ -300,11 +383,11 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
         reason,
         feedbackText
       );
-      
+
       if (response.success) {
         const newInteraction = response.data?.interaction || null;
         setCurrentInteraction(newInteraction as "like" | "dislike" | null);
-        
+
         // Track in PostHog for analytics
         if (newInteraction === "dislike") {
           posthog.capture("opportunity_disliked", {
@@ -343,8 +426,8 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
     <>
       <div className={cn(
         "flex flex-row items-center gap-3.5 pl-3.5 rounded-2xl transition-colors cursor-pointer relative z-10",
-        isDisliked 
-          ? "bg-red-100 hover:bg-red-200" 
+        isDisliked
+          ? "bg-red-100 hover:bg-red-200"
           : "bg-[#F0F0F0] hover:bg-[#E0E0E0] [&:has(button:hover)]:bg-[#F0F0F0]"
       )}>
         <button
@@ -362,8 +445,8 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
           disabled={isLoading}
           className={cn(
             "cursor-pointer p-2 rounded-full h-8 w-8 flex items-center justify-center transition-colors active:scale-95 relative z-20 disabled:opacity-50 disabled:cursor-not-allowed",
-            isLiked 
-              ? "bg-blue-primary text-white hover:bg-blue-primary/90" 
+            isLiked
+              ? "bg-blue-primary text-white hover:bg-blue-primary/90"
               : "bg-black text-white hover:bg-black/90"
           )}
         >
@@ -390,10 +473,19 @@ export function MiniOpportunityCard({
         href={opportunity.know_more_link}
         target="_blank"
       >
-        <button className="w-full cursor-pointer">
-          <div className="w-full bg-[#FEEEEC] border border-[#1B1B1B]/[10.2%] rounded-4xl p-6 flex flex-col items-start gap-2.5">
-            <h1 className="text-sm text-black">
-              {truncateString(removeEmojis(opportunity.title), 45)}
+        <button className="w-full cursor-pointer flex flex-row items-center gap-4 bg-[#FEEEEC] border border-[#1B1B1B]/[10.2%] rounded-4xl p-6">
+          <Avatar className="w-14 h-14 rounded select-none">
+            <AvatarImage
+              src={opportunity.company_logo}
+              alt={opportunity.company_name}
+            />
+            <AvatarFallback className="rounded">
+              {truncateString(opportunity.company_name, 2)}
+            </AvatarFallback>
+          </Avatar>
+          <div className="w-full flex flex-col gap-2.5">
+            <h1 className="text-sm text-black text-left">
+              {truncateString(removeEmojis(opportunity.title), 32)}
             </h1>
             <div className="flex flex-row items-center gap-2">
               <CalendarIcon className="w-2.5 h-2.5 text-[#741307]" />

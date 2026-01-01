@@ -3,22 +3,40 @@ import { dashboardProtectedSlugs } from "@/data/protected-slugs";
 import { auth } from "@/lib/auth";
 
 /**
- * Lightweight middleware proxy for protected routes
+ * Edge-optimized proxy for protected routes (Next.js 16+)
+ * 
+ * Performance optimizations:
+ * - Early return for non-protected routes (fastest path, <1ms)
+ * - Minimal dependencies (only auth check)
+ * - Uses better-auth cookie cache (5min TTL) for fast session validation
+ * - No onboarding check (handled client-side to avoid blocking)
+ * - Simple error handling (fail fast to auth page)
+ * 
+ * Edge runtime constraints:
+ * - Must complete in <25ms ideally
+ * - No heavy operations (DB, external APIs)
+ * - Minimal memory footprint
  */
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  const isProtected = dashboardProtectedSlugs.some((slug) =>
-    pathname.startsWith(slug),
-  );
-  if (!isProtected) return NextResponse.next();
+  // Fast path: Early return for non-dashboard routes
+  // This is the most common case and should be <1ms
+  if (!pathname.startsWith("/dashboard")) {
+    return NextResponse.next();
+  }
 
   try {
-    // Direct session check - no HTTP calls needed
+    // Session check using better-auth's cookie cache
+    // This is fast because:
+    // 1. Cookie cache has 5min TTL (configured in auth.ts)
+    // 2. No DB query needed if cache hit
+    // 3. Direct header parsing (no HTTP calls)
     const session = await auth.api.getSession({
       headers: req.headers,
     });
 
+    // If no session, redirect to auth with return path
     if (!session?.user?.id) {
       const url = req.nextUrl.clone();
       url.pathname = "/auth";
@@ -26,10 +44,13 @@ export async function proxy(req: NextRequest) {
       return NextResponse.redirect(url);
     }
 
-    // Let client-side handle onboarding checks (already done via useAuth hook)
-    // This keeps middleware fast and avoids blocking on external API calls
+    // Session valid - allow request through
+    // Onboarding check is handled client-side (useAuth hook)
+    // This keeps proxy fast and avoids blocking on backend API calls
     return NextResponse.next();
-  } catch {
+  } catch (error) {
+    // Fail fast - redirect to auth on any error
+    // This prevents edge function timeout and provides consistent UX
     const url = req.nextUrl.clone();
     url.pathname = "/auth";
     return NextResponse.redirect(url);
