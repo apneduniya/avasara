@@ -24,19 +24,22 @@ export default function DashboardOutlet({
   children: React.ReactNode;
   className?: string;
 }) {
-  const { isAuthenticated, isOnboardingCompleted, isLoading } = useAuth();
+  const { isAuthenticated, isOnboardingCompleted, isLoading, isProfileLoaded } = useAuth();
   const router = useRouter();
   const isTablet = useMediaQuery("(max-width: 1024px)");
   const isMobile = useMediaQuery("(max-width: 768px)");
   const isSmallLaptop = useMediaQuery("(max-width: 1280px)");
 
-  // Client-side onboarding check (backup to middleware optimization)
+  // Only redirect if profile has been loaded and we're certain onboarding is not completed
+  // This prevents race conditions where profile is still loading after onboarding completion
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || !isProfileLoaded) return;
+    
+    // Only redirect if we're sure onboarding is not completed
     if (isAuthenticated && !isOnboardingCompleted) {
       router.replace("/onboarding");
     }
-  }, [isAuthenticated, isOnboardingCompleted, isLoading, router]);
+  }, [isAuthenticated, isOnboardingCompleted, isLoading, isProfileLoaded, router]);
 
   return (
     <>

@@ -3,7 +3,7 @@ export enum BackendApiEndpoint {
   USERS_PROFILE = "/users/profile",
   USERS_ONBOARDING_STATUS = "/users/onboarding-status",
 
-  OPPORTUNITIES = "/opportunities",
+  OPPORTUNITIES = "/opportunities/",
   OPPORTUNITIES_FOR_YOU = "/opportunities/for-you",
 
   STATS_PUBLIC_OPPORTUNITIES = "/stats/public/opportunities",

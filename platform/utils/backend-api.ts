@@ -8,11 +8,12 @@ if (!process.env.NEXT_PUBLIC_API_BASE_URL) {
 // Create an Axios instance for reuse
 const apiClient = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_BASE_URL,
-  timeout: 7000, // Adjust timeout as needed
+  timeout: 30000, // 30 seconds - increased for opportunities endpoints that do ranking/filtering
   headers: {
     "Content-Type": "application/json",
   },
   withCredentials: true, // Include cookies in cross-origin requests
+  maxRedirects: 5, // Follow redirects automatically (axios default, but explicit for clarity)
 });
 
 // Add request interceptor to include session data in headers
@@ -66,10 +67,12 @@ apiClient.interceptors.request.use(
  */
 export async function callBackendApi<T>(
   params: IApiCallParams,
+  signal?: AbortSignal,
 ): Promise<ApiResponse<T>> {
   return apiClient({
     method: params.method,
     url: params.endpoint,
+    signal, // Support React Query cancellation
     ...(params.data !== undefined ? { data: params.data } : {}),
     ...(params.params !== undefined ? { params: params.params } : {}),
   })
@@ -80,6 +83,11 @@ export async function callBackendApi<T>(
       return res.data as ApiResponse<T>;
     })
     .catch((err: AxiosError) => {
+      // Don't throw error if request was cancelled (React Query cleanup)
+      if (axios.isCancel(err) || err.code === 'ERR_CANCELED') {
+        throw new Error("Request was cancelled");
+      }
+      
       if (err.response) {
         /* 
                   The request was made and the server responded with a status code

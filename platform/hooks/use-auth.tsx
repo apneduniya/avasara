@@ -37,6 +37,7 @@ export function useAuth() {
   const {
     data: profileData,
     isLoading: isProfileLoading,
+    isFetching: isProfileFetching,
     error: profileError,
     refetch: refetchProfile,
   } = useQuery({
@@ -48,8 +49,16 @@ export function useAuth() {
       return response.success ? response.data : null;
     },
     enabled: !!userId,
-    staleTime: 5 * 60 * 1000, // 5 minutes
-    retry: 1,
+    staleTime: 10 * 60 * 1000, // 10 minutes (increased from 5 minutes)
+    retry: (failureCount, error) => {
+      // Retry on 404 (profile might not be created yet) or network errors
+      // This handles race conditions where profile is being created
+      if (failureCount < 3) {
+        return true;
+      }
+      return false;
+    },
+    retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 5000), // Exponential backoff: 1s, 2s, 4s
   });
 
   // Merge session data with profile data
@@ -131,6 +140,11 @@ export function useAuth() {
     isLoading: isSessionPending || isProfileLoading,
     isSessionLoading: isSessionPending,
     isProfileLoading,
+    isProfileFetching,
+    isProfileLoaded: !isProfileLoading && !isProfileFetching && (
+      profileData !== null && profileData !== undefined || // Has data
+      (profileData === null && profileError !== undefined) // No data but query completed with error
+    ),
 
     // Error states
     error: sessionError || profileError,

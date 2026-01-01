@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useOpportunitiesForYou, useOpportunities } from "@/hooks/use-opportunities";
 import Loading from "@/components/common/loading";
-import OpportunityCard from "@/components/common/cards/opportunity";
+import OpportunityCard, { OpportunityCardSkeleton } from "@/components/common/cards/opportunity";
 import { OpportunityTypeFilter } from "@/types/opportunities";
 import MicroCopy from "@/components/common/micro-copy";
 import posthog from "posthog-js";
@@ -96,15 +96,15 @@ export default function DashboardOpportunities({
     };
   }, [type]);
 
-  if ((usePersonalized && isAuthLoading) || isOpportunitiesLoading)
-    return (
-      <div className="flex-1 flex items-center justify-center max-h-dvh">
-        <Loading
-          description={usePersonalized ? "Finding personalized opportunities just for you" : `Mining ${type || "all"} opportunities from the internet`}
-          className="!relative"
-        />
-      </div>
-    );
+  // if ((usePersonalized && isAuthLoading) || isOpportunitiesLoading)
+  //   return (
+  //     <div className="flex-1 flex items-center justify-center max-h-dvh">
+  //       <Loading
+  //         description={usePersonalized ? "Finding personalized opportunities just for you" : `Mining ${type || "all"} opportunities from the internet`}
+  //         className="!relative"
+  //       />
+  //     </div>
+  //   );
 
   return (
     <>
@@ -120,9 +120,12 @@ export default function DashboardOpportunities({
         {error && (
           <div className="flex-1 flex items-center justify-center">
             <MicroCopy text="Something went wrong while finding personalized opportunities" />
+            {process.env.NODE_ENV === "development" && (
+              <p className="text-xs text-red-500 mt-2">{error.message}</p>
+            )}
           </div>
         )}
-        {opportunities.length === 0 && (
+        {!error && !isOpportunitiesLoading && opportunities.length === 0 && (
           <div className="flex-1 flex items-center justify-center">
             <MicroCopy text="No opportunities found" />
           </div>
@@ -132,6 +135,15 @@ export default function DashboardOpportunities({
           {opportunities.map((opportunity) => (
             <OpportunityCard key={opportunity.id} opportunity={opportunity} />
           ))}
+          {
+            ((usePersonalized && isAuthLoading) || isOpportunitiesLoading) && (
+              <>
+                <OpportunityCardSkeleton />
+                <OpportunityCardSkeleton />
+                <OpportunityCardSkeleton />
+              </>
+            )
+          }
         </div>
 
         {pagination && pagination.totalPages && pagination.totalPages > 1 && (

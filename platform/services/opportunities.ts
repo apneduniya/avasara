@@ -528,21 +528,25 @@ export class OpportunitiesService {
 
   async forYou(
     params: OpportunitiesForYouParams,
+    signal?: AbortSignal,
   ): Promise<ApiResponse<PageResponse<IOpportunity>>> {
     try {
       const response: ApiResponse<PageResponse<IOpportunity>> =
-        await callBackendApi({
-          endpoint: BackendApiEndpoint.OPPORTUNITIES_FOR_YOU,
-          method: "GET",
-          params: {
-            page: params.page?.toString() || "1",
-            size: params.size?.toString() || "25",
-            sort: params.sort?.toString() || "created_at",
-            direction: params.direction || "DESC",
-            // Optional deadline filter: "day" | "week" | "month" | "year"
-            ...(params.deadline ? { deadline: params.deadline } : {}),
+        await callBackendApi(
+          {
+            endpoint: BackendApiEndpoint.OPPORTUNITIES_FOR_YOU,
+            method: "GET",
+            params: {
+              page: params.page?.toString() || "1",
+              size: params.size?.toString() || "25",
+              sort: params.sort?.toString() || "created_at",
+              direction: params.direction || "DESC",
+              // Optional deadline filter: "day" | "week" | "month" | "year"
+              ...(params.deadline ? { deadline: params.deadline } : {}),
+            },
           },
-        });
+          signal,
+        );
 
       if (!response.success) {
         return buildApiResponse({
@@ -593,23 +597,30 @@ export class OpportunitiesService {
 
   async getAll(
     params: OpportunitiesParams,
+    signal?: AbortSignal,
   ): Promise<ApiResponse<PageResponse<IOpportunity>>> {
+    const startTime = performance.now();
     try {
+      const requestStart = performance.now();
       const response: ApiResponse<PageResponse<IOpportunity>> =
-        await callBackendApi({
-          endpoint: BackendApiEndpoint.OPPORTUNITIES,
-          method: "GET",
-          params: {
-            page: params.page?.toString() || "1",
-            size: params.size?.toString() || "25",
-            sort: params.sort?.toString() || "created_at",
-            direction: params.direction || "DESC",
-            // Optional deadline filter: "day" | "week" | "month" | "year"
-            ...(params.deadline ? { deadline: params.deadline } : {}),
-            // Optional type filter: "bounties" | "projects" | "grants" | "events"
-            ...(params.type ? { type: params.type } : {}),
+        await callBackendApi(
+          {
+            endpoint: BackendApiEndpoint.OPPORTUNITIES,
+            method: "GET",
+            params: {
+              page: params.page?.toString() || "1",
+              size: params.size?.toString() || "25",
+              sort: params.sort?.toString() || "created_at",
+              direction: params.direction || "DESC",
+              // Optional deadline filter: "day" | "week" | "month" | "year"
+              ...(params.deadline ? { deadline: params.deadline } : {}),
+              // Optional type filter: "bounties" | "projects" | "grants" | "events"
+              ...(params.type ? { type: params.type } : {}),
+            },
           },
-        });
+          signal,
+        );
+      const requestTime = performance.now() - requestStart;
 
       if (!response.success) {
         return buildApiResponse({
@@ -627,6 +638,7 @@ export class OpportunitiesService {
       }
 
       // Map over the actual opportunities array and add platform logos
+      const mappingStart = performance.now();
       const opportunitiesWithLogos = opportunitiesData.data.map(
         (opportunity) => ({
           ...opportunity,
@@ -636,6 +648,7 @@ export class OpportunitiesService {
             ],
         }),
       );
+      const mappingTime = performance.now() - mappingStart;
 
       // Return the complete paginated response with updated opportunities
       const paginatedResponse: PageResponse<IOpportunity> = {
@@ -645,8 +658,20 @@ export class OpportunitiesService {
         page_size: opportunitiesData.page_size,
       };
 
+      const totalTime = performance.now() - startTime;
+      if (process.env.NODE_ENV === "development") {
+        console.log(
+          `[Frontend Timing] /opportunities | Network: ${requestTime.toFixed(0)}ms | ` +
+          `Mapping: ${mappingTime.toFixed(0)}ms | Total: ${totalTime.toFixed(0)}ms`
+        );
+      }
+
       return buildApiResponse({ success: true, data: paginatedResponse });
     } catch (error) {
+      const totalTime = performance.now() - startTime;
+      if (process.env.NODE_ENV === "development") {
+        console.error(`[Frontend Timing] /opportunities | Error after ${totalTime.toFixed(0)}ms`);
+      }
       return buildApiResponse({
         success: false,
         error:

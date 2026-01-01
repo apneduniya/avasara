@@ -34,15 +34,15 @@ export function useOpportunitiesForYou(
     refetch,
   } = useQuery({
     queryKey: opportunitiesKeys.forYou(userId, params),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!userId) throw new Error("User ID is required");
-      const response = await opportunitiesService.forYou(params);
+      const response = await opportunitiesService.forYou(params, signal);
       if (!response.success) throw new Error(response.error);
       return response.data;
     },
     enabled: enabled && !!userId,
-    staleTime: 60_000, // 1 minute (was 5 minutes) - for stale data. When the data is not used for 1 minute, it will be considered stale and a new request will be made.
-    gcTime: 5 * 60_000, // 5 minutes - for garbage collection. When the data is not used for 5 minutes, it will be removed from the cache.
+    staleTime: 10 * 60_000, // 10 minutes - data considered fresh for 10 minutes (increased from 1 minute)
+    gcTime: 30 * 60_000, // 30 minutes - data kept in cache for 30 minutes after unused (increased from 5 minutes)
     refetchOnWindowFocus: false,
     refetchOnMount: false, // Don't refetch aggressively
     retry: 2,
@@ -87,14 +87,14 @@ export function useOpportunities(
     refetch,
   } = useQuery({
     queryKey: opportunitiesKeys.allOpportunities(params),
-    queryFn: async () => {
-      const response = await opportunitiesService.getAll(params);
+    queryFn: async ({ signal }) => {
+      const response = await opportunitiesService.getAll(params, signal);
       if (!response.success) throw new Error(response.error);
       return response.data;
     },
     enabled,
-    staleTime: 60_000, // 1 minute
-    gcTime: 5 * 60_000, // 5 minutes
+    staleTime: 10 * 60_000, // 10 minutes (increased from 1 minute)
+    gcTime: 30 * 60_000, // 30 minutes (increased from 5 minutes)
     refetchOnWindowFocus: false,
     refetchOnMount: false,
     retry: 2,

@@ -65,7 +65,8 @@ class LocationFilter:
         self,
         user_location: Optional[str],
         opp_location: Optional[str],
-        opp_type: Optional[str] = None
+        opp_type: Optional[str] = None,
+        user_coords: Optional[Tuple[float, float]] = None
     ) -> bool:
         """
         Determine if an opportunity location is reachable from user location.
@@ -76,6 +77,7 @@ class LocationFilter:
             user_location: User's location string (e.g., "Kolkata, India" or "Howrah, IN")
             opp_location: Opportunity location string (e.g., "Mumbai, India" or "remote")
             opp_type: Opportunity type (used for context-aware thresholds)
+            user_coords: Pre-geocoded user coordinates (lat, lon) to avoid redundant geocoding
             
         Returns:
             True if location is reachable, False otherwise.
@@ -110,7 +112,9 @@ class LocationFilter:
         # Different cities - check distance using geocoding
         # Use expanded locations (with full city names instead of abbreviations)
         try:
-            user_coords = await self._geocode(user_location_expanded)
+            # Only geocode user location if not provided (optimization: geocode once, reuse for all opportunities)
+            if user_coords is None:
+                user_coords = await self._geocode(user_location_expanded)
             opp_coords = await self._geocode(opp_location_expanded)
             
             if not user_coords or not opp_coords:

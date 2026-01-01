@@ -29,7 +29,7 @@ export function useOpportunityStats(currency: string = "usd") {
       }
       return response.data as PublicOpportunitiesStats;
     },
-    staleTime: 2 * 60 * 60 * 1000, // 2 hours
+    staleTime: 4 * 60 * 60 * 1000, // 4 hours (increased from 2 hours to match backend cache)
     retry: 1,
   });
 

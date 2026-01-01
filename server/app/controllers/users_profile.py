@@ -206,6 +206,12 @@ class UsersProfileController:
         Get the authenticated user's profile.
         
         Requires authentication. Returns the profile for the authenticated user.
+        
+        Performance: This endpoint is optimized for speed:
+        - Direct indexed DB query (user_id is indexed)
+        - No dependencies on background jobs
+        - No external API calls
+        - Fast response time critical for preventing redirect loops
         """
         logger.info(f"Getting user profile for authenticated user: {authenticated_user_id}")
         

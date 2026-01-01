@@ -1,5 +1,6 @@
 from typing import List, Optional, Tuple, Literal
 import datetime
+import time
 
 from sqlalchemy import select, func, or_, and_
 
@@ -537,14 +538,18 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
                     conditions.append(OpportunityOrm.opportunity_type.in_(opportunity_types))
 
                 # Base query and count
+                count_start = time.time()
                 count_query = select(func.count()).select_from(OpportunityOrm)
                 if conditions:
                     count_query = count_query.where(and_(*conditions))
 
                 total_count = (await session.execute(count_query)).scalar() or 0
+                count_time = time.time() - count_start
 
                 opportunities: List[OpportunityOrm] = []
+                data_query_time = 0.0
                 if total_count > 0:
+                    data_start = time.time()
                     sort_column = getattr(OpportunityOrm, pageable.sort)
 
                     query = (
@@ -559,11 +564,14 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
 
                     result = await session.execute(query)
                     opportunities = result.scalars().all()
+                    data_query_time = time.time() - data_start
 
-                logger.debug(
-                    f"Found {len(opportunities)} opportunities with filters "
-                    f"(deadline: {deadline_keyword}, expired: {expired}, type: {type_category}) "
-                    f"out of {total_count} total"
+                total_db_time = time.time() - count_start
+                logger.info(
+                    f"🔍 Database Query Breakdown | Count query: {count_time:.3f}s | "
+                    f"Data query: {data_query_time:.3f}s | Total DB: {total_db_time:.3f}s | "
+                    f"Results: {len(opportunities)}/{total_count} | "
+                    f"Filters: deadline={deadline_keyword}, expired={expired}, type={type_category}"
                 )
                 return opportunities, total_count
 
