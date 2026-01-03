@@ -101,16 +101,16 @@ class Config(BaseSettings):
 
     # Redis Configuration (Upstash)
     REDIS_URL: str = ""  # Upstash connection string: redis://default:{password}@{host}:{port}
-    REDIS_DEFAULT_TTL: int = 60 * 30  # 30 minutes in seconds (increased from 10 minutes for better performance)
+    REDIS_DEFAULT_TTL: int = 60 * 10  # 10 minutes
     REDIS_DEFAULT_VERSION: str = "v1"
     
     # Cache-specific TTLs (optional overrides)
-    REDIS_FOR_YOU_TTL: int = 60 * 60 * 2  # 2 hours - balanced freshness and performance (decreased from 24 hours)
+    REDIS_FOR_YOU_TTL: int = 60 * 15  # 15 mins - balanced freshness and performance
     
     # Ranking Configuration
     FOR_YOU_RANKING_LIMIT: int = 1000  # Maximum number of opportunities to rank before pagination (improves performance)
-    REDIS_STATS_TTL: int = 60 * 60 * 4  # 4 hours (increased from 2 hours)
-    REDIS_USER_PROFILE_TTL: int = 60 * 30  # 30 minutes (decreased from 1 hour for better freshness)
+    REDIS_STATS_TTL: int = 60 * 60 * 2  # 2 hours
+    REDIS_USER_PROFILE_TTL: int = 60 * 30  # 30 minutes
     
     # Location Filter Configuration
     GEOAPIFY_API_KEY: str = ""  # API key for Geoapify geocoding service (3k requests/day, 5 req/s free tier)
