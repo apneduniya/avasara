@@ -287,6 +287,7 @@ export default async function OpportunityPage({
                     id: opportunity.id,
                     title: opportunity.title,
                     know_more_link: opportunity.know_more_link,
+                    type: opportunity.opportunity_type,
                 }}
                 telegramUsername={resolvedSearchParams.telegram_username}
             />

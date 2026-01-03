@@ -262,5 +262,4 @@ Events are sent to PostHog API. Check PostHog dashboard to verify events are bei
 
 - [PostHog HTTP API Docs](https://posthog.com/docs/api/post-only-endpoints)
 - [Product Strategy Doc](./PRODUCT_STRATEGY.md)
-- [PostHog Setup Report](../platform/posthog-setup-report.md)
 

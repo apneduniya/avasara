@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import posthog from "posthog-js";
 
 import { InviteCodeSchema, IInviteCodeSchema } from "@/schema/invite-code";
+import { trackGA4Event, getTrafficSource } from "@/lib/analytics";
 
 import { cn } from "@/lib/utils";
 
@@ -47,6 +48,12 @@ export default function InviteCodeForm({
       // Track successful invite code submission
       posthog.capture("invite_code_submitted", {
         success: true,
+      });
+
+      // Track GA4 sign_up event (business conversion)
+      trackGA4Event("sign_up", {
+        method: "invite_code",
+        source: getTrafficSource(),
       });
 
       // redirect to the auth page with the invite code

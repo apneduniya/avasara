@@ -58,6 +58,8 @@ export default function PrivacyPolicy() {
           <li>Approximate location (country or city level)</li>
           <li>Usage data, interaction logs, and timestamps</li>
           <li>Referral URLs and session data</li>
+          <li>Analytics data (page views, clicks, session duration, user flows)</li>
+          <li>Cookies and tracking pixels from analytics providers</li>
         </ul>
 
         <h3 className="text-xl font-semibold mt-6 mb-3">
@@ -139,6 +141,10 @@ export default function PrivacyPolicy() {
             communications, or security
           </li>
           <li>
+            With analytics providers (Google Analytics, PostHog, Vercel Analytics)
+            to analyze platform usage and improve our services
+          </li>
+          <li>
             With third-party platforms when you explicitly choose to engage with
             an opportunity
           </li>
@@ -196,6 +202,73 @@ export default function PrivacyPolicy() {
         <p>
           You may disable cookies via browser settings, though some features may
           not function correctly.
+        </p>
+
+        <h3 className="text-xl font-semibold mt-6 mb-3">
+          6.1 Analytics and Tracking Services
+        </h3>
+        <p>
+          We use third-party analytics services to understand how users interact
+          with our Platform:
+        </p>
+        <ul className="list-disc pl-6 mb-4">
+          <li>
+            <strong>Google Analytics</strong> (Google LLC): Collects information
+            about your use of the Platform, including page views, session duration,
+            device information, and approximate location. Google Analytics uses
+            cookies and similar technologies.{" "}
+            <a
+              href="https://policies.google.com/privacy"
+              className="text-blue-600 hover:underline"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Google Privacy Policy
+            </a>
+            . You can opt-out via{" "}
+            <a
+              href="https://tools.google.com/dlpage/gaoptout"
+              className="text-blue-600 hover:underline"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Google Analytics Opt-out Browser Add-on
+            </a>
+            .
+          </li>
+          <li>
+            <strong>PostHog</strong> (PostHog Inc.): Collects user interactions,
+            events, and session data to help us improve platform functionality and
+            user experience.{" "}
+            <a
+              href="https://posthog.com/privacy"
+              className="text-blue-600 hover:underline"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              PostHog Privacy Policy
+            </a>
+            .
+          </li>
+          <li>
+            <strong>Vercel Analytics</strong> (Vercel Inc.): Collects aggregated
+            performance metrics and usage statistics.{" "}
+            <a
+              href="https://vercel.com/legal/privacy-policy"
+              className="text-blue-600 hover:underline"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Vercel Privacy Policy
+            </a>
+            .
+          </li>
+        </ul>
+        <p>
+          These services may process your data in countries outside your
+          jurisdiction. By using our Platform, you consent to this data processing.
+          You can manage your cookie preferences through our cookie consent banner
+          or your browser settings.
         </p>
 
         <h2 className="text-2xl font-semibold mt-8 mb-4">

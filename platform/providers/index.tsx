@@ -6,14 +6,21 @@ import { queryClient } from "@/lib/query-client";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import posthog from "posthog-js";
 import { PostHogProvider } from "@posthog/react";
+import { CookieConsentProvider, useCookieConsentContext } from "./cookie-consent-provider";
+import { hasAnalyticsConsent } from "@/lib/cookie-consent";
 
-
-export default function Providers({ children }: { children: React.ReactNode }) {
+function PostHogWrapper({ children }: { children: React.ReactNode }) {
   const [posthogClient, setPosthogClient] = useState<typeof posthog | null>(null);
+  const { hasAnalyticsConsent: consentGranted } = useCookieConsentContext();
 
   useEffect(() => {
     // Skip PostHog initialization in development
     if (process.env.NODE_ENV === "development") {
+      return;
+    }
+
+    // Only initialize if consent is granted
+    if (!consentGranted) {
       return;
     }
 
@@ -33,7 +40,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
         });
       }
     }
-  }, []);
+  }, [consentGranted]);
 
   const isProduction = process.env.NODE_ENV === "production";
   const content = (
@@ -43,7 +50,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
     </QueryClientProvider>
   );
 
-  if (isProduction && (posthogClient || posthog)) {
+  if (isProduction && consentGranted && (posthogClient || posthog)) {
     return (
       <PostHogProvider client={posthogClient || posthog}>
         {content}
@@ -52,4 +59,12 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   }
 
   return content;
+}
+
+export default function Providers({ children }: { children: React.ReactNode }) {
+  return (
+    <CookieConsentProvider>
+      <PostHogWrapper>{children}</PostHogWrapper>
+    </CookieConsentProvider>
+  );
 }
