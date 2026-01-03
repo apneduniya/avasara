@@ -300,6 +300,17 @@ function OnboardingPageContent() {
           sessionStorage.removeItem(ONBOARDING_STORAGE_KEY);
         }
 
+        // Track GA4 onboarding_complete event (business conversion)
+        // Import dynamically to avoid SSR issues
+        if (typeof window !== "undefined") {
+          const { trackGA4Event } = await import("@/lib/analytics");
+          trackGA4Event("onboarding_complete", {
+            skills_count: data.keySkills.length,
+            professional_status: data.role,
+            delivery_channel: data.deliveryChannels.includes("Telegram") ? "telegram" : "email",
+          });
+        }
+
         return { userName: user.name || user.full_name || "User" };
       },
       {

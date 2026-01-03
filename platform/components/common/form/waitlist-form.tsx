@@ -7,6 +7,7 @@ import posthog from "posthog-js";
 
 import { WaitlistSchema, IWaitlistSchema } from "@/schema/waitlist";
 import { WaitlistService } from "@/services/waitlist";
+import { trackGA4Event, getTrafficSource } from "@/lib/analytics";
 
 import { cn } from "@/lib/utils";
 
@@ -60,6 +61,12 @@ export default function WaitlistForm({
       posthog.capture("waitlist_signup_submitted", {
         success: true,
         email: data.email,
+      });
+
+      // Track GA4 sign_up event (business conversion)
+      trackGA4Event("sign_up", {
+        method: "waitlist",
+        source: getTrafficSource(),
       });
     } catch (error) {
       console.error(error);

@@ -120,12 +120,26 @@ Your canonical URLs are properly set. Keep it up!
 - HSTS headers configured?
 
 ### 7. **Analytics & Search Console** 📈 SETUP
+**Status:** ✅ Google Analytics 4 configured | ✅ PostHog tracking active | ✅ Vercel Analytics enabled
+
 **Ensure:**
-- Google Search Console verified
-- Google Analytics 4 configured
-- PostHog tracking (you have this ✅)
-- Monitor crawl errors
-- Track keyword rankings
+- ✅ Google Analytics 4 configured and tracking
+- ✅ PostHog tracking (product analytics) ✅
+- ✅ Vercel Analytics (performance monitoring) ✅
+- ⏭️ Google Search Console verified and linked to GA4
+- ⏭️ Key events marked in GA4 (`sign_up`, `onboarding_complete`)
+- ⏭️ Conversion goals configured
+- ⏭️ Monitor crawl errors in Search Console
+- ⏭️ Track keyword rankings
+- ⏭️ Set up GA4 events for business metrics (see [GOOGLE_ANALYTICS_EVENTS.md](./GOOGLE_ANALYTICS_EVENTS.md))
+
+**Next Steps:**
+1. Verify Search Console property
+2. Link Search Console to GA4 for keyword insights
+3. Implement GA4 conversion events (sign_up, onboarding_complete)
+4. Set up opportunity tracking events (opportunity_view, opportunity_click)
+5. Create conversion funnel in GA4
+6. Monitor organic traffic growth weekly
 
 ### 8. **Content Freshness** 🔄 ONGOING
 **Current:** Revalidation set to 5 minutes (good!)
@@ -159,11 +173,13 @@ Hidden content, keyword stuffing, cloaking - these shortcuts always backfire. Yo
 ### 3. **Speed Matters More Than You Think**
 Every 100ms delay = 1% conversion drop. Your edge-rendered OG images are smart.
 
-### 4. **Track Everything**
-PostHog is great, but also track:
-- Which opportunities get organic traffic
-- Which keywords rank
-- Which pages convert best
+### 4. **Track Everything (But in the Right Place)**
+You have three analytics tools - use them correctly:
+- **Google Analytics:** Track which opportunities get organic traffic, which keywords rank, which pages convert
+- **PostHog:** Track user behavior, product metrics, feature usage
+- **Vercel Analytics:** Track performance, Core Web Vitals
+
+**Key Insight:** Don't duplicate events across tools. GA4 for business/SEO, PostHog for product, Vercel for performance. See [ANALYTICS_STRATEGY.md](./ANALYTICS_STRATEGY.md) for full breakdown.
 
 ### 5. **User Experience = SEO**
 If users bounce, Google notices. Your redirect pages need to load fast and redirect smoothly.
@@ -187,10 +203,12 @@ You're already doing this well. Consider adding:
 1. ✅ **DONE:** Fix hidden content
 2. ✅ **DONE:** Add robots.txt
 3. ✅ **DONE:** Improve structured data
-4. ⏭️ **NEXT:** Add related opportunities section
-5. ⏭️ **NEXT:** Set up Google Search Console
-6. ⏭️ **NEXT:** Monitor Core Web Vitals
-7. ⏭️ **NEXT:** Add FAQ schema (if applicable)
+4. ✅ **DONE:** Configure analytics (GA4, PostHog, Vercel)
+5. ⏭️ **NEXT:** Implement GA4 conversion events (sign_up, onboarding_complete)
+6. ⏭️ **NEXT:** Set up Google Search Console and link to GA4
+7. ⏭️ **NEXT:** Add related opportunities section
+8. ⏭️ **NEXT:** Monitor Core Web Vitals
+9. ⏭️ **NEXT:** Add FAQ schema (if applicable)
 
 ---
 
@@ -222,10 +240,14 @@ You're already doing this well. Consider adding:
 - [x] Canonical URLs
 - [x] Meta titles & descriptions
 - [x] Mobile-friendly
+- [x] Google Analytics 4 configured
+- [x] PostHog tracking configured
+- [x] Vercel Analytics enabled
+- [x] Cookie consent implemented
 - [ ] Internal linking
 - [ ] FAQ schema (if applicable)
-- [ ] Google Search Console verified
-- [ ] Analytics configured
+- [ ] Google Search Console verified and linked to GA4
+- [ ] GA4 conversion events implemented (see [GOOGLE_ANALYTICS_EVENTS.md](./GOOGLE_ANALYTICS_EVENTS.md))
 - [ ] Core Web Vitals optimized
 
 ---

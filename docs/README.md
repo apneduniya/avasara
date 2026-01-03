@@ -216,6 +216,9 @@ This folder contains all technical and strategic documentation for Avasara.
 - ~~FOR_YOU_OPTIMIZATION_SUMMARY.md~~ - Consolidated into PERFORMANCE_OPTIMIZATIONS.md
 - ~~FOR_YOU_PERFORMANCE_OPTIMIZATION.md~~ - Consolidated into PERFORMANCE_OPTIMIZATIONS.md
 - ~~NEXT_STEPS.md~~ - Outdated action items, replaced by PRODUCT_STRATEGY.md
+- ~~COOKIE_CONSENT_IMPLEMENTATION.md~~ - Implementation guide, already implemented
+- ~~POSTHOG_DEBUG.md~~ - Debug guide for issues already fixed
+- ~~posthog-setup-report.md~~ - Setup report from wizard, PostHog already configured
 
 ---
 

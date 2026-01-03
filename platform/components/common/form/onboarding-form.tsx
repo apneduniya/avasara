@@ -6,6 +6,7 @@ import { useState } from "react";
 import posthog from "posthog-js";
 
 import { OnboardingSchema, IOnboardingSchema } from "@/schema/onboarding";
+import { trackGA4Event } from "@/lib/analytics";
 import SelectableOption from "@/components/common/form/option/selectable-option";
 import {
   AVAILABLE_DELIVERY_CHANNELS,
@@ -222,6 +223,13 @@ export default function OnboardingForm({
         professional_status: data.role,
         key_skills: data.keySkills,
         delivery_channels: data.deliveryChannels,
+      });
+
+      // Track GA4 onboarding_complete event (business conversion)
+      trackGA4Event("onboarding_complete", {
+        skills_count: data.keySkills.length,
+        professional_status: data.role,
+        delivery_channel: data.deliveryChannels.includes("Telegram") ? "telegram" : "email",
       });
 
       router.push("/auth");

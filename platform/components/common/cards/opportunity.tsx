@@ -22,6 +22,7 @@ import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { OpportunitiesService } from "@/services/opportunities";
 import { useAuth } from "@/hooks/use-auth";
+import { trackGA4Event } from "@/lib/analytics";
 import DislikeDialog, { DislikeReason } from "@/components/common/dialog/dislike";
 
 
@@ -120,12 +121,21 @@ export default function OpportunityCard({
   );
 
   const handleViewClick = () => {
+    // Track in PostHog (product analytics)
     posthog.capture("opportunity_viewed", {
       opportunity_id: opportunity.id,
       opportunity_title: opportunity.title,
       company_name: opportunity.company_name,
       opportunity_type: opportunity.opportunity_type,
       reward_amount: opportunity.formatted_reward_amount,
+    });
+
+    // Track GA4 opportunity_click event (business conversion)
+    trackGA4Event("opportunity_click", {
+      opportunity_id: opportunity.id.toString(),
+      opportunity_type: opportunity.opportunity_type,
+      link_url: opportunity.know_more_link,
+      link_text: "View",
     });
   };
 
@@ -467,11 +477,22 @@ export function MiniOpportunityCard({
 }: {
   opportunity: IOpportunity;
 }) {
+  const handleMiniCardClick = () => {
+    // Track GA4 opportunity_click event (business conversion)
+    trackGA4Event("opportunity_click", {
+      opportunity_id: opportunity.id.toString(),
+      opportunity_type: opportunity.opportunity_type,
+      link_url: opportunity.know_more_link,
+      link_text: "View",
+    });
+  };
+
   return (
     <>
       <Link
         href={opportunity.know_more_link}
         target="_blank"
+        onClick={handleMiniCardClick}
       >
         <button className="w-full cursor-pointer flex flex-row items-center gap-4 bg-[#FEEEEC] border border-[#1B1B1B]/[10.2%] rounded-4xl p-6">
           <Avatar className="w-14 h-14 rounded select-none">

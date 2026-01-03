@@ -8,6 +8,7 @@ import OpportunityCard, { OpportunityCardSkeleton } from "@/components/common/ca
 import { OpportunityTypeFilter } from "@/types/opportunities";
 import MicroCopy from "@/components/common/micro-copy";
 import posthog from "posthog-js";
+import { trackGA4Event } from "@/lib/analytics";
 import TransparentButton from "@/components/common/buttons/transparent";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
@@ -68,6 +69,22 @@ export default function DashboardOpportunities({
         section: type || "for-you",
         opportunities_count: opportunities.length,
         page: currentPage,
+      });
+
+      // Track GA4 view_item_list event (SEO/business metric)
+      const listId = type || "for-you";
+      const listName = type 
+        ? `${type.charAt(0).toUpperCase() + type.slice(1)} Opportunities`
+        : "All Opportunities";
+      
+      trackGA4Event("view_item_list", {
+        item_list_id: listId,
+        item_list_name: listName,
+        items: opportunities.slice(0, 10).map(opp => ({
+          item_id: opp.id.toString(),
+          item_name: opp.title,
+          item_category: opp.opportunity_type,
+        })),
       });
     }
   }, [type, isAuthLoading, isOpportunitiesLoading, opportunities.length, currentPage]);

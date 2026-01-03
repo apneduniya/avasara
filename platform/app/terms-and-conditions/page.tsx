@@ -98,6 +98,11 @@ export default function TermsAndConditions() {
           <li>Fees are non-refundable</li>
           <li>Platform availability is not guaranteed</li>
         </ul>
+        <p>
+          We use analytics and tracking technologies to improve platform
+          performance, understand user behavior, and enhance your experience. This
+          data collection is detailed in our Privacy Policy.
+        </p>
 
         <h2 className="text-2xl font-semibold mt-8 mb-4">
           7. INTELLECTUAL PROPERTY

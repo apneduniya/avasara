@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Suspense } from "react";
-import Script from "next/script";
 
 import { fontClassName } from "@/components/fonts";
 import { constructMetaData } from "@/utils/create-metadata";
 import Providers from "@/providers";
-import { Analytics } from "@vercel/analytics/next";
 import { Toaster } from "@/components/ui/sonner";
 import { PostHogPageView } from "@/lib/posthog";
+import GoogleAnalytics from "@/components/analytics/google-analytics";
+import ConditionalVercelAnalytics from "@/components/analytics/vercel-analytics";
+import CookieConsent from "@/components/common/cookie-consent";
 
 export const metadata: Metadata = constructMetaData();
 
@@ -22,30 +23,16 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={fontClassName}>
-        {gaId && (
-          <>
-            <Script
-              src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
-              strategy="afterInteractive"
-            />
-            <Script id="google-analytics" strategy="afterInteractive">
-              {`
-                window.dataLayer = window.dataLayer || [];
-                function gtag(){dataLayer.push(arguments);}
-                gtag('js', new Date());
-                gtag('config', '${gaId}');
-              `}
-            </Script>
-          </>
-        )}
         <Providers>
+          {gaId && <GoogleAnalytics gaId={gaId} />}
           <Suspense fallback={null}>
             <PostHogPageView />
           </Suspense>
           {children}
           <Toaster />
+          <CookieConsent />
+          <ConditionalVercelAnalytics />
         </Providers>
-        <Analytics />
       </body>
     </html>
   );
