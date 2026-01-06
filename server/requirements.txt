@@ -4,7 +4,7 @@ aio-pika==9.5.7
     # via server (pyproject.toml)
 aiohappyeyeballs==2.6.1
     # via aiohttp
-aiohttp==3.12.15
+aiohttp==3.13.3
     # via
     #   composio-core
     #   instructor
