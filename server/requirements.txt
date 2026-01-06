@@ -437,7 +437,7 @@ pygments==2.19.2
     #   rich
 pyjwt==2.10.1
     # via crewai
-pynacl==1.6.0
+pynacl==1.6.2
     # via paramiko
 pypdfium2==4.30.0
     # via pdfplumber
