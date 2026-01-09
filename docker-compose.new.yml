@@ -1,0 +1,372 @@
+services:
+  # API Service - HTTP Gateway
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: avasara-api
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      FRONTEND_URL: ${FRONTEND_URL}
+      DATABASE_URL: ${DATABASE_URL}
+      ASYNC_DATABASE_URL: ${ASYNC_DATABASE_URL}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-avasara}
+      POSTGRES_HOST: ${POSTGRES_HOST:-localhost}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      REDIS_URL: ${REDIS_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VIRTUAL_HOST:-/}
+      RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
+      RABBITMQ_EXCHANGE_TYPE: ${RABBITMQ_EXCHANGE_TYPE:-direct}
+      SENTRY_ENABLED: ${SENTRY_ENABLED:-false}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      BOT_SECRET_KEY: ${BOT_SECRET_KEY:-}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      METRICS_ENABLED: ${METRICS_ENABLED:-true}
+      GEOAPIFY_API_KEY: ${GEOAPIFY_API_KEY:-}
+      LOCATION_FILTER_ENABLED: ${LOCATION_FILTER_ENABLED:-true}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+      PYTHONPATH: /app:/shared:/infra
+    ports:
+      - "8000:8000"
+    volumes:
+      - api-logs:/app/logs
+    restart: unless-stopped
+    networks:
+      - monitoring
+    deploy:
+      resources:
+        limits:
+          memory: 300M
+          cpus: '0.5'
+        reservations:
+          memory: 200M
+          cpus: '0.3'
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.api.rule=Host(`api.useavasara.com`)"
+      - "traefik.http.routers.api.tls=true"
+      - "traefik.http.routers.api.tls.certresolver=letsencrypt"
+      - "traefik.http.services.api.loadbalancer.server.port=8000"
+
+  # Scraper Service - Fetches opportunities
+  scraper:
+    build:
+      context: .
+      dockerfile: scraper/Dockerfile
+    container_name: avasara-scraper
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: ${DATABASE_URL}
+      ASYNC_DATABASE_URL: ${ASYNC_DATABASE_URL}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-avasara}
+      POSTGRES_HOST: ${POSTGRES_HOST:-localhost}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VIRTUAL_HOST:-/}
+      RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
+      RABBITMQ_EXCHANGE_TYPE: ${RABBITMQ_EXCHANGE_TYPE:-direct}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      SCRAPE_DO_TOKEN: ${SCRAPE_DO_TOKEN}
+      SCRAPINGANT_API_KEY: ${SCRAPINGANT_API_KEY}
+      APSCHEDULER_ENABLED: ${APSCHEDULER_ENABLED:-true}
+      APSCHEDULER_RUN_ON_STARTUP: ${APSCHEDULER_RUN_ON_STARTUP:-false}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+      PYTHONPATH: /app:/shared:/infra
+    volumes:
+      - scraper-logs:/app/logs
+    restart: unless-stopped
+    networks:
+      - monitoring
+    deploy:
+      resources:
+        limits:
+          memory: 200M
+          cpus: '0.3'
+        reservations:
+          memory: 150M
+          cpus: '0.2'
+
+  # Ranker Service - Matches and ranks users
+  ranker:
+    build:
+      context: .
+      dockerfile: ranker/Dockerfile
+    container_name: avasara-ranker
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: ${DATABASE_URL}
+      ASYNC_DATABASE_URL: ${ASYNC_DATABASE_URL}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-avasara}
+      POSTGRES_HOST: ${POSTGRES_HOST:-localhost}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VIRTUAL_HOST:-/}
+      RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
+      RABBITMQ_EXCHANGE_TYPE: ${RABBITMQ_EXCHANGE_TYPE:-direct}
+      GEOAPIFY_API_KEY: ${GEOAPIFY_API_KEY:-}
+      LOCATION_FILTER_ENABLED: ${LOCATION_FILTER_ENABLED:-true}
+      LOCATION_FILTER_MAX_DISTANCE_KM: ${LOCATION_FILTER_MAX_DISTANCE_KM:-50.0}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+      PYTHONPATH: /app:/shared:/infra
+    volumes:
+      - ranker-logs:/app/logs
+    restart: unless-stopped
+    networks:
+      - monitoring
+    deploy:
+      resources:
+        limits:
+          memory: 250M
+          cpus: '0.4'
+        reservations:
+          memory: 150M
+          cpus: '0.2'
+
+  # Notifier Service - Notification policies
+  notifier:
+    build:
+      context: .
+      dockerfile: notifier/Dockerfile
+    container_name: avasara-notifier
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: ${DATABASE_URL}
+      ASYNC_DATABASE_URL: ${ASYNC_DATABASE_URL}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-avasara}
+      POSTGRES_HOST: ${POSTGRES_HOST:-localhost}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      REDIS_URL: ${REDIS_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VIRTUAL_HOST:-/}
+      RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
+      RABBITMQ_EXCHANGE_TYPE: ${RABBITMQ_EXCHANGE_TYPE:-direct}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+      PYTHONPATH: /app:/shared:/infra
+    volumes:
+      - notifier-logs:/app/logs
+    restart: unless-stopped
+    networks:
+      - monitoring
+    deploy:
+      resources:
+        limits:
+          memory: 150M
+          cpus: '0.2'
+        reservations:
+          memory: 100M
+          cpus: '0.1'
+
+  # Background Tasks Service - Async processing
+  background-tasks:
+    build:
+      context: .
+      dockerfile: background-tasks/Dockerfile
+    container_name: avasara-background-tasks
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: ${DATABASE_URL}
+      ASYNC_DATABASE_URL: ${ASYNC_DATABASE_URL}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-avasara}
+      POSTGRES_HOST: ${POSTGRES_HOST:-localhost}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      REDIS_URL: ${REDIS_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VIRTUAL_HOST:-/}
+      RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
+      RABBITMQ_EXCHANGE_TYPE: ${RABBITMQ_EXCHANGE_TYPE:-direct}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+      PYTHONPATH: /app:/shared:/infra
+    volumes:
+      - background-tasks-logs:/app/logs
+    restart: unless-stopped
+    networks:
+      - monitoring
+    deploy:
+      resources:
+        limits:
+          memory: 150M
+          cpus: '0.2'
+        reservations:
+          memory: 100M
+          cpus: '0.1'
+
+  # Telegram Bot - Notification delivery
+  telegram-bot:
+    build:
+      context: .
+      dockerfile: telegram-bot/Dockerfile
+    container_name: avasara-telegram-bot
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      BOT_SECRET_KEY: ${BOT_SECRET_KEY:-}
+      TELEGRAM_BOT_TIMEOUT: ${TELEGRAM_BOT_TIMEOUT:-60}
+      TELEGRAM_BOT_CONNECT_TIMEOUT: ${TELEGRAM_BOT_CONNECT_TIMEOUT:-30}
+      API_URL: ${API_URL:-http://api:8000/}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VIRTUAL_HOST:-/}
+      RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
+      RABBITMQ_EXCHANGE_TYPE: ${RABBITMQ_EXCHANGE_TYPE:-direct}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+      PYTHONPATH: /app:/shared:/infra
+    volumes:
+      - telegram-bot-logs:/app/logs
+    restart: unless-stopped
+    networks:
+      - monitoring
+    deploy:
+      resources:
+        limits:
+          memory: 150M
+          cpus: '0.2'
+        reservations:
+          memory: 100M
+          cpus: '0.1'
+
+  # Traefik - Reverse proxy
+  traefik:
+    image: traefik:v3.6
+    ports:
+      - "80:80"
+      - "443:443"
+      - "9090:9090"
+    volumes:
+      - "./traefik.toml:/etc/traefik/traefik.toml"
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+      - "./traefik-public-certificates:/certificates"
+    networks:
+      - monitoring
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dashboard.rule=Host(`traefik.useavasara.com`) && PathPrefix(`/`)"
+      - "traefik.http.routers.dashboard.tls=true"
+      - "traefik.http.routers.dashboard.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.dashboard.service=api@internal"
+      - "traefik.http.routers.dashboard.middlewares=auth"
+      - "traefik.http.middlewares.auth.basicauth.users=${TRAEFIK_DASHBOARD_AUTH_USERS}"
+
+  # # Prometheus - Metrics
+  # prometheus:
+  #   image: prom/prometheus:latest
+  #   container_name: avasara-prometheus
+  #   ports:
+  #     - "9091:9090"
+  #   volumes:
+  #     - "./prometheus.yml:/etc/prometheus/prometheus.yml:ro"
+  #     - prometheus-data:/prometheus
+  #   command:
+  #     - '--config.file=/etc/prometheus/prometheus.yml'
+  #     - '--storage.tsdb.path=/prometheus'
+  #     - '--storage.tsdb.retention.time=7d'
+  #     - '--storage.tsdb.retention.size=1GB'
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         memory: 400M
+  #         cpus: '0.5'
+  #       reservations:
+  #         memory: 200M
+  #         cpus: '0.25'
+  #   restart: unless-stopped
+  #   networks:
+  #     - monitoring
+
+  # # Grafana - Dashboards
+  # grafana:
+  #   image: grafana/grafana:latest
+  #   container_name: avasara-grafana
+  #   ports:
+  #     - "3001:3000"
+  #   environment:
+  #     - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+  #     - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+  #     - GF_USERS_ALLOW_SIGN_UP=${GRAFANA_ALLOW_SIGN_UP:-false}
+  #     - GF_DATABASE_MAX_IDLE_CONN=2
+  #     - GF_DATABASE_MAX_OPEN_CONN=5
+  #     - GF_SERVER_ENABLE_GZIP=true
+  #   volumes:
+  #     - grafana-data:/var/lib/grafana
+  #     - ./grafana/provisioning:/etc/grafana/provisioning:ro
+  #     - ./grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         memory: 150M
+  #         cpus: '0.3'
+  #       reservations:
+  #         memory: 100M
+  #         cpus: '0.1'
+  #   restart: unless-stopped
+  #   networks:
+  #     - monitoring
+  #   depends_on:
+  #     - prometheus
+
+volumes:
+  api-logs:
+  scraper-logs:
+  ranker-logs:
+  notifier-logs:
+  background-tasks-logs:
+  telegram-bot-logs:
+  prometheus-data:
+  grafana-data:
+  traefik-public-certificates:
+
+networks:
+  monitoring:
+    driver: bridge

@@ -7,10 +7,14 @@ const config = {
   host: "db-postgresql-nyc3-71827-do-user-30928862-0.i.db.ondigitalocean.com",
   port: 25061,
   database: "avasara-pool",
-  ssl: {
-    rejectUnauthorized: true,
-    ca: process.env.PG_CA || ``,
-  },
+  ssl: process.env.NODE_ENV === 'production'
+    ? {
+      rejectUnauthorized: true,
+      ca: process.env.PG_CA || ``,
+    }
+    : {
+      rejectUnauthorized: false,
+    },
 };
 
 export const auth = betterAuth({
@@ -36,7 +40,7 @@ export const auth = betterAuth({
       maxAge: 5 * 60, // 5 minutes 
     },
     expiresIn: 60 * 60 * 24 * 7 * 4,
-    updateAge: 60 * 60 * 24 * 7, 
+    updateAge: 60 * 60 * 24 * 7,
   },
   advanced: {
     cookiePrefix: "better-auth",

@@ -1,0 +1,240 @@
+services:
+  # API Service
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: avasara-api-dev
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-DEBUG}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      DATABASE_URL: ${DATABASE_URL}
+      ASYNC_DATABASE_URL: ${ASYNC_DATABASE_URL}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-avasara}
+      POSTGRES_HOST: ${POSTGRES_HOST:-localhost}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      REDIS_URL: ${REDIS_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VIRTUAL_HOST:-/}
+      RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
+      RABBITMQ_EXCHANGE_TYPE: ${RABBITMQ_EXCHANGE_TYPE:-direct}
+      SENTRY_ENABLED: ${SENTRY_ENABLED:-false}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      BOT_SECRET_KEY: ${BOT_SECRET_KEY:-}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      METRICS_ENABLED: ${METRICS_ENABLED:-true}
+      GEOAPIFY_API_KEY: ${GEOAPIFY_API_KEY:-}
+      LOCATION_FILTER_ENABLED: ${LOCATION_FILTER_ENABLED:-true}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+      PYTHONPATH: /app:/:/shared:/infra
+    volumes:
+      - ./api/app:/app:cached
+      - ./shared:/shared:ro
+      - ./infra:/infra:ro
+      - api-logs:/app/logs
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+    networks:
+      - dev
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.api-dev.rule=Host(`api.avasara.local`)"
+      - "traefik.http.routers.api-dev.entrypoints=web"
+      - "traefik.http.services.api-dev.loadbalancer.server.port=8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/status/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Scraper Worker
+  scraper:
+    build:
+      context: .
+      dockerfile: scraper/Dockerfile
+    container_name: avasara-scraper-dev
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-DEBUG}
+      DATABASE_URL: ${DATABASE_URL}
+      ASYNC_DATABASE_URL: ${ASYNC_DATABASE_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VIRTUAL_HOST:-/}
+      RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
+      SCRAPE_DO_TOKEN: ${SCRAPE_DO_TOKEN}
+      SCRAPINGANT_API_KEY: ${SCRAPINGANT_API_KEY}
+      PYTHONPATH: /app:/:/shared:/infra
+    volumes:
+      - ./scraper/app:/app:cached
+      - ./shared:/shared:ro
+      - ./infra:/infra:ro
+      - scraper-logs:/app/logs
+    restart: unless-stopped
+    networks:
+      - dev
+
+  # Ranker Worker
+  ranker:
+    build:
+      context: .
+      dockerfile: ranker/Dockerfile
+    container_name: avasara-ranker-dev
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-DEBUG}
+      DATABASE_URL: ${DATABASE_URL}
+      ASYNC_DATABASE_URL: ${ASYNC_DATABASE_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VIRTUAL_HOST:-/}
+      RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
+      PYTHONPATH: /app:/:/shared:/infra
+    volumes:
+      - ./ranker/app:/app:cached
+      - ./shared:/shared:ro
+      - ./infra:/infra:ro
+      - ranker-logs:/app/logs
+    restart: unless-stopped
+    networks:
+      - dev
+
+  # Notifier Worker
+  notifier:
+    build:
+      context: .
+      dockerfile: notifier/Dockerfile
+    container_name: avasara-notifier-dev
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-DEBUG}
+      REDIS_URL: ${REDIS_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VIRTUAL_HOST:-/}
+      RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
+      PYTHONPATH: /app:/:/shared:/infra
+    volumes:
+      - ./notifier/app:/app:cached
+      - ./shared:/shared:ro
+      - ./infra:/infra:ro
+      - notifier-logs:/app/logs
+    restart: unless-stopped
+    networks:
+      - dev
+
+  # Background Tasks Worker
+  background-tasks:
+    build:
+      context: .
+      dockerfile: background-tasks/Dockerfile
+    container_name: avasara-background-tasks-dev
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-DEBUG}
+      DATABASE_URL: ${DATABASE_URL}
+      ASYNC_DATABASE_URL: ${ASYNC_DATABASE_URL}
+      REDIS_URL: ${REDIS_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VIRTUAL_HOST:-/}
+      RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
+      GEOAPIFY_API_KEY: ${GEOAPIFY_API_KEY:-}
+      LOCATION_FILTER_ENABLED: ${LOCATION_FILTER_ENABLED:-true}
+      PYTHONPATH: /app:/:/shared:/infra
+    volumes:
+      - ./background-tasks/app:/app:cached
+      - ./shared:/shared:ro
+      - ./infra:/infra:ro
+      - background-tasks-logs:/app/logs
+    restart: unless-stopped
+    networks:
+      - dev
+
+  # Telegram Bot
+  telegram-bot:
+    build:
+      context: .
+      dockerfile: telegram-bot/Dockerfile
+    container_name: avasara-telegram-bot-dev
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-DEBUG}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      BOT_SECRET_KEY: ${BOT_SECRET_KEY:-}
+      API_URL: http://api:8000/
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VIRTUAL_HOST:-/}
+      RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
+      PYTHONPATH: /app:/:/shared:/infra
+    volumes:
+      - ./telegram-bot/app:/app:cached
+      - ./shared:/shared:ro
+      - ./infra:/infra:ro
+      - telegram-bot-logs:/app/logs
+    restart: unless-stopped
+    networks:
+      - dev
+
+  # Traefik - Reverse Proxy
+  traefik:
+    image: traefik:v3.6
+    container_name: avasara-traefik-dev
+    command:
+      - "--api.insecure=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+      - "--log.level=DEBUG"
+    ports:
+      - "80:80"
+      - "8080:8080"  # Traefik dashboard
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    networks:
+      - dev
+    restart: unless-stopped
+
+volumes:
+  api-logs:
+  scraper-logs:
+  ranker-logs:
+  notifier-logs:
+  background-tasks-logs:
+  telegram-bot-logs:
+
+networks:
+  dev:
+    driver: bridge

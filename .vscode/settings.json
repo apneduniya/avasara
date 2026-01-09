@@ -1,0 +1,22 @@
+{
+  "python.analysis.extraPaths": [
+    "${workspaceFolder}/shared",
+    "${workspaceFolder}/infra",
+    "${workspaceFolder}/api/app",
+    "${workspaceFolder}/scraper/app",
+    "${workspaceFolder}/ranker/app",
+    "${workspaceFolder}/notifier/app",
+    "${workspaceFolder}/background-tasks/app",
+    "${workspaceFolder}/telegram-bot/app"
+  ],
+  "python.autoComplete.extraPaths": [
+    "${workspaceFolder}/shared",
+    "${workspaceFolder}/infra",
+    "${workspaceFolder}/api/app",
+    "${workspaceFolder}/scraper/app",
+    "${workspaceFolder}/ranker/app",
+    "${workspaceFolder}/notifier/app",
+    "${workspaceFolder}/background-tasks/app",
+    "${workspaceFolder}/telegram-bot/app"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "extraPaths": [
+    "shared",
+    "infra",
+    "api/app",
+    "scraper/app",
+    "ranker/app",
+    "notifier/app",
+    "background-tasks/app",
+    "telegram-bot/app"
+  ],
+  "typeCheckingMode": "off",
+  "reportMissingImports": false,
+}

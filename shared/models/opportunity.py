@@ -1,0 +1,26 @@
+from sqlalchemy import Column, String, Float, DateTime, Text, Boolean
+
+from models.base import BaseOrm
+
+
+class OpportunityOrm(BaseOrm):
+    __tablename__ = "opportunities"
+
+    title = Column(String, nullable=False)
+    description = Column(Text, nullable=False)
+    platform_name = Column(String, nullable=False)
+    company_name = Column(String, nullable=True)
+    company_logo = Column(String, nullable=True)
+    deadline = Column(DateTime(timezone=True), nullable=False)
+    key_skills = Column(Text, nullable=True)
+    opportunity_type = Column(String, nullable=False)
+    location = Column(String, nullable=True, default="remote")
+    reward_amount = Column(Float, nullable=True, default=None)
+    currency = Column(String, nullable=True, default="USD")
+    know_more_link = Column(String, nullable=False)
+    platform_id = Column(String, nullable=True)
+    slug = Column(String, nullable=True, unique=True, index=True)
+    exclusive = Column(Boolean, nullable=True, default=False)
+    active = Column(Boolean, nullable=True, default=True)
+    is_verified = Column(Boolean, nullable=True, default=False)
+    is_featured = Column(Boolean, nullable=True, default=False)
