@@ -1,0 +1,92 @@
+import datetime
+import typing as t
+from typing import cast, Any
+from uuid import uuid4
+
+from shared.models.core.base import BaseSchema
+from shared.models.opportunity import OpportunityOrm
+
+
+class OpportunitySchema(BaseSchema):
+    __orm__ = OpportunityOrm
+    
+    title: str
+    description: str # short description
+    platform_name: str
+    company_name: t.Optional[str] = None
+    company_logo: t.Optional[str] = None
+    deadline: datetime.datetime
+    key_skills: t.List[str]
+    opportunity_type: t.Literal["job", "internship", "freelance", "hackathon", "scholarship", "fellowship", "grant", "events", "other"]
+    location: t.Optional[str] = "remote"
+    reward_amount: t.Optional[float] = None
+    currency: t.Optional[str] = "USD"
+    formatted_reward_amount: t.Optional[str] = None
+    know_more_link: str
+    platform_id: t.Optional[str] = None
+    exclusive: t.Optional[bool] = False
+    active: t.Optional[bool] = True
+    is_verified: t.Optional[bool] = False
+    is_featured: t.Optional[bool] = False
+    user_interaction: t.Optional[t.Literal["like", "dislike", None]] = None 
+    user_dislike_reason: t.Optional[str] = None
+
+    def to_orm(self) -> OpportunityOrm:
+        """Convert schema to ORM model."""
+        orm = OpportunityOrm()
+
+        setattr(orm, 'title', self.title)
+        setattr(orm, 'description', self.description)
+        setattr(orm, 'platform_name', self.platform_name)
+        setattr(orm, 'company_name', self.company_name)
+        setattr(orm, 'company_logo', self.company_logo)
+        setattr(orm, 'deadline', self.deadline)
+        setattr(orm, 'key_skills', ", ".join(self.key_skills))
+        setattr(orm, 'opportunity_type', self.opportunity_type)
+        setattr(orm, 'location', self.location or "remote")
+        setattr(orm, 'reward_amount', self.reward_amount)
+        setattr(orm, 'currency', self.currency or "USD")
+        setattr(orm, 'know_more_link', self.know_more_link)
+        setattr(orm, 'platform_id', self.platform_id)
+        setattr(orm, 'exclusive', self.exclusive or False)
+        setattr(orm, 'active', self.active if self.active is not None else True)
+        setattr(orm, 'is_verified', self.is_verified or False)
+        setattr(orm, 'is_featured', self.is_featured or False)
+
+        # Remove formatted reward amount from the schema
+        self.formatted_reward_amount = None
+        
+        return orm
+
+    @classmethod
+    def from_orm_entity(cls, orm: OpportunityOrm) -> "OpportunitySchema":
+        """Create schema from ORM entity."""
+        # Parse comma-separated string -> list
+        skills_str = cast(str | None, orm.key_skills)
+        skills = [s.strip() for s in (skills_str or "").split(",") if s.strip()] if skills_str else []
+
+        return cls(
+            id=cast(int | None, orm.id),
+            created_at=cast(datetime.datetime, orm.created_at),
+            updated_at=cast(datetime.datetime, orm.updated_at),
+            title=cast(str, orm.title),
+            description=cast(str, orm.description),
+            platform_name=cast(str, orm.platform_name),
+            company_name=cast(str | None, orm.company_name),
+            company_logo=cast(str | None, orm.company_logo),
+            deadline=cast(datetime.datetime, orm.deadline),
+            key_skills=skills,
+            opportunity_type=cast(Any, orm.opportunity_type),  # pyright: ignore[reportArgumentType]
+            location=cast(str | None, orm.location) or "remote",
+            reward_amount=cast(float | None, orm.reward_amount),
+            currency=cast(str | None, orm.currency) or "USD",
+            know_more_link=cast(str, orm.know_more_link),
+            platform_id=cast(str | None, orm.platform_id),
+            exclusive=cast(bool | None, orm.exclusive) or False,
+            active=cast(bool | None, orm.active) if orm.active is not None else True,
+            is_verified=cast(bool | None, orm.is_verified) or False,
+            is_featured=cast(bool | None, orm.is_featured) or False,
+            user_interaction=None,
+            user_dislike_reason=None,
+        )
+

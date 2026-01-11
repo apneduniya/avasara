@@ -12,7 +12,7 @@ from infra.config import config
 logger = logging.getLogger(__name__)
 
 # Stub for Better Auth table
-from shared.models.base import BaseOrm
+from shared.models.core.base import BaseOrm
 
 _ = sa.Table(
     'user',

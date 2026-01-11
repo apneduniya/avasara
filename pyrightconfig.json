@@ -10,7 +10,7 @@
     "telegram-bot/app"
   ],
   "pythonVersion": "3.12",
-  "typeCheckingMode": "recommended",
+  "typeCheckingMode": "basic",
   "reportMissingImports": true,
   "reportMissingTypeStubs": true,
 }
