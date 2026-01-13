@@ -6,7 +6,7 @@ import re
 import unicodedata
 
 
-def generate_slug(text: str, max_length: int = 60, existing_slug: str = None) -> str:
+def generate_slug(text: str, max_length: int = 60, existing_slug: str | None = None) -> str:
     """
     Generate a SEO-friendly slug from text, ensuring uniqueness.
     

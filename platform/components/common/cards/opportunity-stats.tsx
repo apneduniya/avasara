@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { BriefcaseBusinessIcon } from "lucide-react";
 import { useOpportunityStats } from "@/hooks/use-opportunity-stats";
 import { useAuth } from "@/hooks/use-auth";
@@ -11,25 +12,37 @@ import { getCurrencyFromCountry } from "@/utils/country-to-currency";
 
 export default function OpportunityStatsCard() {
   const { user } = useAuth();
-  const { country: detectedCountry } = useCountryFromIP();
   
-  // Priority: preferred_currency > user profile country > IP-detected country > USD fallback
-  const getCurrency = () => {
+  // 1. Determine if we need IP detection
+  const hasUserCurrency = !!(user?.preferred_currency || user?.country);
+  
+  // 2. IP detection (only if user currency is missing)
+  const { country: detectedCountry, isLoading: isIPLoading } = useCountryFromIP({ 
+    enabled: !hasUserCurrency 
+  });
+  
+  // 3. Resolve currency once we have enough info
+  const currency = useMemo(() => {
     if (user?.preferred_currency) return user.preferred_currency;
     if (user?.country) return getCurrencyFromCountry(user.country);
     if (detectedCountry) return getCurrencyFromCountry(detectedCountry);
+    // If we're still loading IP, we return null to signal we're not ready
+    if (!hasUserCurrency && isIPLoading) return null;
     return "usd";
-  };
-  
-  const currency = getCurrency();
-  const { stats } = useOpportunityStats(currency);
+  }, [user?.preferred_currency, user?.country, detectedCountry, hasUserCurrency, isIPLoading]);
 
-  if (!stats) return <Skeleton className="w-full h-22 rounded-4xl" />;
+  // 4. Fetch stats (only once currency is resolved)
+  const { stats } = useOpportunityStats(currency || "usd", { 
+    enabled: !!currency 
+  });
+
+  if (!stats) return <Skeleton className="w-full h-24 rounded-4xl" />;
 
   const { symbol, amount } = stats.total_opportunity_value;
   const { opportunity_listed } = stats;
 
-  const formattedAmount = formatNumber(amount, currency);
+  const formattedAmount = formatNumber(amount, currency || "usd");
+  const formattedOpportunities = `${opportunity_listed.toLocaleString()}`;
 
   return (
     <>
@@ -46,7 +59,7 @@ export default function OpportunityStatsCard() {
         <div className="flex gap-2.5">
           <BriefcaseBusinessIcon className="w-6 h-6" />
           <div className="flex flex-col">
-            <span className="font-semibold">{opportunity_listed}</span>
+            <span className="font-semibold">{formattedOpportunities}</span>
             <span className="text-xs">Opportunity Collected</span>
           </div>
         </div>

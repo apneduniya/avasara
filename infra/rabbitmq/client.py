@@ -14,9 +14,11 @@ from infra.config import Config, config
 
 logger = logging.getLogger(__name__)
 
-_connection_pool: Pool[Connection] | None = None
-_channel_pool: Pool[Channel] | None = None
-_exchange: Exchange | None = None
+# Per-loop storage for RabbitMQ connections and pools
+# This ensures each event loop gets its own connection (important for APScheduler threads)
+_loop_connections: dict[int, Connection] = {}
+_loop_channel_pools: dict[int, Pool[Channel]] = {}
+_loop_declared_exchanges: dict[int, set[str]] = {}
 _pool_lock = asyncio.Lock()
 
 
@@ -30,24 +32,7 @@ class DateTimeJSONEncoder(json.JSONEncoder):
 
 @dataclass
 class RabbitMQMessage[T: Any]:
-    """RabbitMQ message structure
-    
-    Attributes:
-        body: Message content to be JSON serialized
-        routing_key: Routing key for message delivery
-        headers: Optional message headers (e.g., retry count, priority)
-        timestamp: Message timestamp (defaults to current UTC time)
-    
-    Example:
-    ```
-        message = RabbitMQMessage[UserCreatedEvent](
-            body=UserCreatedEvent(user_id=123),
-            routing_key="user.created",
-            headers={"priority": "high"}
-        )
-        await client.publish(message)
-    ```
-    """
+    """RabbitMQ message structure"""
     body: T
     routing_key: str
     headers: dict[str, Any] | None = None  # pyright: ignore[reportExplicitAny]
@@ -57,72 +42,78 @@ class RabbitMQMessage[T: Any]:
 class RabbitMQClient:
     """RabbitMQ client for message queue operations"""
 
-    def __init__(self) -> None:
-        self.config: Config = config
+    def __init__(self, config_override: Config | None = None) -> None:
+        self.config: Config = config_override or config
 
     def _mask_url(self, url: str) -> str:
         """Mask sensitive information in RabbitMQ URL for logging"""
         try:
             parsed = urlparse(url)
             if parsed.password:
-                # Replace password with asterisks
                 masked_netloc = parsed.netloc.replace(f":{parsed.password}@", ":***@")
                 masked_parsed = parsed._replace(netloc=masked_netloc)
                 return urlunparse(masked_parsed)
             return url
         except Exception:
-            # If parsing fails, return as-is
             return url
 
-    async def _get_connection_pool(self) -> Pool[Connection]:
-        global _connection_pool
-        if _connection_pool is None:
-            async with _pool_lock:
-                if _connection_pool is None:
-                    _connection_pool = Pool(self._create_connection, max_size=5)
-                    logger.debug("Created RabbitMQ connection pool")
-        return _connection_pool
-
-    async def _get_channel_pool(self) -> Pool[Channel]:
-        global _channel_pool
-        if _channel_pool is None:
-            _ = await self._get_connection_pool()
-            async with _pool_lock:
-                if _channel_pool is None:
-                    _channel_pool = Pool(self._create_channel, max_size=5)
-                    logger.debug("Created RabbitMQ channel pool")
-        return _channel_pool
+    def _get_loop_id(self) -> int:
+        """Get the current event loop's ID for per-loop connection tracking."""
+        try:
+            loop = asyncio.get_running_loop()
+            return id(loop)
+        except RuntimeError:
+            raise RuntimeError("No running event loop - RabbitMQ operations require an async context")
 
     async def _get_connection(self) -> Connection:
-        pool = await self._get_connection_pool()
-        async with pool.acquire() as connection:
-            return connection
+        """Get or create a connection for the current event loop"""
+        loop_id = self._get_loop_id()
+        connection = _loop_connections.get(loop_id)
+        
+        if connection is None or connection.is_closed:
+            async with _pool_lock:
+                # Double-check after acquiring lock
+                connection = _loop_connections.get(loop_id)
+                if connection is None or connection.is_closed:
+                    connection = await self._create_connection()
+                    _loop_connections[loop_id] = connection
+                    _loop_declared_exchanges[loop_id] = set()
+                    logger.debug(f"Created RabbitMQ connection for loop {loop_id}")
+        return connection
 
-    async def _get_channel(self) -> Channel:
-        pool = await self._get_channel_pool()
-        async with pool.acquire() as channel:
-            return channel
+    async def _get_channel_pool(self) -> Pool[Channel]:
+        """Get or create a channel pool for the current event loop"""
+        loop_id = self._get_loop_id()
+        pool = _loop_channel_pools.get(loop_id)
+        
+        if pool is None:
+            async with _pool_lock:
+                # Double-check after acquiring lock
+                pool = _loop_channel_pools.get(loop_id)
+                if pool is None:
+                    pool = Pool(self._create_channel, max_size=10)
+                    _loop_channel_pools[loop_id] = pool
+                    logger.debug(f"Created RabbitMQ channel pool for loop {loop_id}")
+        return pool
+    
+    def _get_declared_exchanges(self) -> set[str]:
+        """Get the set of declared exchanges for the current loop"""
+        loop_id = self._get_loop_id()
+        if loop_id not in _loop_declared_exchanges:
+            _loop_declared_exchanges[loop_id] = set()
+        return _loop_declared_exchanges[loop_id]
 
     async def _create_connection(self) -> Connection:
-        """Create a new RabbitMQ connection
-        
-        Uses RABBITMQ_URL if provided (for CloudAMQP with SSL), 
-        otherwise falls back to individual connection parameters.
-        """
+        """Create a new robust RabbitMQ connection"""
         if self.config.RABBITMQ_URL:
             masked_url = self._mask_url(self.config.RABBITMQ_URL)
             logger.info(f"Connecting to RabbitMQ using URL: {masked_url}")
             try:
                 conn = await connect_robust(self.config.RABBITMQ_URL)
                 logger.debug("Successfully connected to RabbitMQ using URL")
-                return cast(Connection, cast(object, conn))
+                return cast(Connection, conn)
             except Exception as e:
-                error_msg = (
-                    f"Failed to connect to RabbitMQ using URL. "
-                    f"Error: {str(e)}. "
-                    f"Please check your RABBITMQ_URL environment variable or ensure the server is accessible."
-                )
-                logger.error(error_msg)
+                logger.error(f"Failed to connect to RabbitMQ using URL: {str(e)}")
                 raise
         else:
             logger.info(f"Connecting to RabbitMQ using host: {self.config.RABBITMQ_HOST}:{self.config.RABBITMQ_PORT}")
@@ -135,198 +126,153 @@ class RabbitMQClient:
                     virtualhost=self.config.RABBITMQ_VIRTUAL_HOST
                 )
                 logger.debug(f"Successfully connected to RabbitMQ at {self.config.RABBITMQ_HOST}:{self.config.RABBITMQ_PORT}")
-                return cast(Connection, cast(object, conn))
+                return cast(Connection, conn)
             except Exception as e:
-                error_msg = (
-                    f"Failed to connect to RabbitMQ at {self.config.RABBITMQ_HOST}:{self.config.RABBITMQ_PORT}. "
-                    f"Error: {str(e)}. "
-                    f"Please ensure RabbitMQ is running and accessible."
-                )
-                logger.error(error_msg)
+                logger.error(f"Failed to connect to RabbitMQ at {self.config.RABBITMQ_HOST}: {str(e)}")
                 raise
 
     async def _create_channel(self) -> Channel:
+        """Create a new channel using the singleton connection"""
         connection = await self._get_connection()
         channel = await connection.channel()
         return cast(Channel, channel)
 
-    async def create_test_connection(self) -> Connection:
-        """Create a connection for testing purposes"""
-        return await self._create_connection()
-
-    async def _get_exchange(self) -> Exchange:
-        """
-        Get or create the exchange. 
-        Exchange is a named routing entity that receives messages from publishers and routes them to one or more queues.
-        Example:
-        - Publisher: Sends messages to the exchange (e.g. `user.created`)
-        - Exchange: Routes messages to one or more queues (e.g. `user.created.queue`)
-        - Consumer: Receives messages from a queue (e.g. `user.created.queue`)
-        """
-        global _exchange
-        if _exchange is None:
-            _ = await self._get_channel_pool()
-            async with _pool_lock:
-                if _exchange is None:
-                    channel = await self._get_channel()
-                    exchange = await channel.declare_exchange(
+    async def publish[T: Any](self, message: RabbitMQMessage[T]) -> None:
+        """Publish message to exchange"""
+        try:
+            pool = await self._get_channel_pool()
+            declared_exchanges = self._get_declared_exchanges()
+            async with pool.acquire() as channel:
+                # Optimized: Only declare exchange if not already done for this loop's connection
+                if self.config.RABBITMQ_EXCHANGE_NAME not in declared_exchanges:
+                    await channel.declare_exchange(
                         self.config.RABBITMQ_EXCHANGE_NAME,
                         self.config.RABBITMQ_EXCHANGE_TYPE,
                         durable=True
                     )
-                    _exchange = cast(Exchange, exchange)
-                    logger.debug(f"Created RabbitMQ exchange: {self.config.RABBITMQ_EXCHANGE_NAME}")
-        assert _exchange is not None
-        return _exchange
-
-    async def publish[T: Any](self, message: RabbitMQMessage[T]) -> None:
-        """Publish message to queue"""
-        try:
-            exchange = await self._get_exchange()
-            _ = await exchange.publish(
-                Message(
-                    body=json.dumps(message.body, cls=DateTimeJSONEncoder).encode(),
-                    headers=message.headers or {}
-                ),
-                routing_key=message.routing_key
-            )
+                    declared_exchanges.add(self.config.RABBITMQ_EXCHANGE_NAME)
+                
+                # Get the exchange without re-declaring (ensure=False)
+                exchange = await channel.get_exchange(
+                    self.config.RABBITMQ_EXCHANGE_NAME,
+                    ensure=False
+                )
+                
+                await exchange.publish(
+                    Message(
+                        body=json.dumps(message.body, cls=DateTimeJSONEncoder).encode(),
+                        headers=message.headers or {}
+                    ),
+                    routing_key=message.routing_key
+                )
             logger.debug(f"Published message to routing_key: {message.routing_key}")
         except Exception as e:
-            error_msg = (
-                f"Error publishing message to routing_key '{message.routing_key}'. "
-                f"Error: {str(e)}. "
-                f"Please check that the exchange '{self.config.RABBITMQ_EXCHANGE_NAME}' exists and is accessible."
-            )
-            logger.error(error_msg)
+            logger.error(f"Error publishing message to {message.routing_key}: {str(e)}")
             raise
 
-    async def consume(self, queue_name: str, callback: Callable[[Any], Awaitable[None]], max_retries: int = 3) -> None:  # pyright: ignore[reportExplicitAny]
-        """Consume messages from queue"""
-        try:
-            channel = await self._get_channel()
-            exchange = await self._get_exchange()
-
-            dlq_name = f"{queue_name}_dlq"
-            
-            # Try to use existing DLQ first (passive declaration)
+    async def consume(self, queue_name: str, callback: Callable[[Any], Awaitable[None]], max_retries: int = 3) -> None:
+        """Consume messages from a queue with automatic recovery and prefetch control"""
+        
+        while True:
             try:
-                dlq = await channel.declare_queue(dlq_name, passive=True)
-                logger.debug(f"Using existing dead letter queue: {dlq_name}")
-            except Exception:
-                # DLQ doesn't exist, create it
-                dlq = await channel.declare_queue(dlq_name, durable=True)
-                _ = await dlq.bind(exchange, dlq_name)
-                logger.info(f"Created new dead letter queue: {dlq_name}")
-
-            # Try to use existing queue first (passive declaration)
-            try:
-                queue = await channel.declare_queue(queue_name, passive=True)
-                logger.info(f"Connected to existing queue: {queue_name}")
-            except Exception:
-                # Queue doesn't exist, create it with DLQ configuration
-                queue = await channel.declare_queue(
-                    queue_name,
-                    durable=True,
-                    arguments={
-                        "x-dead-letter-exchange": self.config.RABBITMQ_EXCHANGE_NAME,
-                        "x-dead-letter-routing-key": dlq_name,
-                    }
-                )
-                logger.info(f"Created new queue: {queue_name} (DLQ: {dlq_name})")
-
-            # Ensure queue is bound to exchange
-            _ = await queue.bind(exchange, queue_name)
-            logger.info(f"Started consuming from queue: {queue_name}")
-
-            async with queue.iterator() as queue_iter:
-                logger.info(f"⏳ Waiting for messages on queue: {queue_name}...")
-                async for message in queue_iter:
-                    retry_count = 0
-                    try:
-                        retry_count_raw = message.headers.get("x-retry-count", 0) if message.headers else 0
-                        retry_count = int(retry_count_raw) if isinstance(retry_count_raw, (int, str)) else 0
-                        body = json.loads(message.body.decode()) # pyright: ignore[reportAny]
-                        await callback(body)
-                        await message.ack()
-                        logger.debug(f"Message processed successfully from {queue_name}")
-                    except Exception as e:
-                        error_msg = (
-                            f"Error processing message from queue '{queue_name}' (retry {retry_count}/{max_retries}). "
-                            f"Error: {str(e)}"
+                connection = await self._get_connection()
+                declared_exchanges = self._get_declared_exchanges()
+                
+                # Use a dedicated channel for long-running consumption
+                async with connection.channel() as channel:
+                    # Set QoS (prefetch count) to ensure fair message distribution
+                    # and prevent worker from being overwhelmed
+                    await channel.set_qos(prefetch_count=10)
+                    
+                    # Optimized exchange declaration
+                    if self.config.RABBITMQ_EXCHANGE_NAME not in declared_exchanges:
+                        exchange = await channel.declare_exchange(
+                            self.config.RABBITMQ_EXCHANGE_NAME,
+                            self.config.RABBITMQ_EXCHANGE_TYPE,
+                            durable=True
                         )
-                        logger.error(error_msg, exc_info=True)
-                        if retry_count < max_retries:
-                            await message.nack(requeue=True)
-                            warning_msg = (
-                                f"Message requeued (retry {retry_count + 1}/{max_retries}) "
-                                f"from queue: {queue_name}"
-                            )
-                            logger.warning(warning_msg)
-                        else:
-                            await message.nack(requeue=False)
-                            error_msg = (
-                                f"Message exceeded max retries ({max_retries}), "
-                                f"sending to dead letter queue: {dlq_name}"
-                            )
-                            logger.error(error_msg)
-        except Exception as e:
-            error_msg = (
-                f"Error consuming messages from queue '{queue_name}'. "
-                f"Error: {str(e)}. "
-                f"Please check that the exchange '{self.config.RABBITMQ_EXCHANGE_NAME}' exists and RabbitMQ is accessible."
-            )
-            logger.error(error_msg)
-            raise
+                        declared_exchanges.add(self.config.RABBITMQ_EXCHANGE_NAME)
+                    else:
+                        exchange = await channel.get_exchange(
+                            self.config.RABBITMQ_EXCHANGE_NAME,
+                            ensure=False
+                        )
+
+                    dlq_name = f"{queue_name}_dlq"
+                    # Declare DLQ
+                    dlq = await channel.declare_queue(dlq_name, durable=True)
+                    await dlq.bind(exchange, dlq_name)
+
+                    # Declare main queue with DLQ binding
+                    queue = await channel.declare_queue(
+                        queue_name,
+                        durable=True,
+                        arguments={
+                            "x-dead-letter-exchange": self.config.RABBITMQ_EXCHANGE_NAME,
+                            "x-dead-letter-routing-key": dlq_name,
+                        }
+                    )
+                    
+                    await queue.bind(exchange, queue_name)
+                    logger.info(f"Started consuming from {queue_name}")
+
+                    # Using queue.iterator() is more robust for long-running consumers
+                    async with queue.iterator() as queue_iter:
+                        async for message in queue_iter:
+                            try:
+                                # message.process() is a context manager that automatically 
+                                # acks on success and nacks on failure
+                                async with message.process(requeue=True, ignore_processed=True):
+                                    body = json.loads(message.body.decode())
+                                    await callback(body)
+                            except Exception as e:
+                                logger.error(f"Error processing message from {queue_name}: {str(e)}")
+                                # The context manager handles the nack, but we log the error here
+                                
+            except (asyncio.CancelledError, KeyboardInterrupt):
+                logger.info(f"Stopped consuming from {queue_name}")
+                break
+            except Exception as e:
+                wait_time = 5
+                logger.error(f"RabbitMQ consumer loop failure for {queue_name}. Retrying in {wait_time}s... Error: {e}")
+                await asyncio.sleep(wait_time)
 
     async def close(self) -> None:
-        """Close all connections"""
-        global _connection_pool, _channel_pool, _exchange
-        try:
-            if _channel_pool:
-                await _channel_pool.close()
-                _channel_pool = None
-            if _connection_pool:
-                await _connection_pool.close()
-                _connection_pool = None
-            _exchange = None
-            logger.info("Closed RabbitMQ connections")
-        except Exception as e:
-            logger.error(f"Error closing connections: {e}")
-            raise
+        """Close all connections and pools for the current event loop"""
+        loop_id = self._get_loop_id()
+        async with _pool_lock:
+            # Close channel pool for this loop
+            if loop_id in _loop_channel_pools:
+                try:
+                    await _loop_channel_pools[loop_id].close()
+                except Exception as e:
+                    logger.debug(f"Error closing channel pool: {e}")
+                del _loop_channel_pools[loop_id]
+            
+            # Close connection for this loop
+            if loop_id in _loop_connections:
+                try:
+                    await _loop_connections[loop_id].close()
+                except Exception as e:
+                    logger.debug(f"Error closing connection: {e}")
+                del _loop_connections[loop_id]
+            
+            # Clear declared exchanges for this loop
+            if loop_id in _loop_declared_exchanges:
+                del _loop_declared_exchanges[loop_id]
+                
+            logger.info("Closed RabbitMQ resources")
 
 
 async def test_rabbitmq_connection(timeout: float = 5.0) -> bool:
-    """Test RabbitMQ connection by creating a connection and channel.
-    
-    Args:
-        timeout: Maximum time to wait for connection (default: 5 seconds)
-    
-    Returns:
-        True if connection is successful, False otherwise
-    """
+    """Test RabbitMQ connection"""
     try:
         client = RabbitMQClient()
-        connection = await asyncio.wait_for(client.create_test_connection(), timeout=timeout)
+        connection = await asyncio.wait_for(client._create_connection(), timeout=timeout)
         if connection and not connection.is_closed:
-            # Test if we can create a channel
-            channel = await connection.channel()
-            await channel.close()
             await connection.close()
-            logger.debug("RabbitMQ connection test successful")
             return True
-        logger.warning("RabbitMQ connection test failed: connection is closed")
-        return False
-    except asyncio.TimeoutError:
-        warning_msg = (
-            f"RabbitMQ connection test timed out after {timeout}s. "
-            f"Please check that RabbitMQ is running and accessible."
-        )
-        logger.warning(warning_msg)
         return False
     except Exception as e:
-        warning_msg = (
-            f"RabbitMQ connection test failed: {str(e)}. "
-            f"Please check your RabbitMQ configuration and ensure the server is accessible."
-        )
-        logger.warning(warning_msg)
+        logger.warning(f"RabbitMQ connection test failed: {e}")
         return False

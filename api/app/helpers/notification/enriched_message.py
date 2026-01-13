@@ -10,12 +10,12 @@ Answers the three key questions:
 import datetime
 from typing import Optional, List
 
-from schemas.opportunity import OpportunitySchema
-from schemas.users_profile import UserProfileSchema
-from utils.currency_formatter import CurrencyFormatter
-from utils.currency_converter import CurrencyConverter
-from core.logging import logger
-from utils.opportunity_link import get_custom_opportunity_link
+from shared.schemas.opportunity import OpportunitySchema
+from shared.schemas.users_profile import UserProfileSchema
+from shared.utils.currency import CurrencyFormatter
+from infra.currency.converter import CurrencyConverter
+from app.core.logging import logger
+from app.utils.opportunity_link import get_custom_opportunity_link
 
 
 # Mapping of opportunity types to user-friendly category names
@@ -250,7 +250,7 @@ async def format_enriched_opportunity(
     # Frontend will handle authentication and redirect to actual link
     # Note: opportunity.slug may not be available in schema, generate from title if needed
     custom_link = get_custom_opportunity_link(
-        opportunity_id=opportunity.id, 
+        opportunity_id=opportunity.id or 0, 
         title=opportunity.title, 
         slug=getattr(opportunity, 'slug', None) or ""
     )

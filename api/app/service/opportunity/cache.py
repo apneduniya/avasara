@@ -6,13 +6,13 @@ Handles caching of personalized opportunity recommendations.
 
 from typing import Optional
 
-from service.cache.base import BaseCacheService
-from service.cache.key_builder import CacheKeyBuilder
-from service.cache.types import CacheType
-from models.pageable import PageResponseSchema
-from schemas.opportunity import OpportunitySchema
+from app.service.cache.base import BaseCacheService
+from app.service.cache.key_builder import CacheKeyBuilder
+from app.service.cache.types import CacheType
+from shared.models.core.pageable import PageResponseSchema
+from shared.schemas.opportunity import OpportunitySchema
 from infra.config import config
-from core.logging import logger
+from app.core.logging import logger
 
 
 class ForYouCacheService(BaseCacheService):

@@ -5,14 +5,18 @@ Provides trending opportunities when users have insufficient profile data
 (< 3 skills or profile < 7 days old).
 """
 
+import typing as t
 from typing import List, Optional
 from datetime import datetime, timezone, timedelta
 
-from core.logging import logger
-from schemas.opportunity import OpportunitySchema
-from repository.opportunity import OpportunityRepository
-from repository.user_opportunity_interaction import UserOpportunityInteractionRepository
-from models.pageable import PageRequestSchema
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.logging import logger
+from shared.schemas.opportunity import OpportunitySchema
+from app.repository.opportunity import OpportunityRepository
+from app.repository.user_opportunity_interaction import UserOpportunityInteractionRepository
+from shared.models.core.pageable import PageRequestSchema
+from app.utils.opportunity_link import get_custom_opportunity_link
 
 
 class ColdStartService:
@@ -56,7 +60,8 @@ class ColdStartService:
     async def get_trending_opportunities(
         self,
         limit: int = 10,
-        days_back: int = 7
+        days_back: int = 7,
+        session: AsyncSession | None = None
     ) -> List[OpportunitySchema]:
         """
         Get trending opportunities based on user interactions.
@@ -94,7 +99,8 @@ class ColdStartService:
     async def _get_trending_by_interactions(
         self,
         threshold_date: datetime,
-        limit: int
+        limit: int,
+        session: AsyncSession | None = None
     ) -> List[OpportunitySchema]:
         """
         Get trending opportunities based on interaction counts.
@@ -110,13 +116,14 @@ class ColdStartService:
             # Get interaction counts per opportunity
             interaction_counts = await self.interaction_repository.get_opportunity_interaction_counts(
                 threshold_date=threshold_date,
-                limit=limit
+                limit=limit,
+                session=session
             )
             
             if not interaction_counts:
                 # No interactions found, fall back to recent opportunities
                 logger.debug("No interactions found, using recent opportunities fallback")
-                return await self._get_recent_opportunities_fallback(limit)
+                return await self._get_recent_opportunities_fallback(limit, session=session)
             
             # Extract opportunity IDs
             opportunity_ids = [str(opp_id) for opp_id, _ in interaction_counts]
@@ -124,34 +131,13 @@ class ColdStartService:
             # Fetch full opportunity details
             # Convert string IDs to int for get_by_ids
             opportunity_ids_int = [int(opp_id) for opp_id in opportunity_ids]
-            opportunities = await self.opportunity_repository.get_by_ids(opportunity_ids_int)
+            opportunities = await self.opportunity_repository.get_by_ids(opportunity_ids_int, session=session)
             
-            # Convert to schemas
+            # Convert to schemas using from_orm_entity for proper ORM -> Schema conversion
             opportunity_schemas = []
             for opp in opportunities:
                 try:
-                    schema = OpportunitySchema(
-                        id=opp.id,
-                        title=opp.title,
-                        description=opp.description,
-                        platform_name=opp.platform_name,
-                        company_name=opp.company_name,
-                        company_logo=opp.company_logo,
-                        deadline=opp.deadline,
-                        reward_amount=opp.reward_amount,
-                        currency=opp.currency,
-                        key_skills=[skill.strip() for skill in opp.key_skills.split(",")] if opp.key_skills else [],
-                        opportunity_type=opp.opportunity_type,
-                        location=opp.location,
-                        know_more_link=opp.know_more_link,
-                        platform_id=opp.platform_id,
-                        exclusive=opp.exclusive,
-                        active=opp.active,
-                        is_verified=opp.is_verified,
-                        is_featured=opp.is_featured,
-                        created_at=opp.created_at,
-                        updated_at=opp.updated_at
-                    )
+                    schema = OpportunitySchema.from_orm_entity(opp)
                     opportunity_schemas.append(schema)
                 except Exception as e:
                     logger.warning(f"Error converting opportunity {opp.id} to schema: {e}")
@@ -163,7 +149,7 @@ class ColdStartService:
             logger.error(f"Error getting trending by interactions: {e}", exc_info=True)
             return await self._get_recent_opportunities_fallback(limit)
     
-    async def _get_recent_opportunities_fallback(self, limit: int) -> List[OpportunitySchema]:
+    async def _get_recent_opportunities_fallback(self, limit: int, session: AsyncSession | None = None) -> List[OpportunitySchema]:
         """
         Fallback: Get recent opportunities when trending data is unavailable.
         
@@ -177,7 +163,7 @@ class ColdStartService:
         
         try:
             # Use get_paged_items_with_deadline with no deadline filter to get recent active opportunities
-            from models.pageable import PageRequestSchema
+            from shared.models.core.pageable import PageRequestSchema
             pageable = PageRequestSchema(
                 page=1,
                 size=limit,
@@ -185,38 +171,18 @@ class ColdStartService:
                 direction='DESC'
             )
             
-            opportunities, _ = await self.opportunity_repository.get_paged_items_with_deadline(
+            opportunities, _ = await self.opportunity_repository.get_paged_items_with_filters(
                 pageable,
                 deadline_keyword=None,
-                expired=False
+                expired=False,
+                session=session
             )
             
-            # Convert to schemas
+            # Convert to schemas using from_orm_entity
             opportunity_schemas = []
             for opp in opportunities:
                 try:
-                    schema = OpportunitySchema(
-                        id=opp.id,
-                        title=opp.title,
-                        description=opp.description,
-                        platform_name=opp.platform_name,
-                        company_name=opp.company_name,
-                        company_logo=opp.company_logo,
-                        deadline=opp.deadline,
-                        reward_amount=opp.reward_amount,
-                        currency=opp.currency,
-                        key_skills=[skill.strip() for skill in opp.key_skills.split(",")] if opp.key_skills else [],
-                        opportunity_type=opp.opportunity_type,
-                        location=opp.location,
-                        know_more_link=opp.know_more_link,
-                        platform_id=opp.platform_id,
-                        exclusive=opp.exclusive,
-                        active=opp.active,
-                        is_verified=opp.is_verified,
-                        is_featured=opp.is_featured,
-                        created_at=opp.created_at,
-                        updated_at=opp.updated_at
-                    )
+                    schema = OpportunitySchema.from_orm_entity(opp)
                     opportunity_schemas.append(schema)
                 except Exception as e:
                     logger.warning(f"Error converting opportunity {opp.id} to schema: {e}")

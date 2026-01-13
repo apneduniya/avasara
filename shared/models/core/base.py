@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 import sqlalchemy as sa
 from sqlalchemy import Column, DateTime, BigInteger, MetaData
-from sqlalchemy.orm import declarative_base
+from sqlalchemy.orm import declarative_base, Mapped, mapped_column
 
 POSTGRES_INDEXES_NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
@@ -24,9 +24,9 @@ class BaseOrm(Base): # pyright: ignore[reportAny]
     __abstract__: ClassVar[bool] = True
     __table_args__: ClassVar[dict[str, bool]] = {"extend_existing": True}
 
-    id: Column[int] = Column(BigInteger, primary_key=True, autoincrement=True, nullable=False)
-    created_at: Column[datetime] = Column(DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False)
-    updated_at: Column[datetime] = Column(
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
         onupdate=lambda: datetime.now(timezone.utc),

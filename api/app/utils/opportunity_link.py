@@ -3,10 +3,10 @@ Utility functions for generating opportunity links.
 """
 
 from infra.config import config
-from utils.slug import generate_slug
+from app.utils.slug import generate_slug
 
 
-def get_custom_opportunity_link(opportunity_id: int = None, title: str = "", slug: str = "") -> str:
+def get_custom_opportunity_link(opportunity_id: int | None = None, title: str = "", slug: str = "") -> str:
     """
     Generate custom opportunity link with SEO-friendly slug for frontend routing.
     

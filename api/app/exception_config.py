@@ -4,10 +4,10 @@ import logging
 from fastapi.encoders import jsonable_encoder
 from starlette.requests import Request
 from starlette.responses import JSONResponse
-from starlette.status import HTTP_422_UNPROCESSABLE_ENTITY, HTTP_500_INTERNAL_SERVER_ERROR, HTTP_404_NOT_FOUND
+from starlette.status import HTTP_422_UNPROCESSABLE_ENTITY, HTTP_500_INTERNAL_SERVER_ERROR
 
-from core.error_codes import ErrorCode, ErrorMessage
-from type_definitions.base import ErrorDetail
+from app.core.error_codes import ErrorCode, ErrorMessage
+from app.type_defs.base import ErrorDetail
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +30,7 @@ def _build_validation_errors(exc, title):
     }
 
 
-def _build_error_dict(title, msg, error_code: ErrorCode = None):
+def _build_error_dict(title, msg, error_code: ErrorCode | None = None):
     """Build error response with error code"""
     code = error_code.value if error_code else ErrorCode.INTERNAL_SERVER_ERROR.value
     user_message = ErrorMessage.get_message(error_code) if error_code else msg
@@ -78,7 +78,7 @@ async def http_exception_handler(request, exc):
     }
     
     error_code = error_code_map.get(exc.status_code)
-    error_dict = _build_error_dict("HTTP Exception", exc.detail, error_code)
+    error_dict = _build_error_dict("HTTP Exception", exc.detail, error_code or ErrorCode.INTERNAL_SERVER_ERROR)
     
     return JSONResponse(
         status_code=exc.status_code,

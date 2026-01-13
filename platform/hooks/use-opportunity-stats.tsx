@@ -19,7 +19,8 @@ const statsService = new StatsService();
  * By default it requests stats in USD; you can pass a different currency code
  * (e.g. "inr", "eur", "sol") which will be validated by the backend.
  */
-export function useOpportunityStats(currency: string = "usd") {
+export function useOpportunityStats(currency: string = "usd", options: { enabled?: boolean } = {}) {
+  const { enabled = true } = options;
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: opportunityStatsKeys.byCurrency(currency),
     queryFn: async () => {
@@ -31,6 +32,7 @@ export function useOpportunityStats(currency: string = "usd") {
     },
     staleTime: 4 * 60 * 60 * 1000, // 4 hours (increased from 2 hours to match backend cache)
     retry: 1,
+    enabled,
   });
 
   return {

@@ -24,7 +24,7 @@ from app.service.opportunity.cache import ForYouCacheService
 from app.service.opportunity.refresh import ForYouCacheRefreshService
 from app.service.users.profile import UsersProfileService, UserProfileNotFoundError
 from app.repository.user_opportunity_interaction import UserOpportunityInteractionRepository
-from app.types.base import BackendAPIResponse
+from app.type_defs.base import BackendAPIResponse
 from app.schemas.opportunity import OpportunitySchema
 from app.schemas.dislike_request import DislikeRequestSchema
 from app.utils.redis import get_redis_client

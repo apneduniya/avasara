@@ -1,11 +1,15 @@
 import datetime
+import typing as t
 from typing import Literal, Optional, Dict, Tuple
 
-from core.logging import logger
+from app.core.logging import logger
 
+
+# Type alias for deadline keywords
+DeadlineKeyword = Literal['day', 'week', 'month', 'year']
 
 # Simple, reusable mapping for deadline windows (in days)
-DEADLINE_WINDOWS_DAYS: Dict[Literal['day', 'week', 'month', 'year'], int] = {
+DEADLINE_WINDOWS_DAYS: Dict[DeadlineKeyword, int] = {
     "day": 1,
     "week": 7,
     "month": 30,  # approximate, good enough for filtering UI
@@ -13,7 +17,7 @@ DEADLINE_WINDOWS_DAYS: Dict[Literal['day', 'week', 'month', 'year'], int] = {
 }
 
 
-def get_deadline_range(keyword: Optional[Literal['day', 'week', 'month', 'year']]) -> Optional[Tuple[datetime.datetime, datetime.datetime]]:
+def get_deadline_range(keyword: Optional[DeadlineKeyword]) -> Optional[Tuple[datetime.datetime, datetime.datetime]]:
     """
     Resolve a human keyword like 'day', 'week', 'month', 'year' into a
     concrete [now, now+delta] datetime range in UTC.
@@ -24,7 +28,7 @@ def get_deadline_range(keyword: Optional[Literal['day', 'week', 'month', 'year']
     if not keyword:
         return None
 
-    normalized = keyword.lower().strip()
+    normalized = t.cast(DeadlineKeyword, keyword.lower().strip())
     days = DEADLINE_WINDOWS_DAYS.get(normalized)
 
     if days is None:

@@ -1,0 +1,108 @@
+.confettiButton {
+  position: relative;
+  --confetti-color: #3474FF;
+}
+
+.confettiButton::before,
+.confettiButton::after {
+  position: absolute;
+  content: "";
+  display: block;
+  width: 200%;
+  height: 200%;
+  left: -50%;
+  z-index: -1;
+  transition: all ease-in-out 0.5s;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.confettiButton::before {
+  display: none;
+  top: -100%;
+  background-image: radial-gradient(circle, var(--confetti-color) 20%, transparent 20%),
+    radial-gradient(circle, transparent 20%, var(--confetti-color) 20%, transparent 30%),
+    radial-gradient(circle, var(--confetti-color) 20%, transparent 20%),
+    radial-gradient(circle, var(--confetti-color) 20%, transparent 20%),
+    radial-gradient(circle, transparent 10%, var(--confetti-color) 15%, transparent 20%),
+    radial-gradient(circle, var(--confetti-color) 20%, transparent 20%),
+    radial-gradient(circle, var(--confetti-color) 20%, transparent 20%),
+    radial-gradient(circle, var(--confetti-color) 20%, transparent 20%),
+    radial-gradient(circle, var(--confetti-color) 20%, transparent 20%);
+  background-size: 15% 15%, 25% 25%, 20% 20%, 25% 25%, 22% 22%, 15% 15%, 20% 20%, 15% 15%, 22% 22%;
+}
+
+.confettiButton::after {
+  display: none;
+  bottom: -100%;
+  background-image: radial-gradient(circle, var(--confetti-color) 20%, transparent 20%),
+    radial-gradient(circle, var(--confetti-color) 20%, transparent 20%),
+    radial-gradient(circle, transparent 10%, var(--confetti-color) 15%, transparent 20%),
+    radial-gradient(circle, var(--confetti-color) 20%, transparent 20%),
+    radial-gradient(circle, var(--confetti-color) 20%, transparent 20%),
+    radial-gradient(circle, var(--confetti-color) 20%, transparent 20%),
+    radial-gradient(circle, var(--confetti-color) 20%, transparent 20%);
+  background-size: 20% 20%, 25% 25%, 22% 22%, 25% 25%, 20% 20%, 15% 15%, 25% 25%;
+}
+
+.animate::before {
+  display: block;
+  animation: topBubbles cubic-bezier(0.2, 1, 0.4, 1) 1.2s forwards;
+}
+
+.animate::after {
+  display: block;
+  animation: bottomBubbles cubic-bezier(0.2, 1, 0.4, 1) 1.2s forwards;
+  animation-delay: 0.1s; /* Staggered wave */
+}
+
+.animate {
+  animation: buttonPop cubic-bezier(0.2, 1, 0.4, 1) 0.4s forwards;
+}
+
+@keyframes buttonPop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes topBubbles {
+  0% {
+    background-position: 5% 90%, 10% 90%, 10% 90%, 15% 90%, 25% 90%, 25% 90%, 40% 90%, 55% 90%, 70% 90%;
+    opacity: 1;
+  }
+  70% {
+    background-position: -15% 70%, -15% 10%, 10% 20%, 20% -20%, 30% 10%, 22% 30%, 50% 30%, 65% 0%, 120% 20%;
+    opacity: 1;
+    background-size: 15% 15%, 25% 25%, 20% 20%, 25% 25%, 22% 22%, 15% 15%, 20% 20%, 15% 15%, 22% 22%;
+  }
+  100% {
+    background-position: -25% 60%, -25% 0%, 10% 10%, 20% -30%, 30% 0%, 22% 20%, 50% 20%, 65% -10%, 130% 10%;
+    background-size: 0% 0%, 0% 0%, 0% 0%, 0% 0%, 0% 0%, 0% 0%;
+    opacity: 0;
+  }
+}
+
+@keyframes bottomBubbles {
+  0% {
+    background-position: 10% -10%, 30% 10%, 55% -10%, 70% -10%, 85% -10%, 70% -10%, 70% 0%;
+    opacity: 1;
+  }
+  70% {
+    background-position: -15% 80%, 20% 80%, 45% 60%, 60% 120%, 75% 70%, 95% 60%, 125% 0%;
+    opacity: 1;
+    background-size: 20% 20%, 25% 25%, 22% 22%, 25% 25%, 20% 20%, 15% 15%, 25% 25%;
+  }
+  100% {
+    background-position: -25% 90%, 20% 90%, 45% 70%, 60% 130%, 75% 80%, 95% 70%, 135% 10%;
+    background-size: 0% 0%, 0% 0%, 0% 0%, 0% 0%, 0% 0%, 0% 0%;
+    opacity: 0;
+  }
+}

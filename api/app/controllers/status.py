@@ -1,17 +1,19 @@
 import os
 import time
-from datetime import datetime
+import asyncio
+from typing import Any
+from datetime import datetime, timezone
 
 from fastapi import APIRouter
 from fastapi_restful.cbv import cbv
 
-from core.logging import logger
+from app.core.logging import logger
 from infra.config import config
-from repository.core.session import check_database_connection, get_pool_status
-from utils.redis import test_redis_connection
-from service.core.rabbitmq import test_rabbitmq_connection
-from schemas.status import StatusSchema
-from type_definitions.base import BackendAPIResponse
+from infra.postgres import check_database_connection, get_pool_status
+from infra.redis.client import test_redis_connection, get_service_heartbeat
+from app.service.core.rabbitmq import test_rabbitmq_connection
+from shared.schemas.status import StatusSchema
+from app.type_defs.base import BackendAPIResponse
 
 
 status_router = APIRouter()
@@ -22,7 +24,7 @@ class StatusController:
     def __init__(self):
         pass
 
-    @status_router.get("/health", response_model=dict, status_code=200)
+    @status_router.get("/health", response_model=dict[str, Any], status_code=200)
     async def health_check(self):
         """
         Lightweight health check endpoint for load balancers and Kubernetes.
@@ -40,7 +42,7 @@ class StatusController:
         if db_healthy:
             return {
                 "status": "healthy",
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
                 "response_time_ms": round(response_time, 2)
             }
         else:
@@ -49,7 +51,7 @@ class StatusController:
                 status_code=503,
                 detail={
                     "status": "unhealthy",
-                    "timestamp": datetime.utcnow().isoformat(),
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
                     "response_time_ms": round(response_time, 2),
                     "reason": "Database connection failed"
                 }
@@ -57,78 +59,77 @@ class StatusController:
 
     @status_router.get("/", response_model=BackendAPIResponse[StatusSchema], status_code=200)
     async def get_status(self):
-        """
-        Get the current status of the application.
-        
-        This endpoint provides health check information including:
-        - Application status
-        - Environment information
-        - Database connection status
-        - Redis connection status
-        - RabbitMQ connection status
-        - Scheduler status (if enabled)
-        
-        This endpoint does not require authentication and is suitable for cron job monitoring.
-        """
+        """Get current application status."""
         logger.info("Status check requested")
         start_time = time.time()
         
         try:
-            # Check database connection with timing
-            logger.debug("Checking database connection...")
-            db_start = time.time()
-            db_available = await check_database_connection()
-            db_response_time = (time.time() - db_start) * 1000
+            # Core infrastructure checks (optimized)
+            # Parallelize connection checks
+            results = await asyncio.gather(
+                check_database_connection(),
+                get_pool_status(),
+                test_redis_connection(),
+                test_rabbitmq_connection(),
+                return_exceptions=True
+            )
             
-            # Get connection pool status
-            pool_status = await get_pool_status()
+            db_available = results[0] if not isinstance(results[0], BaseException) else False
+            pool_status = results[1] if not isinstance(results[1], BaseException) else {}
+            redis_available = results[2] if not isinstance(results[2], BaseException) else False
+            rabbitmq_available = results[3] if not isinstance(results[3], BaseException) else False
             
-            database_status = {
-                "connected": db_available,
-                "status": "healthy" if db_available else "unhealthy",
-                "pool": pool_status,
-                "response_time_ms": round(db_response_time, 2)
-            }
+            database_status = {"connected": db_available, "status": "healthy" if db_available else "unhealthy", "pool": pool_status}
+            redis_status = {"connected": redis_available, "status": "healthy" if redis_available else "unavailable"}
+            rabbitmq_status = {"connected": rabbitmq_available, "status": "healthy" if rabbitmq_available else "unavailable"}
             
-            # Check Redis connection with timing
-            logger.debug("Checking Redis connection...")
-            redis_start = time.time()
-            redis_available = await test_redis_connection()
-            redis_response_time = (time.time() - redis_start) * 1000
-            redis_status = {
-                "connected": redis_available,
-                "status": "healthy" if redis_available else "unavailable",
-                "configured": bool(config.REDIS_URL),
-                "response_time_ms": round(redis_response_time, 2)
-            }
+            # 2. Background Workers Health (Application Logic)
+            bg_services = ["background-tasks", "notifier", "scraper", "ranker"]
+            bg_workers_health = {}
+            stale_threshold = 60 # Application rule: 60s is stale
             
-            # Check RabbitMQ connection with timing
-            logger.debug("Checking RabbitMQ connection...")
-            rabbitmq_start = time.time()
-            rabbitmq_available = await test_rabbitmq_connection()
-            rabbitmq_response_time = (time.time() - rabbitmq_start) * 1000
-            rabbitmq_status = {
-                "connected": rabbitmq_available,
-                "status": "healthy" if rabbitmq_available else "unavailable",
-                "configured": bool(config.RABBITMQ_URL or config.RABBITMQ_HOST),
-                "response_time_ms": round(rabbitmq_response_time, 2)
-            }
+            for service in bg_services:
+                status = {
+                    "status": "unavailable",
+                    "last_seen": None,
+                    "healthy": False,
+                    "service": service
+                }
+                
+                last_seen = await get_service_heartbeat(service)
+                if last_seen:
+                    status["last_seen"] = last_seen
+                    last_seen_dt = datetime.fromisoformat(last_seen)
+                    time_diff = (datetime.now(timezone.utc) - last_seen_dt).total_seconds()
+                    
+                    if time_diff < stale_threshold:
+                        status["status"] = "healthy"
+                        status["healthy"] = True
+                    else:
+                        status["status"] = "stale"
+                
+                bg_workers_health[service] = status
             
-            # Check scheduler status if enabled
+            # 3. Scheduler Status
             scheduler_status = None
             if config.APSCHEDULER_ENABLED:
                 worker_id = os.getenv("WORKER_ID", "0")
-                scheduler_enabled = worker_id == config.APSCHEDULER_WORKER_ID
                 scheduler_status = {
-                    "enabled": config.APSCHEDULER_ENABLED,
-                    "worker_id": worker_id,
-                    "scheduler_worker_id": config.APSCHEDULER_WORKER_ID,
-                    "running_on_this_worker": scheduler_enabled
+                    "enabled": True,
+                    "running_on_this_worker": worker_id == config.APSCHEDULER_WORKER_ID
                 }
             
-            # Determine overall status
-            # Redis and RabbitMQ are optional (graceful degradation), so only DB affects overall status
-            overall_status = "healthy" if db_available else "degraded"
+            # 4. Overall Health Determination
+            # Critical services: Database + Background Tasks
+            # Note: We can be more granular here based on environment
+            is_bg_healthy = bg_workers_health.get("background-tasks", {}).get("healthy", False)
+            
+            if not db_available:
+                overall_status = "unhealthy"
+            elif not is_bg_healthy:
+                overall_status = "degraded"
+            else:
+                overall_status = "healthy"
             
             total_response_time = (time.time() - start_time) * 1000
             
@@ -136,57 +137,26 @@ class StatusController:
                 status=overall_status,
                 environment=config.ENVIRONMENT,
                 version=config.PROJECT_VERSION,
-                timestamp=datetime.utcnow(),
+                timestamp=datetime.now(timezone.utc),
                 database=database_status,
                 redis=redis_status,
                 rabbitmq=rabbitmq_status,
-                scheduler=scheduler_status
+                scheduler=scheduler_status,
+                background_workers=bg_workers_health
             )
             
-            # Add response time to status data
-            status_dict = status_data.model_dump()
-            status_dict["response_time_ms"] = round(total_response_time, 2)
-            
-            logger.info(
-                f"Status check completed - Status: {overall_status}, "
-                f"DB: {db_available}, Redis: {redis_available}, RabbitMQ: {rabbitmq_available}, "
-                f"Total time: {total_response_time:.2f}ms"
-            )
-            
-            return BackendAPIResponse[dict](
+            return BackendAPIResponse[dict[str, Any]](
                 success=True,
                 message="Status retrieved successfully",
-                data=status_dict
+                data={
+                    **status_data.model_dump(),
+                    "response_time_ms": round(total_response_time, 2)
+                }
             )
         except Exception as e:
             logger.error(f"Error checking status: {e}", exc_info=True)
-            
-            # Return error status but still provide basic info
-            status_data = StatusSchema(
-                status="error",
-                environment=config.ENVIRONMENT,
-                version=config.PROJECT_VERSION,
-                timestamp=datetime.utcnow(),
-                database={
-                    "connected": False,
-                    "status": "error",
-                    "error": str(e)
-                },
-                redis={
-                    "connected": False,
-                    "status": "unknown",
-                    "configured": bool(config.REDIS_URL)
-                },
-                rabbitmq={
-                    "connected": False,
-                    "status": "unknown",
-                    "configured": bool(config.RABBITMQ_URL or config.RABBITMQ_HOST)
-                },
-                scheduler=None
-            )
-            
-            return BackendAPIResponse[StatusSchema](
+            return BackendAPIResponse[dict[str, Any]](
                 success=False,
-                message=f"Error retrieving status: {e}",
-                data=status_data
+                message=f"Error retrieving status: {str(e)}",
+                data={"status": "error"}
             )

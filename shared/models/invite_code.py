@@ -3,6 +3,7 @@ from datetime import datetime
 
 from sqlalchemy import Column, String, Integer, Text, DateTime, ForeignKey, Index, JSON
 from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column
 import sqlalchemy as sa
 
 from shared.models.core.base import BaseOrm
@@ -22,7 +23,7 @@ class InviteCodeOrm(BaseOrm):
     __tablename__ = "invite_codes"
     
     # Override id to use UUID instead of BigInteger
-    id: Column[str] = Column(UUID(as_uuid=False), primary_key=True, server_default=sa.text("gen_random_uuid()"), nullable=False)
+    id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, server_default=sa.text("gen_random_uuid()"), nullable=False)
     
     # Code storage - hash for lookup, optional raw code
     code_hash = Column(Text, nullable=False, unique=True, index=True)

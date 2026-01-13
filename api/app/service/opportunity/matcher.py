@@ -1,11 +1,11 @@
 from typing import List, Dict, Tuple
 
-from core.logging import logger
-from service.users.profile import UsersProfileService
-from static.key_skills import AVAILABLE_KEY_SKILLS
-from static.skill_synonyms import normalize_skill, is_skill_match
-from schemas.users_profile import UserProfileSchema
-from schemas.opportunity import OpportunitySchema
+from app.core.logging import logger
+from app.service.users.profile import UsersProfileService
+from shared.constants.skills import AVAILABLE_KEY_SKILLS
+from shared.utils.skills import normalize_skill, is_skill_match
+from shared.schemas.users_profile import UserProfileSchema
+from shared.schemas.opportunity import OpportunitySchema
 
 
 class OpportunityMatcher:

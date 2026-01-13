@@ -20,7 +20,7 @@ from app.schemas.invite_code import (
     InviteCodeSchema,
 )
 from app.service.invite_code.data import InviteCodeService
-from app.types.base import BackendAPIResponse
+from app.type_defs.base import BackendAPIResponse
 
 
 invite_code_router = APIRouter()

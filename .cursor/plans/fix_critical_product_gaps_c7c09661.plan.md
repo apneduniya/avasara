@@ -142,8 +142,6 @@ FIRST_TOUCH_CONNECTION_SUITE = MessageSuite(
 )
 ```
 
-
-
 ### Handler Update
 
 **Update:** [`telegram-bot/app/handlers/base.py`](telegram-bot/app/handlers/base.py)Modify `/start connect_telegram` handler to:
@@ -220,8 +218,6 @@ SKILL_HIERARCHY = {
 }
 ```
 
-
-
 ### Matcher Update
 
 **Update:** [`server/app/service/opportunity/matcher.py`](server/app/service/opportunity/matcher.py)Modify `_validate_and_normalize_skills()` method to:
@@ -272,8 +268,6 @@ When clicked, stores feedback via backend API.
 
 [👍 Helpful] [👎 Not relevant] [💾 Save]
 ```
-
-
 
 ### Backend API
 

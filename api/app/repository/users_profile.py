@@ -1,13 +1,15 @@
-from typing import Optional, List, cast
+from typing import List, cast
+from datetime import datetime, timezone
+from contextlib import AsyncExitStack
 
 from sqlalchemy import select, func
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 from shared.models.users_profile import UserProfileOrm
-from repository.base import GenericRepository
+from app.repository.base import GenericRepository
 from infra.postgres.session import get_db_session
-from core.logging import logger
+from app.core.logging import logger
 
 
 class UsersProfileRepository(GenericRepository[UserProfileOrm]):
@@ -15,207 +17,120 @@ class UsersProfileRepository(GenericRepository[UserProfileOrm]):
         super().__init__(UserProfileOrm)
         logger.debug("Initialized UsersProfileRepository")
 
-    async def get_by_email(self, email: str) -> Optional[UserProfileOrm]:
+    async def get_by_email(self, email: str, session: AsyncSession | None = None) -> UserProfileOrm | None:
+        """Retrieve user profile by email."""
         if not email or not email.strip():
             return None
-        async with get_db_session() as session:
-            stmt = select(UserProfileOrm).where(UserProfileOrm.email == email)
-            result = await session.execute(stmt)
-            return result.scalar_one_or_none()
+        stmt = select(UserProfileOrm).where(UserProfileOrm.email == email)
+        async with AsyncExitStack() as stack:
+            s = session or await stack.enter_async_context(get_db_session())
+            return (await s.execute(stmt)).scalar_one_or_none()
 
-    async def get_by_user_id(self, user_id: str) -> Optional[UserProfileOrm]:
+    async def get_by_user_id(self, user_id: str, session: AsyncSession | None = None) -> UserProfileOrm | None:
+        """Retrieve user profile by user ID."""
         if not user_id or not user_id.strip():
             return None
-        async with get_db_session() as session:
-            stmt = select(UserProfileOrm).where(
-                UserProfileOrm.user_id == user_id)
-            result = await session.execute(stmt)
-            return result.scalar_one_or_none()
+        stmt = select(UserProfileOrm).where(UserProfileOrm.user_id == user_id)
+        async with AsyncExitStack() as stack:
+            s = session or await stack.enter_async_context(get_db_session())
+            return (await s.execute(stmt)).scalar_one_or_none()
 
-    async def get_invited_users(self, inviter_user_id: str) -> List[UserProfileOrm]:
-        """
-        Get all users invited by a specific user.
+    async def get_users_by_skill(self, skill: str, session: AsyncSession | None = None) -> List[UserProfileOrm]:
+        """Get all users who have a specific skill."""
+        if not skill or not skill.strip():
+            return []
+        
+        stmt = select(UserProfileOrm).where(
+            func.lower(UserProfileOrm.key_skills).ilike(f"%{skill.lower()}%")
+        )
+        async with AsyncExitStack() as stack:
+            s = session or await stack.enter_async_context(get_db_session())
+            return list((await s.execute(stmt)).scalars().all())
 
-        Args:
-            inviter_user_id (str): The user_id of the person who invited others
-
-        Returns:
-            List[UserProfileOrm]: List of user profiles invited by this user
-        """
+    async def get_invited_users(self, inviter_user_id: str, session: AsyncSession | None = None) -> List[UserProfileOrm]:
+        """Get all users invited by a specific user."""
         if not inviter_user_id or not inviter_user_id.strip():
             return []
-        async with get_db_session() as session:
-            stmt = select(UserProfileOrm).where(
-                UserProfileOrm.invited_by_user_id == inviter_user_id
-            ).order_by(UserProfileOrm.created_at.desc())
-            result = await session.execute(stmt)
-            return list(result.scalars().all())
+        
+        stmt = select(UserProfileOrm).where(
+            UserProfileOrm.invited_by_user_id == inviter_user_id
+        ).order_by(UserProfileOrm.created_at.desc())
+        async with AsyncExitStack() as stack:
+            s = session or await stack.enter_async_context(get_db_session())
+            return list((await s.execute(stmt)).scalars().all())
 
-    async def count_invited_users(self, inviter_user_id: str) -> int:
-        """
-        Count how many users a specific user has invited.
-
-        Args:
-            inviter_user_id (str): The user_id of the person who invited others
-
-        Returns:
-            int: Number of users invited by this user
-        """
+    async def count_invited_users(self, inviter_user_id: str, session: AsyncSession | None = None) -> int:
+        """Count how many users a specific user has invited."""
         if not inviter_user_id or not inviter_user_id.strip():
             return 0
-        async with get_db_session() as session:
-            stmt = select(func.count()).select_from(UserProfileOrm).where(
-                UserProfileOrm.invited_by_user_id == inviter_user_id
-            )
-            result = await session.execute(stmt)
-            return result.scalar() or 0
+        
+        stmt = select(func.count()).select_from(UserProfileOrm).where(
+            UserProfileOrm.invited_by_user_id == inviter_user_id
+        )
+        async with AsyncExitStack() as stack:
+            s = session or await stack.enter_async_context(get_db_session())
+            return (await s.execute(stmt)).scalar() or 0
 
-    async def get_by_telegram_username(self, telegram_username: str) -> Optional[UserProfileOrm]:
-        """
-        Get user profile by Telegram username (case-insensitive).
-        """
-
+    async def get_by_telegram_username(self, telegram_username: str, session: AsyncSession | None = None) -> UserProfileOrm | None:
+        """Get user profile by Telegram username (case-insensitive)."""
         if not telegram_username or not telegram_username.strip():
             return None
 
-        # Normalize username
         normalized_username = telegram_username.strip().lstrip("@").lower()
-
-        async with get_db_session() as session:
-            stmt = (
-                select(UserProfileOrm)
-                .where(
-                    func.lower(
-                        UserProfileOrm.opportunity_delivery_channel.op("->>")(
-                            "telegram_username"
-                        )
-                    )
-                    == normalized_username
-                )
-            )
-
-            result = await session.execute(stmt)
+        stmt = select(UserProfileOrm).where(
+            func.lower(UserProfileOrm.opportunity_delivery_channel.op("->>")("telegram_username")) == normalized_username
+        )
+        async with AsyncExitStack() as stack:
+            s = session or await stack.enter_async_context(get_db_session())
+            result = await s.execute(stmt)
             users = result.scalars().all()
-
-            if len(users) > 1:
-                logger.error(
-                    f"Duplicate telegram_username found: {normalized_username}"
-                )
-                # choose a policy:
-                return users[0]  # or raise custom exception
-
             return users[0] if users else None
 
-    async def get_chat_id_by_telegram_username(self, telegram_username: str) -> Optional[int]:
-        """
-        Get chat_id by Telegram username.
-        
-        Args:
-            telegram_username: The Telegram username (with or without @ prefix)
-            
-        Returns:
-            Optional[int]: The telegram_chat_id if found, None otherwise
-        """
+    async def get_chat_id_by_telegram_username(self, telegram_username: str, session: AsyncSession | None = None) -> int | None:
+        """Get chat_id by Telegram username."""
         if not telegram_username or not telegram_username.strip():
             return None
 
-        # Normalize username
         normalized_username = telegram_username.strip().lstrip("@").lower()
-
-        async with get_db_session() as session:
-            stmt = (
-                select(UserProfileOrm)
-                .where(
-                    func.lower(
-                        UserProfileOrm.opportunity_delivery_channel.op("->>")(
-                            "telegram_username"
-                        )
-                    )
-                    == normalized_username
-                )
-            )
-
-            result = await session.execute(stmt)
-            user = result.scalar_one_or_none()
-
-            if user is None:
-                return None
-
-            # Extract chat_id from opportunity_delivery_channel JSON
-            channel = user.opportunity_delivery_channel
-            if isinstance(channel, dict):
-                chat_id = channel.get("telegram_chat_id")
-                return chat_id if chat_id is not None else None
-
+        stmt = select(UserProfileOrm).where(
+            func.lower(UserProfileOrm.opportunity_delivery_channel.op("->>")("telegram_username")) == normalized_username
+        )
+        async with AsyncExitStack() as stack:
+            s = session or await stack.enter_async_context(get_db_session())
+            user = (await s.execute(stmt)).scalar_one_or_none()
+            if user and isinstance(user.opportunity_delivery_channel, dict):
+                return user.opportunity_delivery_channel.get("telegram_chat_id")
             return None
 
-    async def update_chat_id_by_username(self, telegram_username: str, chat_id: int) -> bool:
-        """
-        Update Telegram chat_id for a user by their username.
-        
-        This method updates the telegram_chat_id in the opportunity_delivery_channel
-        JSON field for the user with the given telegram_username.
-        
-        Args:
-            telegram_username: The Telegram username (with or without @ prefix)
-            chat_id: The Telegram chat_id to store
-            
-        Returns:
-            bool: True if successful, False if user not found or update failed
-        """
+    async def update_chat_id_by_username(self, telegram_username: str, chat_id: int, session: AsyncSession | None = None) -> bool:
+        """Update Telegram chat_id for a user by their username."""
         if not telegram_username or not telegram_username.strip():
-            logger.warning("Empty telegram_username provided for chat_id update")
             return False
 
-        # Normalize username
         normalized_username = telegram_username.strip().lstrip("@").lower()
+        stmt = select(UserProfileOrm).where(
+            func.lower(UserProfileOrm.opportunity_delivery_channel.op("->>")("telegram_username")) == normalized_username
+        ).with_for_update()
 
         try:
-            async with get_db_session() as session:
-                # Get user by telegram username within the same session
-                stmt = (
-                    select(UserProfileOrm)
-                    .where(
-                        func.lower(
-                            UserProfileOrm.opportunity_delivery_channel.op("->>")(
-                                "telegram_username"
-                            )
-                        )
-                        == normalized_username
-                    )
-                )
-
-                result = await session.execute(stmt)
-                user: UserProfileOrm = result.scalar_one_or_none()
-
-                if user is None:
-                    logger.warning(f"No user found with telegram_username: {telegram_username}")
+            async with AsyncExitStack() as stack:
+                s = session or await stack.enter_async_context(get_db_session())
+                user = (await s.execute(stmt)).scalar_one_or_none()
+                if not user or not isinstance(user.opportunity_delivery_channel, dict):
                     return False
 
-                # Update the chat_id in opportunity_delivery_channel
-                channel = cast(dict | None, user.opportunity_delivery_channel) or {}
-                if isinstance(channel, dict):
-                    channel["telegram_chat_id"] = chat_id
-                    setattr(user, 'opportunity_delivery_channel', channel)
-                    # Mark the JSON field as modified so SQLAlchemy detects the change
-                    flag_modified(user, "opportunity_delivery_channel")
-                    
-                    # Mark onboarding as completed if not already done
-                    onboarding_completed = cast(bool, user.onboarding_completed)
-                    if not onboarding_completed:
-                        from datetime import datetime, timezone
-                        setattr(user, 'onboarding_completed', True)
-                        setattr(user, 'onboarding_completed_at', datetime.now(timezone.utc))
-                    
-                    session.add(user)
-                    await session.flush()
-                    await session.commit()
-                    logger.info(f"Successfully updated chat_id {chat_id} for username: {telegram_username}")
-                    return True
-                else:
-                    logger.error(f"Invalid delivery channel format for username: {telegram_username}")
-                    return False
-
+                channel = user.opportunity_delivery_channel
+                channel["telegram_chat_id"] = chat_id
+                setattr(user, 'opportunity_delivery_channel', channel)
+                flag_modified(user, "opportunity_delivery_channel")
+                
+                if not cast(bool, user.onboarding_completed):
+                    setattr(user, 'onboarding_completed', True)
+                    setattr(user, 'onboarding_completed_at', datetime.now(timezone.utc))
+                
+                s.add(user)
+                await s.flush()
+                return True
         except Exception as e:
             logger.error(f"Error updating chat_id for username {telegram_username}: {e}", exc_info=True)
             return False

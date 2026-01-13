@@ -8,8 +8,8 @@ from requests.adapters import HTTPAdapter
 from requests.exceptions import RequestException, Timeout, ConnectionError
 from urllib3.util.retry import Retry
 
-from helpers.api import ApiError
-from core.logging import logger
+from app.helpers.api import ApiError
+from app.core.logging import logger
 
 
 # Define ApiRoute as a TypeVar that must be an Enum

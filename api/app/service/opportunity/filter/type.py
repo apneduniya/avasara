@@ -1,6 +1,6 @@
 import typing as t
 
-from core.logging import logger
+from app.core.logging import logger
 
 
 # Mapping from user-friendly type categories to actual opportunity_type values

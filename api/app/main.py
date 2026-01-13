@@ -7,21 +7,21 @@ from pydantic import ValidationError
 from starlette.exceptions import HTTPException
 import sentry_sdk
 
-from config import exception_config as exh
+import exception_config as exh
 from infra.config import config
-from core.logging import logger
-from core.middleware import RequestIDMiddleware
-from core.rate_limit import setup_rate_limiting
-from core.metrics import metrics_endpoint, update_db_connections
+from app.core.logging import logger
+from app.core.middleware import RequestIDMiddleware
+from app.core.rate_limit import setup_rate_limiting
+from app.core.metrics import metrics_endpoint, update_db_connections
 from infra.postgres import check_database_connection, get_pool_status
 from infra.rabbitmq import RabbitMQClient
-from infra.redis_adapter import close_redis
+from infra.redis import close_redis
 
-from controllers.users_profile import users_profile_router
-from controllers.opportunity import opportunity_router
-from controllers.invite_code import invite_code_router
-from controllers.status import status_router
-from controllers.stats import stats_router
+from app.controllers.users_profile import users_profile_router
+from app.controllers.opportunity import opportunity_router
+from app.controllers.invite_code import invite_code_router
+from app.controllers.status import status_router
+from app.controllers.stats import stats_router
 
 
 if config.SENTRY_ENABLED:
@@ -169,4 +169,4 @@ async def root():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run("app.main:create_application", factory=True, host="0.0.0.0", port=8000)

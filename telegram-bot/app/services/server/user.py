@@ -1,6 +1,6 @@
 from app.services.core.api import APIService
 from app.services.server.routes import UserAPIRoutes
-from app.types.base import BackendAPIResponse
+from app.type_defs.base import BackendAPIResponse
 from app.core.logging import logger
 from app.core.bot_auth import sign_request_data
 
@@ -16,7 +16,7 @@ class UserService:
         """
         self.api = APIService[UserAPIRoutes](
             service_name="User API",
-            base_url=UserAPIRoutes.BASE
+            base_url=UserAPIRoutes.BASE  # pyright: ignore[reportArgumentType]
         )
         logger.info("Initialized UserAPI")
 
@@ -34,7 +34,7 @@ class UserService:
             return False
             
         try:
-            response: BackendAPIResponse[int] = self.api.get(
+            response = self.api.get(
                 UserAPIRoutes.GET_CHAT_ID_BY_USERNAME,
                 params={"telegram_username": telegram_username}
             )
@@ -66,15 +66,13 @@ class UserService:
             # Sign the request data
             signed_data, signature = sign_request_data(request_data)
             
-            # Add signature to headers
-            headers = {}
+            # Add signature to data payload
             if signature:
-                headers["X-Bot-Signature"] = signature
+                signed_data["signature"] = signature
             
-            response: BackendAPIResponse = self.api.put(
+            response = self.api.put(
                 UserAPIRoutes.UPDATE_TELEGRAM_CHAT_ID,
-                data=signed_data,
-                headers=headers if headers else None
+                data=signed_data
             )
             return response.get("success", False)
         except Exception as e:
@@ -100,7 +98,7 @@ class UserService:
         """
         try:
             # First, get the user's chat_id to find their user_id
-            chat_id_response: BackendAPIResponse[int] = self.api.get(
+            chat_id_response = self.api.get(
                 UserAPIRoutes.GET_CHAT_ID_BY_USERNAME,
                 params={"telegram_username": telegram_username}
             )
@@ -124,19 +122,17 @@ class UserService:
             # Sign the request data
             signed_data, signature = sign_request_data(update_data)
             
-            # Add signature to headers
-            headers = {}
+            # Add signature to data payload
             if signature:
-                headers["X-Bot-Signature"] = signature
+                signed_data["signature"] = signature
             
             # Call backend API
             # Note: This endpoint will need to be created in the backend
             # For now, we'll use a workaround by updating the profile
             # The backend endpoint should accept telegram_username and update preferences
-            response: BackendAPIResponse = self.api.put(
+            response = self.api.put(
                 UserAPIRoutes.UPDATE_NOTIFICATION_PREFERENCES,
-                data={**signed_data, "telegram_username": telegram_username},
-                headers=headers if headers else None
+                data={**signed_data, "telegram_username": telegram_username}
             )
             return response.get("success", False)
         except Exception as e:
@@ -154,13 +150,13 @@ class UserService:
             Dict with preferences (notifications_paused, notification_frequency) or None if not found
         """
         try:
-            response: BackendAPIResponse = self.api.get(
+            response = self.api.get(
                 UserAPIRoutes.GET_NOTIFICATION_PREFERENCES,
                 params={"telegram_username": telegram_username}
             )
             
             if response.get("success") and response.get("data"):
-                return response.get("data")
+                return response.get("data")  # type: ignore
             return None
         except Exception as e:
             logger.error(f"Error getting notification preferences for {telegram_username}: {e}")

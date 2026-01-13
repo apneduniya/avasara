@@ -3,14 +3,28 @@ name = "avasara-shared"
 version = "0.1.0"
 description = "Shared modules for Avasara platform"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "pydantic>=2.0.0",
+    "sqlalchemy>=2.0.0",
+]
 
 [build-system]
 requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["shared", "shared.messages", "shared.messages.renderers"]
+packages = [
+    "shared",
+    "shared.models",
+    "shared.models.core",
+    "shared.schemas",
+    "shared.constants",
+    "shared.events",
+    "shared.queues",
+    "shared.messages",
+    "shared.messages.renderers",
+    "shared.utils",
+]
 
 [tool.setuptools.package-dir]
 shared = "."

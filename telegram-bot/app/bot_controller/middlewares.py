@@ -19,7 +19,7 @@ class AutoAnswerMiddleware(BaseMiddleware):
         event: types.TelegramObject,
         data: t.Dict[str, t.Any],
     ) -> t.Any:
-        message: types.Message = event.message
+        message: types.Message = t.cast(types.Message, getattr(event, 'message', event))
 
         log_bot_incomming_message(message)
 

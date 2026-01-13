@@ -7,12 +7,12 @@ import google.generativeai as genai
 from google.generativeai import types as genai_types
 from anthropic import AsyncAnthropic
 
-from core.logging import logger
+from app.core.logging import logger
 from infra.config import config
-from type_definitions.llm import LLMModelType
+from app.type_defs.llm import LLMModelType
 
-from static.llm import OpenAIModel, GeminiModel, AnthropicModel
-from schemas.llm import LLMResponse
+from shared.constants.llm import OpenAIModel, GeminiModel, AnthropicModel
+from shared.schemas.llm import LLMResponse
 
 
 class RateLimitTracker:
@@ -131,14 +131,14 @@ class LLM(t.Generic[LLMModelType]):
     """
     
     # CLASS-LEVEL rate limit tracker - shared across ALL LLM instances and ALL resource hubs
-    _shared_rate_limit_tracker: t.ClassVar[RateLimitTracker] = None
+    _shared_rate_limit_tracker: t.ClassVar[t.Optional[RateLimitTracker]] = None
     
     def __init__(self, model: LLMModelType):
         self.model = model
 
-        self.openai_client = None
-        self.gemini_client = None
-        self.anthropic_client = None
+        self.openai_client: t.Optional[AsyncOpenAI] = None
+        self.gemini_client: t.Any = None  # google.generativeai.Client typing incomplete
+        self.anthropic_client: t.Optional[AsyncAnthropic] = None
 
         # Initialize the shared rate limit tracker (only once, on first instance)
         if LLM._shared_rate_limit_tracker is None:
@@ -159,7 +159,7 @@ class LLM(t.Generic[LLMModelType]):
             case OpenAIModel.GPT_4O | OpenAIModel.GPT_4O_MINI:
                 self.openai_client = AsyncOpenAI()
             case GeminiModel.GEMINI_1_5_PRO | GeminiModel.GEMINI_1_5_FLASH | GeminiModel.GEMINI_2_0_FLASH:
-                self.gemini_client = genai.Client()
+                self.gemini_client = genai.Client()  # pyright: ignore[reportAttributeAccessIssue]
             case AnthropicModel.CLAUDE_3_5_SONNET | AnthropicModel.CLAUDE_3_7_SONNET:
                 self.anthropic_client = AsyncAnthropic()
             case _:
@@ -193,7 +193,7 @@ class LLM(t.Generic[LLMModelType]):
                 logger.debug(f"Unsupported model: {self.model}")
                 raise ValueError(f"Unsupported model: {self.model}")
 
-    async def _openai_chat_completion(self, messages: t.List[t.Dict[str, t.Any]], *args, **kwargs) -> LLMResponse:
+    async def _openai_chat_completion(self, messages: t.List[t.Dict[str, t.Any]], *args: t.Any, **kwargs: t.Any) -> LLMResponse:
         """
         Make a chat completion request to OpenAI API with global rate limit coordination.
         
@@ -208,6 +208,7 @@ class LLM(t.Generic[LLMModelType]):
         max_retries = config.LLM_MAX_RETRIES
         base_delay = config.LLM_BASE_RETRY_DELAY
         model_name = self.model.value
+        assert self._shared_rate_limit_tracker is not None
         
         for attempt in range(max_retries):
             try:
@@ -219,10 +220,11 @@ class LLM(t.Generic[LLMModelType]):
                     f"Attempt: {attempt + 1}/{max_retries} | Messages: {len(messages)}"
                 )
                 
+                assert self.openai_client is not None
                 start_time = datetime.now()
                 response: ChatCompletion = await self.openai_client.chat.completions.create(
                     model=model_name,
-                    messages=messages,
+                    messages=t.cast(t.Any, messages),
                     *args,
                     **kwargs
                 )
@@ -238,7 +240,8 @@ class LLM(t.Generic[LLMModelType]):
                     f"Attempt: {attempt + 1}/{max_retries}"
                 )
                 
-                return LLMResponse(content=response.choices[0].message.content)
+                content = response.choices[0].message.content or ""
+                return LLMResponse(content=content)
                 
             except RateLimitError as e:
                 if attempt < max_retries - 1:
@@ -300,11 +303,15 @@ class LLM(t.Generic[LLMModelType]):
                 )
                 raise e
         
-    async def _gemini_chat_completion(self, messages: t.List[t.Dict[str, t.Any]], *args, **kwargs) -> LLMResponse:
+        # Should never reach here, but satisfy pyright
+        raise RuntimeError(f"Exhausted all {max_retries} retries without success")
+        
+    async def _gemini_chat_completion(self, messages: t.List[t.Dict[str, t.Any]], *args: t.Any, **kwargs: t.Any) -> LLMResponse:
         """
         Make a chat completion request to Gemini API with global rate limit coordination.
         """
         model_name = self.model.value
+        assert self._shared_rate_limit_tracker is not None
         
         try:
             # Check global cooldown before making request
@@ -312,21 +319,22 @@ class LLM(t.Generic[LLMModelType]):
             
             # Convert messages to Gemini format
             user_message = messages[-1]["content"]
-            gemini_messages = [genai_types.Content(parts=[genai_types.Part(text=message["content"])]) for message in messages[:-1]]
+            gemini_messages = [genai_types.Content(parts=[genai_types.Part(text=message["content"])]) for message in messages[:-1]]  # pyright: ignore[reportAttributeAccessIssue]
 
             logger.info("Making Gemini API request")
-            chat = await self.gemini_client.aio.chats.create(
+            assert self.gemini_client is not None
+            chat = self.gemini_client.aio.chats.create(
                 model=model_name,
-                history=gemini_messages,
+                history=t.cast(t.Any, gemini_messages),
                 *args,
                 **kwargs
             )
 
-            response = await chat.send_message(user_message            )
+            response = await chat.send_message(user_message)
             
             # Success! Clear any existing cooldown
             await self._shared_rate_limit_tracker.clear_cooldown(model_name)
-            return LLMResponse(content=response.text)
+            return LLMResponse(content=response.text or "")
             
         except Exception as e:
             # If it's a rate limit error, set cooldown
@@ -335,11 +343,12 @@ class LLM(t.Generic[LLMModelType]):
             logger.error(f"Error in Gemini API call: {str(e)}")
             raise e
         
-    async def _anthropic_chat_completion(self, messages: t.List[t.Dict[str, t.Any]], *args, **kwargs) -> LLMResponse:
+    async def _anthropic_chat_completion(self, messages: t.List[t.Dict[str, t.Any]], *args: t.Any, **kwargs: t.Any) -> LLMResponse:
         """
         Make a chat completion request to Anthropic API with global rate limit coordination.
         """
         model_name = self.model.value
+        assert self._shared_rate_limit_tracker is not None
         
         try:
             # Check global cooldown before making request
@@ -384,11 +393,13 @@ class LLM(t.Generic[LLMModelType]):
             # Add system parameter if present
             if system_content:
                 api_params['system'] = system_content
-                
+            
+            assert self.anthropic_client is not None
             response = await self.anthropic_client.messages.create(**api_params, stream=False)
             
             # Extract the text content and clean it up
-            content = response.content[0].text
+            first_block = response.content[0]
+            content = getattr(first_block, 'text', None) or str(first_block)
             
             # Remove markdown code block formatting if present
             if content.startswith('```json\n') and content.endswith('\n```'):

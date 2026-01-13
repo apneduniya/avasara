@@ -6,9 +6,9 @@ Handles caching of statistics data.
 
 from typing import Optional, Dict
 
-from service.cache.base import BaseCacheService
-from service.cache.key_builder import CacheKeyBuilder
-from service.cache.types import CacheType
+from app.service.cache.base import BaseCacheService
+from app.service.cache.key_builder import CacheKeyBuilder
+from app.service.cache.types import CacheType
 from infra.config import config
 
 

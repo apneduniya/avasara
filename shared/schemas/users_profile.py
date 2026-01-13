@@ -4,7 +4,6 @@ from pydantic import BaseModel
 from shared.models.core.base import BaseSchema
 
 from shared.models.users_profile import UserProfileOrm
-from static import key_skills
 
 
 class OpportunityDeliveryChannel(BaseModel):

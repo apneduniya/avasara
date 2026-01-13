@@ -7,7 +7,7 @@ from starlette.responses import JSONResponse
 from starlette.status import HTTP_422_UNPROCESSABLE_ENTITY, HTTP_500_INTERNAL_SERVER_ERROR, HTTP_404_NOT_FOUND
 
 from app.core.error_codes import ErrorCode, ErrorMessage
-from app.types.base import ErrorDetail
+from app.type_defs.base import ErrorDetail
 
 logger = logging.getLogger(__name__)
 

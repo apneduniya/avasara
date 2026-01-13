@@ -2,6 +2,7 @@
 Error codes for standardized error responses.
 """
 
+import typing as t
 from enum import Enum
 
 
@@ -70,7 +71,7 @@ class ErrorMessage:
     }
     
     @classmethod
-    def get_message(cls, error_code: ErrorCode, custom_message: str = None) -> str:
+    def get_message(cls, error_code: ErrorCode, custom_message: t.Optional[str] = None) -> str:
         """
         Get user-friendly error message for an error code.
         

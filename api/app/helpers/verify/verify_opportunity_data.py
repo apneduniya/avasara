@@ -1,9 +1,10 @@
 import typing as t
 import datetime
+from typing import Literal, cast
 
-from schemas.opportunity import OpportunitySchema
-from helpers.constants import OPPORTUNITY_TYPES
-from core.logging import logger
+from shared.schemas.opportunity import OpportunitySchema
+from app.helpers.constants import OPPORTUNITY_TYPES
+from app.core.logging import logger
 
 
 def verify_and_format_opportunity_fields(data: t.Dict) -> OpportunitySchema | None:
@@ -78,7 +79,7 @@ def verify_and_format_opportunity_fields(data: t.Dict) -> OpportunitySchema | No
             company_logo=data.get("company_logo"),
             deadline=deadline,
             key_skills=key_skills,
-            opportunity_type=opportunity_type,
+            opportunity_type=cast(Literal["job", "internship", "freelance", "hackathon", "scholarship", "fellowship", "grant", "events", "other"], str),
             know_more_link=data["know_more_link"],
             location=data.get("location", "remote"),
             reward_amount=reward_amount,

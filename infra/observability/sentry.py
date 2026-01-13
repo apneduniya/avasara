@@ -3,7 +3,7 @@
 import re
 from typing import Literal, TypedDict
 
-from infra.logging import logger
+from infra.log_config import logger
 from infra.config import config
 
 

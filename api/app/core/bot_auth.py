@@ -11,8 +11,8 @@ from fastapi import HTTPException, status, Request, Header
 from fastapi.security import HTTPBearer
 
 from infra.config import config
-from core.logging import logger
-from core.error_codes import ErrorCode
+from app.core.logging import logger
+from app.core.error_codes import ErrorCode
 
 
 async def verify_bot_signature(request: Request) -> None:

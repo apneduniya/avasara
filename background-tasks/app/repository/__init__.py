@@ -1,0 +1,4 @@
+# Repository
+from app.repository.opportunity import OpportunityRepository
+from app.repository.users_profile import UsersProfileRepository, UserProfileNotFoundError
+from app.repository.user_opportunity_interaction import UserOpportunityInteractionRepository

@@ -1,12 +1,12 @@
 import typing as t
 import asyncio
 
-from core.logging import logger
+from app.core.logging import logger
 
-from service.core.api import APIService
-from service.core.notification import BaseNotificationService
-from service.notification.routes import TelegramAPIRoutes
-from service.users.profile import UsersProfileService
+from app.service.core.api import APIService
+from app.service.core.notification import BaseNotificationService
+from app.service.notification.routes import TelegramAPIRoutes
+from app.service.users.profile import UsersProfileService
 
 
 class TelegramNotificationService(BaseNotificationService):
@@ -40,11 +40,11 @@ class TelegramNotificationService(BaseNotificationService):
         self.api.post(TelegramAPIRoutes.SEND_MESSAGE, data={"chat_id": self.chat_id, "text": message, "parse_mode": "Markdown"})
         logger.info(f"Sent notification to {self.username} (chat_id: {self.chat_id})")
 
-    def get_updates(self) -> t.List[t.Dict]:
+    def get_updates(self) -> t.Dict[t.Any, t.Any]:
         """Get updates from Telegram bot (for debugging)"""
         return self.api.get(TelegramAPIRoutes.GET_UPDATES)
 
-    def get_me(self) -> t.Dict:
+    def get_me(self) -> t.Dict[t.Any, t.Any]:
         """Get bot information"""
         return self.api.get(TelegramAPIRoutes.GET_ME)
     

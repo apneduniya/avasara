@@ -5,7 +5,7 @@ Provides centralized key construction with versioning support.
 """
 
 from typing import List
-from service.cache.types import CacheType
+from app.service.cache.types import CacheType
 
 
 class CacheKeyBuilder:

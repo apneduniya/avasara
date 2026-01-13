@@ -26,7 +26,7 @@ async def send_welcome(message: types.Message):
     If called without parameter, checks if user is already connected and
     shows appropriate message.
     """
-    username = message.from_user.username
+    username = message.from_user.username if message.from_user else None
     chat_id = message.chat.id
     
     # Extract command parameter (e.g., /start connect_telegram)
@@ -36,6 +36,9 @@ async def send_welcome(message: types.Message):
     
     # Handle connect_telegram parameter
     if parameter == "connect_telegram":
+        if not username:
+            return ["❌ Cannot connect: Your Telegram account has no username set."]
+        
         logger.info(f"User {username} (chat_id: {chat_id}) connecting Telegram via bot")
         
         # Try to update chat_id in user profile

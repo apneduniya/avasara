@@ -2,15 +2,16 @@ from typing import cast, Optional, List, Dict, Union, Any
 import json
 import asyncio
 
-from static.prompts.opportunity import SYSTEM_PROMPT, PROMPT
-from schemas.opportunity import OpportunitySchema
-from helpers.verify.verify_opportunity_data import verify_and_format_opportunity_fields
-from static.key_skills import AVAILABLE_KEY_SKILLS
-from core.logging import logger
+from shared.constants.prompts import SYSTEM_PROMPT, PROMPT
+from shared.schemas.opportunity import OpportunitySchema
+from app.helpers.verify.verify_opportunity_data import verify_and_format_opportunity_fields
+from shared.constants.skills import AVAILABLE_KEY_SKILLS
+from app.core.logging import logger
 from infra.config import config
-from service.core.llm import LLM
-from static.default import DEFAULT_LLM_MODEL
-from helpers.json import default_encoder
+from app.service.core.llm import LLM
+from shared.constants.llm import DEFAULT_LLM_MODEL
+from app.type_defs.llm import LLMModel
+from app.helpers.json import default_encoder
 
 
 class OpportunityProcessor:
@@ -18,7 +19,7 @@ class OpportunityProcessor:
     Service class for processing opportunities with rate limit protection.
     """
     
-    def __init__(self, model: Optional[str] = None, chunk_size: int = 10, max_concurrent_requests: int = 2):
+    def __init__(self, model: Optional[LLMModel] = None, chunk_size: int = 10, max_concurrent_requests: int = 2):
         """
         Initialize the OpportunityAgentService.
         

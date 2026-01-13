@@ -5,15 +5,16 @@ Provides generic cache operations with error handling and Upstash compatibility.
 """
 
 import json
+import typing as t
 from abc import ABC, abstractmethod
 from typing import Optional, TypeVar, Any, Dict
 
-from redis import Redis
+from redis import Redis  # pyright: ignore[reportAttributeAccessIssue]
 from redis.exceptions import RedisError, ConnectionError as RedisConnectionError, TimeoutError as RedisTimeoutError
 
-from utils.redis import get_redis_client
+from infra.redis.client import get_redis_client
 from infra.config import config
-from core.logging import logger
+from app.core.logging import logger
 
 T = TypeVar('T')
 
@@ -30,7 +31,7 @@ class BaseCacheService(ABC):
         self,
         cache_type: str,
         default_ttl: Optional[int] = None,
-        version: str = None
+        version: t.Optional[str] = None
     ):
         """
         Initialize base cache service.

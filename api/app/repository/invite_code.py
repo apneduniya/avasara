@@ -1,12 +1,14 @@
-from typing import Optional, List, cast
+from typing import List, cast
 from datetime import datetime, timezone
+from contextlib import AsyncExitStack
 
 from sqlalchemy import select, and_, or_
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from shared.models.invite_code import InviteCodeOrm
-from repository.base import GenericRepository
+from app.repository.base import GenericRepository
 from infra.postgres.session import get_db_session
-from core.logging import logger
+from app.core.logging import logger
 
 
 class InviteCodeRepository(GenericRepository[InviteCodeOrm]):
@@ -21,135 +23,55 @@ class InviteCodeRepository(GenericRepository[InviteCodeOrm]):
         super().__init__(InviteCodeOrm)
         logger.debug("Initialized InviteCodeRepository")
     
-    async def get_by_code_hash(self, code_hash: str) -> Optional[InviteCodeOrm]:
-        """
-        Retrieve an invite code by its hash.
-        
-        Args:
-            code_hash (str): The hash of the invite code
-            
-        Returns:
-            InviteCodeOrm: The invite code record if found, None otherwise
-        """
-        logger.debug(f"Searching for invite code by hash: {code_hash[:10]}...")
-        
+    async def get_by_code_hash(self, code_hash: str, session: AsyncSession | None = None) -> InviteCodeOrm | None:
+        """Retrieve an invite code by its hash."""
         if not code_hash or not code_hash.strip():
-            logger.warning("Empty code hash provided to get_by_code_hash")
             return None
         
-        async with get_db_session() as session:
-            try:
-                stmt = select(InviteCodeOrm).where(InviteCodeOrm.code_hash == code_hash)
-                result = await session.execute(stmt)
-                invite_code = result.scalar_one_or_none()
-                
-                if invite_code:
-                    logger.debug(f"Found invite code with hash: {code_hash[:10]}...")
-                else:
-                    logger.debug(f"No invite code found for hash: {code_hash[:10]}...")
-                
-                return invite_code
-            except Exception as e:
-                logger.error(f"Error retrieving invite code by hash: {e}", exc_info=True)
-                raise
+        stmt = select(InviteCodeOrm).where(InviteCodeOrm.code_hash == code_hash)
+        async with AsyncExitStack() as stack:
+            s = session or await stack.enter_async_context(get_db_session())
+            return (await s.execute(stmt)).scalar_one_or_none()
     
-    async def get_by_created_by_id(self, created_by_id: str) -> List[InviteCodeOrm]:
-        """
-        Retrieve all invite codes created by a specific user.
-        
-        Args:
-            created_by_id (str): The user ID who created the codes
-            
-        Returns:
-            List[InviteCodeOrm]: List of invite codes created by the user
-        """
-        logger.debug(f"Searching for invite codes created by user: {created_by_id}")
-        
+    async def get_by_created_by_id(self, created_by_id: str, session: AsyncSession | None = None) -> List[InviteCodeOrm]:
+        """Retrieve all invite codes created by a specific user."""
         if not created_by_id or not created_by_id.strip():
-            logger.warning("Empty created_by_id provided")
             return []
         
-        async with get_db_session() as session:
-            try:
-                stmt = select(InviteCodeOrm).where(
-                    InviteCodeOrm.created_by_id == created_by_id
-                ).order_by(InviteCodeOrm.created_at.desc())
-                result = await session.execute(stmt)
-                invite_codes = list(result.scalars().all())
-                
-                logger.debug(f"Found {len(invite_codes)} invite codes for user: {created_by_id}")
-                return invite_codes
-            except Exception as e:
-                logger.error(f"Error retrieving invite codes by created_by_id {created_by_id}: {e}", exc_info=True)
-                raise
+        stmt = select(InviteCodeOrm).where(
+            InviteCodeOrm.created_by_id == created_by_id
+        ).order_by(InviteCodeOrm.created_at.desc())
+        
+        async with AsyncExitStack() as stack:
+            s = session or await stack.enter_async_context(get_db_session())
+            return list((await s.execute(stmt)).scalars().all())
     
-    async def increment_used_count(self, invite_code_id: str) -> Optional[InviteCodeOrm]:
-        """
-        Increment the used_count and update last_used_at for an invite code.
-        
-        Args:
-            invite_code_id (str): The UUID of the invite code
+    async def increment_used_count(self, invite_code_id: str, session: AsyncSession | None = None) -> InviteCodeOrm | None:
+        """Increment the used_count and update last_used_at for an invite code."""
+        async with AsyncExitStack() as stack:
+            s = session or await stack.enter_async_context(get_db_session())
+            # Use SELECT FOR UPDATE for atomic increment
+            stmt = select(InviteCodeOrm).where(InviteCodeOrm.id == invite_code_id).with_for_update()
+            invite_code = (await s.execute(stmt)).scalar_one_or_none()
             
-        Returns:
-            InviteCodeOrm: The updated invite code, or None if not found
-        """
-        logger.debug(f"Incrementing used count for invite code: {invite_code_id}")
-        
-        async with get_db_session() as session:
-            try:
-                # Get the invite code
-                stmt = select(InviteCodeOrm).where(InviteCodeOrm.id == invite_code_id)
-                result = await session.execute(stmt)
-                invite_code = result.scalar_one_or_none()
-                
-                if not invite_code:
-                    logger.warning(f"Invite code not found: {invite_code_id}")
-                    return None
-                
-                # Update counts
-                current_count = cast(int, invite_code.used_count)
-                setattr(invite_code, 'used_count', current_count + 1)
-                setattr(invite_code, 'last_used_at', datetime.now(timezone.utc))
-                
-                await session.flush()
-                await session.commit()
-                
-                logger.debug(f"Updated invite code {invite_code_id}: used_count={invite_code.used_count}")
-                return invite_code
-            except Exception as e:
-                logger.error(f"Error incrementing used count for invite code {invite_code_id}: {e}", exc_info=True)
-                raise
+            if not invite_code:
+                return None
+            
+            setattr(invite_code, 'used_count', cast(int, invite_code.used_count) + 1)
+            setattr(invite_code, 'last_used_at', datetime.now(timezone.utc))
+            await s.flush()
+            return invite_code
     
-    async def revoke(self, invite_code_id: str) -> Optional[InviteCodeOrm]:
-        """
-        Revoke an invite code by setting revoked_at timestamp.
-        
-        Args:
-            invite_code_id (str): The UUID of the invite code
+    async def revoke(self, invite_code_id: str, session: AsyncSession | None = None) -> InviteCodeOrm | None:
+        """Revoke an invite code by setting revoked_at timestamp."""
+        async with AsyncExitStack() as stack:
+            s = session or await stack.enter_async_context(get_db_session())
+            stmt = select(InviteCodeOrm).where(InviteCodeOrm.id == invite_code_id).with_for_update()
+            invite_code = (await s.execute(stmt)).scalar_one_or_none()
             
-        Returns:
-            InviteCodeOrm: The updated invite code, or None if not found
-        """
-        logger.debug(f"Revoking invite code: {invite_code_id}")
-        
-        async with get_db_session() as session:
-            try:
-                stmt = select(InviteCodeOrm).where(InviteCodeOrm.id == invite_code_id)
-                result = await session.execute(stmt)
-                invite_code = result.scalar_one_or_none()
-                
-                if not invite_code:
-                    logger.warning(f"Invite code not found: {invite_code_id}")
-                    return None
-                
-                # revoke at
-                setattr(invite_code, 'revoked_at', datetime.now(timezone.utc))
-                
-                await session.flush()
-                await session.commit()
-                
-                logger.debug(f"Revoked invite code: {invite_code_id}")
-                return invite_code
-            except Exception as e:
-                logger.error(f"Error revoking invite code {invite_code_id}: {e}", exc_info=True)
-                raise
+            if not invite_code:
+                return None
+            
+            setattr(invite_code, 'revoked_at', datetime.now(timezone.utc))
+            await s.flush()
+            return invite_code

@@ -1,12 +1,16 @@
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Depends
 from fastapi_restful.cbv import cbv
 from starlette.responses import Response
 
-from core.logging import logger
-from core.rate_limit import public_rate_limit
-from service.stats.data import StatsService
-from schemas.stats import PublicOpportunitiesStatsSchema
-from type_definitions.base import BackendAPIResponse
+from sqlalchemy.ext.asyncio import AsyncSession
+from infra.postgres import get_db
+from app.core.logging import logger
+from app.core.rate_limit import public_rate_limit
+from app.service.stats.data import StatsService
+from app.core.cache import cached
+from shared.schemas.stats import PublicOpportunitiesStatsSchema
+from app.type_defs.base import BackendAPIResponse
+from infra.config import config
 
 
 stats_router = APIRouter()
@@ -22,60 +26,27 @@ class StatsController:
         response_model=BackendAPIResponse[PublicOpportunitiesStatsSchema],
         status_code=200
     )
-    @public_rate_limit(requests=60, period=60)  # Public stats - high limit
+    @public_rate_limit(requests=60, period=60)
+    @cached(ttl=config.STATS_CACHE_TTL, key_prefix="stats:public")
     async def get_public_opportunities_stats(
         self,
         request: Request,
         response: Response,
-        currency: str = Query(default="USD", description="Currency code for total opportunity value (e.g., USD, INR, EUR)")
+        currency: str = Query(default="USD", description="Currency code for total opportunity value"),
+        db: AsyncSession = Depends(get_db)
     ):
-        """
-        Get public statistics about opportunities.
-        
-        This endpoint provides:
-        - Total opportunity value: Sum of all reward amounts converted to the specified currency
-        - Opportunity listed: Total count of active opportunities
-        
-        This endpoint is public and does not require authentication.
-        Results are cached to improve performance.
-        
-        Args:
-            currency: Target currency code (default: USD)
-            
-        Returns:
-            BackendAPIResponse with PublicOpportunitiesStatsSchema containing:
-                - total_opportunity_value: Object with symbol and amount
-                - opportunity_listed: Integer count of active opportunities
-        """
+        """Get public statistics about opportunities."""
         logger.info(f"Public opportunities stats requested for currency: {currency}")
-        
         try:
-            stats_data = await self.stats_service.get_public_opportunities_stats(currency)
-            
-            # Convert to schema
+            stats_data = await self.stats_service.get_public_opportunities_stats(currency, session=db)
             stats_schema = PublicOpportunitiesStatsSchema(**stats_data)
-            
-            logger.info(
-                f"Successfully retrieved public opportunities stats - "
-                f"Total value: {stats_schema.total_opportunity_value.symbol}{stats_schema.total_opportunity_value.amount:,.2f}, "
-                f"Count: {stats_schema.opportunity_listed}"
-            )
-            
             return BackendAPIResponse[PublicOpportunitiesStatsSchema](
                 success=True,
                 message="Public opportunities statistics retrieved successfully",
                 data=stats_schema
             )
         except ValueError as e:
-            # Currency validation error - return 400 Bad Request
-            logger.warning(f"Invalid currency requested: {currency} - {e}")
-            raise HTTPException(
-                status_code=400,
-                detail=str(e)
-            )
+            raise HTTPException(status_code=400, detail=str(e))
         except Exception as e:
             logger.error(f"Error retrieving public opportunities stats: {e}", exc_info=True)
-            raise HTTPException(
-                status_code=500,
-                detail=f"Error retrieving public opportunities statistics: {e}"
-            )
+            raise HTTPException(status_code=500, detail=str(e))

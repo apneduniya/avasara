@@ -51,7 +51,7 @@ class Config(BaseSettings):
     RATE_LIMIT_STORAGE_URL: str = ""  # Redis URL for distributed rate limiting (optional)
 
     # Metrics Configuration
-    METRICS_ENABLED: bool = True
+    METRICS_ENABLED: bool = False
 
     # PostHog Configuration
     POSTHOG_API_KEY: str = ""
@@ -128,8 +128,8 @@ class Config(BaseSettings):
     LOCATION_GEOCODE_CACHE_TTL: int = 60 * 60 * 24 * 7  # 7 days cache TTL for geocoding results
 
     # LLM Rate Limiting Configuration
-    LLM_CHUNK_SIZE: int = 10  # Number of opportunities to process per LLM call
-    LLM_MAX_CONCURRENT_REQUESTS: int = 2  # Maximum concurrent LLM API requests
+    LLM_CHUNK_SIZE: int = 5  # Number of opportunities to process per LLM call (reduced from 10 to avoid truncation)
+    LLM_MAX_CONCURRENT_REQUESTS: int = 1  # Maximum concurrent LLM API requests (reduced to avoid rate limits)
     LLM_MAX_RETRIES: int = 5  # Maximum retries for rate limit errors
     LLM_BASE_RETRY_DELAY: int = 2  # Base delay in seconds for exponential backoff
 

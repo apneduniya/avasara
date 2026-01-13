@@ -75,3 +75,32 @@ async def test_redis_connection() -> bool:
     except (RedisError, RedisConnectionError) as e:
         logger.warning(f"Redis connection test failed: {e}")
         return False
+
+
+async def set_service_heartbeat(service_name: str, timestamp: str, ttl: int = 60) -> bool:
+    """Infrastructure: Just writes a heartbeat timestamp to Redis."""
+    client = await get_redis_client()
+    if not client:
+        return False
+    try:
+        key = f"service:{service_name}:heartbeat"
+        await client.set(key, timestamp, ex=ttl)
+        return True
+    except Exception as e:
+        logger.warning(f"Failed to set heartbeat for {service_name}: {e}")
+        return False
+
+
+async def get_service_heartbeat(service_name: str) -> str | None:
+    """Infrastructure: Just reads a heartbeat timestamp from Redis."""
+    client = await get_redis_client()
+    if not client:
+        return None
+    try:
+        key = f"service:{service_name}:heartbeat"
+        val = await client.get(key)
+        if val:
+            return val.decode() if isinstance(val, bytes) else val
+    except Exception as e:
+        logger.warning(f"Failed to get heartbeat for {service_name}: {e}")
+    return None

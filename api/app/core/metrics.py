@@ -2,11 +2,12 @@
 Prometheus metrics collection for monitoring application health and performance.
 """
 
+import typing as t
 from prometheus_client import Counter, Histogram, Gauge, generate_latest, CONTENT_TYPE_LATEST
 from starlette.requests import Request
 from starlette.responses import Response
 
-from core.logging import logger
+from app.core.logging import logger
 
 # Request metrics
 http_requests_total = Counter(
@@ -217,7 +218,7 @@ def track_rabbitmq_publish(queue_name: str):
     rabbitmq_messages_published_total.labels(queue_name=queue_name).inc()
 
 
-def track_rabbitmq_consume(queue_name: str, duration: float, success: bool = True, error_type: str = None):
+def track_rabbitmq_consume(queue_name: str, duration: float, success: bool = True, error_type: t.Optional[str] = None):
     """
     Track RabbitMQ message consumption.
     
@@ -235,7 +236,7 @@ def track_rabbitmq_consume(queue_name: str, duration: float, success: bool = Tru
 
 
 # Helper functions for business metrics
-def track_opportunity_view(opportunity_id: str, user_id: str = None, source: str = "public"):
+def track_opportunity_view(opportunity_id: str, user_id: t.Optional[str] = None, source: str = "public"):
     """Track opportunity view"""
     opportunity_views_total.labels(
         opportunity_id=opportunity_id,

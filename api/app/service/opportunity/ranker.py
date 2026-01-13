@@ -2,8 +2,8 @@ from typing import List, Dict, Optional
 from datetime import datetime, timezone
 import math
 
-from core.logging import logger
-from schemas.opportunity import OpportunitySchema
+from app.core.logging import logger
+from shared.schemas.opportunity import OpportunitySchema
 
 
 class OpportunityRanker:
@@ -155,9 +155,9 @@ class OpportunityRanker:
         
         # 4. Quality Signal Score (20%)
         quality_score = self._calculate_quality_score(
-            opportunity.is_featured,
-            opportunity.is_verified,
-            opportunity.exclusive
+            opportunity.is_featured or False,
+            opportunity.is_verified or False,
+            opportunity.exclusive or False
         )
         
         # 5. Reward Value Score (10%)

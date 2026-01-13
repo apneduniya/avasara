@@ -5,8 +5,8 @@ Maps country names/codes to their primary currency for setting user preferences.
 """
 
 from typing import Optional
-from core.logging import logger
-from helpers.constants import COUNTRY_TO_CURRENCY, ISO_COUNTRY_TO_CURRENCY
+from app.core.logging import logger
+from ..helpers.constants import COUNTRY_TO_CURRENCY, ISO_COUNTRY_TO_CURRENCY
 
 
 def get_currency_from_country(country: Optional[str]) -> str:

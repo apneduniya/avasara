@@ -9,8 +9,8 @@ from slowapi.errors import RateLimitExceeded
 from starlette.requests import Request
 
 from infra.config import config
-from core.logging import logger
-from utils.redis import get_redis_client
+from app.core.logging import logger
+from infra.redis.client import get_redis_client
 
 
 # Initialize rate limiter

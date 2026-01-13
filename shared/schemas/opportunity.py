@@ -24,6 +24,7 @@ class OpportunitySchema(BaseSchema):
     formatted_reward_amount: t.Optional[str] = None
     know_more_link: str
     platform_id: t.Optional[str] = None
+    slug: t.Optional[str] = None  # SEO-friendly slug
     exclusive: t.Optional[bool] = False
     active: t.Optional[bool] = True
     is_verified: t.Optional[bool] = False

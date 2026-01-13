@@ -9,9 +9,9 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
-from core.logging import logger, request_id_context
+from app.core.logging import logger, request_id_context
 from infra.config import config
-from core.metrics import track_request_metrics
+from app.core.metrics import track_request_metrics
 
 
 class RequestIDMiddleware(BaseHTTPMiddleware):

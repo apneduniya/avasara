@@ -1,8 +1,8 @@
 from enum import Enum
 from typing import List
 
-from service.core.api import APIService, ApiRoute
-from core.logging import logger
+from app.service.core.api import APIService, ApiRoute
+from app.core.logging import logger
 from infra.config import config
 
 
