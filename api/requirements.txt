@@ -628,7 +628,7 @@ pyjwt==2.10.1
     # via
     #   avasara (.././pyproject.toml)
     #   crewai
-pynacl==1.6.0
+pynacl==1.6.2
     # via
     #   avasara (.././pyproject.toml)
     #   paramiko
