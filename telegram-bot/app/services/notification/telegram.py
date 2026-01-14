@@ -74,29 +74,42 @@ class TelegramNotificationService(BaseNotificationService):
                 "This is a Telegram API limitation."
             )
 
-    async def send_notification(self, message: str, opportunity_id: t.Optional[int] = None) -> None:
+    async def send_notification(
+        self,
+        message: str,
+        opportunity_id: t.Optional[int] = None,
+        application_url: t.Optional[str] = None
+    ) -> None:
         """
         Send an opportunity notification to the user.
 
         Args:
             message: Notification text (supports Markdown formatting)
             opportunity_id: Optional opportunity ID for feedback buttons
+            application_url: Optional URL for the Apply Now button
         """
         from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
-        
-        # Create inline keyboard with feedback buttons if opportunity_id is provided
+
+        # Create inline keyboard
         reply_markup = None
-        if opportunity_id:
-            keyboard = InlineKeyboardMarkup(inline_keyboard=[
-                [
-                    InlineKeyboardButton(text="👍 Helpful", callback_data=f"feedback:{opportunity_id}:helpful"),
-                    InlineKeyboardButton(text="👎 Not relevant", callback_data=f"feedback:{opportunity_id}:not_relevant"),
-                ],
-                [
-                    InlineKeyboardButton(text="💾 Save for later", callback_data=f"feedback:{opportunity_id}:save"),
-                ]
+        keyboard_buttons = []
+
+        # Primary action: Apply Now button (if URL available)
+        if application_url:
+            keyboard_buttons.append([
+                InlineKeyboardButton(text="🚀 Apply Now", url=application_url)
             ])
-            reply_markup = keyboard
+
+        # Feedback buttons (if opportunity_id provided)
+        if opportunity_id:
+            feedback_row = [
+                InlineKeyboardButton(text="👍 Helpful", callback_data=f"feedback:{opportunity_id}:helpful"),
+                InlineKeyboardButton(text="👎 Not relevant", callback_data=f"feedback:{opportunity_id}:not_relevant"),
+            ]
+            keyboard_buttons.append(feedback_row)
+
+        if keyboard_buttons:
+            reply_markup = InlineKeyboardMarkup(inline_keyboard=keyboard_buttons)
         
         if self.chat_id is None:
             logger.error("Cannot send message - chat_id is None")

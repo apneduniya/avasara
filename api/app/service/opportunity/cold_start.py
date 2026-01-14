@@ -16,7 +16,7 @@ from shared.schemas.opportunity import OpportunitySchema
 from app.repository.opportunity import OpportunityRepository
 from app.repository.user_opportunity_interaction import UserOpportunityInteractionRepository
 from shared.models.core.pageable import PageRequestSchema
-from app.utils.opportunity_link import get_custom_opportunity_link
+from shared.utils.opportunity_link import get_custom_opportunity_link
 
 
 class ColdStartService:

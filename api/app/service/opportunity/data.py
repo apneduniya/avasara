@@ -20,7 +20,7 @@ from app.service.opportunity.cold_start import ColdStartService
 from app.service.opportunity.filter.location import LocationFilter
 from app.service.users.profile import UsersProfileService, UserProfileNotFoundError
 from infra.config import config
-from app.utils.opportunity_link import get_custom_opportunity_link
+from shared.utils.slug import generate_slug
 
 # Type alias for deadline filter
 DeadlineType = Literal['day', 'week', 'month', 'year']
@@ -62,7 +62,6 @@ class OpportunityService:
             # Generate slug if not already set
             slug_value = t.cast(t.Optional[str], orm.slug)
             if not slug_value:
-                from app.utils.slug import generate_slug
                 base_slug = generate_slug(opportunity.title)
                 
                 # Check for uniqueness and add suffix if needed

@@ -49,7 +49,7 @@ class NotificationIntentPayload(BaseModel):
 
 class OpportunityNotificationPayload(BaseModel):
     """Payload for opportunity_notifications queue.
-    
+
     Ready-to-send notification message.
     """
     username: str
@@ -58,6 +58,7 @@ class OpportunityNotificationPayload(BaseModel):
     matched_skills: Optional[list[str]] = None
     opportunity_type: Optional[str] = None
     location_match: Optional[bool] = None
+    application_url: Optional[str] = None
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
