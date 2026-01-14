@@ -248,6 +248,18 @@ class OpportunityService:
                             f"Filtered: {original_count} -> {len(opportunities_schema_list)} | "
                             f"Duration: {location_filter_time:.3f}s"
                         )
+                    elif user_profile:
+                        # User has no city set - only show remote opportunities
+                        original_count = len(opportunities_schema_list)
+                        opportunities_schema_list = [
+                            opp for opp in opportunities_schema_list
+                            if not opp.location or opp.location.lower().strip() == "remote"
+                        ]
+                        logger.info(
+                            f"📍 Location Filter | User has no city set | "
+                            f"Filtered: {original_count} -> {len(opportunities_schema_list)} | "
+                            f"Showing only remote opportunities"
+                        )
                 except UserProfileNotFoundError:
                     logger.debug(f"User profile not found for {user_id}, skipping location filter")
                 except Exception as e:

@@ -5,6 +5,8 @@ Rank consumer - processes ranking requests from the queue.
 import logging
 from typing import Any
 
+from schemas.opportunity import OpportunitySchema
+from schemas.users_profile import UserProfileSchema
 from shared.queues import RankOpportunityPayload, NotificationIntentPayload
 from shared.events import NOTIFICATION_INTENT
 from infra.rabbitmq import RabbitMQClient, RabbitMQMessage
@@ -113,25 +115,35 @@ class RankConsumer:
             logger.error(f"Error processing rank message: {e}", exc_info=True)
             raise
     
-    def _check_location_match(self, user, opportunity) -> bool:
+    def _check_location_match(self, user: UserProfileSchema, opportunity: OpportunitySchema) -> bool:
         """Check if user location matches opportunity location.
         
-        Simple heuristic - returns True if:
+        Returns True if:
         - Opportunity is remote
-        - User location matches opportunity location
-        - Either is empty/None
+        - User city matches opportunity location (substring match)
+        
+        Returns False if:
+        - User has no city set and opportunity is not remote
         """
         opp_location = (opportunity.location or "").lower().strip()
-        user_location = getattr(user, 'location', None) or ""
-        user_location = user_location.lower().strip()
         
         # Remote opportunities match everyone
         if not opp_location or opp_location == "remote":
             return True
         
-        # No user location - assume match
-        if not user_location:
-            return True
+        # Build user location from city (and optionally country)
+        user_city = (user.city or "").lower().strip() if user.city else ""
+        user_country = (user.country or "").lower().strip() if user.country else ""
+        
+        # If user has no city set, only match remote opportunities
+        if not user_city:
+            return False
+        
+        # Build full user location string for matching
+        user_location_parts = [user_city]
+        if user_country:
+            user_location_parts.append(user_country)
+        user_location = ", ".join(user_location_parts)
         
         # Simple substring match
         return opp_location in user_location or user_location in opp_location
