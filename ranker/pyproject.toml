@@ -1,0 +1,26 @@
+[project]
+name = "avasara-ranker"
+version = "1.0.0"
+description = "Avasara Ranker Service - Matches opportunities to users"
+readme = "README.md"
+requires-python = ">=3.12"
+
+dependencies = [
+    # Core
+    "pydantic>=2.0",
+    "pydantic-settings>=2.0",
+    
+    # Database
+    "sqlalchemy>=2.0",
+    "asyncpg>=0.29",
+    
+    # Message Queue
+    "aio-pika>=9.0",
+    
+    # Redis
+    "redis>=5.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

@@ -1,6 +1,6 @@
 
 
-from app.types.llm import LLMModelType
+from app.type_defs.llm import LLMModelType
 from app.static.llm import OpenAIModel
 
 

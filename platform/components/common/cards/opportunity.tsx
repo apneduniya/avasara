@@ -24,6 +24,7 @@ import { OpportunitiesService } from "@/services/opportunities";
 import { useAuth } from "@/hooks/use-auth";
 import { trackGA4Event } from "@/lib/analytics";
 import DislikeDialog, { DislikeReason } from "@/components/common/dialog/dislike";
+import styles from "@/styles/confetti.module.css";
 
 
 export function OpportunityCardSkeleton() {
@@ -291,6 +292,7 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
     opportunity.user_interaction || null
   );
   const [isLoading, setIsLoading] = useState(false);
+  const [isAnimating, setIsAnimating] = useState(false);
   const [isDislikeDialogOpen, setIsDislikeDialogOpen] = useState(false);
   const opportunitiesService = new OpportunitiesService();
 
@@ -301,6 +303,12 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
 
   const handleLike = async () => {
     if (isLoading) return;
+
+    // Trigger confetti animation if liking (not unliking)
+    if (!isLiked) {
+      setIsAnimating(true);
+      setTimeout(() => setIsAnimating(false), 1200);
+    }
 
     setIsLoading(true);
 
@@ -320,7 +328,7 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
             company_name: opportunity.company_name,
             opportunity_type: opportunity.opportunity_type,
           });
-          toast.success("You liked this opportunity!");
+          // toast.success("You liked this opportunity!");
         } else {
           posthog.capture("opportunity_like_removed", {
             opportunity_id: opportunity.id,
@@ -328,7 +336,7 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
             company_name: opportunity.company_name,
             opportunity_type: opportunity.opportunity_type,
           });
-          toast.info("Like removed");
+          // toast.info("Like removed");
         }
       } else {
         toast.error(response.error || "Failed to like opportunity");
@@ -365,7 +373,7 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
             opportunity_type: opportunity.opportunity_type,
             previous_dislike_reason: opportunity.user_dislike_reason,
           });
-          toast.info("Dislike removed");
+          // toast.info("Dislike removed");
         } else {
           toast.error(response.error || "Failed to remove dislike");
         }
@@ -408,7 +416,7 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
             dislike_reason: reason,
             has_feedback_text: !!feedbackText,
           });
-          toast.info("We will consider your feedback :)");
+          // toast.info("We will consider your feedback :)");
         } else {
           posthog.capture("opportunity_dislike_removed", {
             opportunity_id: opportunity.id,
@@ -417,7 +425,7 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
             opportunity_type: opportunity.opportunity_type,
             previous_dislike_reason: reason,
           });
-          toast.info("Dislike removed");
+          // toast.info("Dislike removed");
         }
       } else {
         toast.error(response.error || "Failed to record feedback");
@@ -457,7 +465,9 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
             "cursor-pointer p-2 rounded-full h-8 w-8 flex items-center justify-center transition-colors active:scale-95 relative z-20 disabled:opacity-50 disabled:cursor-not-allowed",
             isLiked
               ? "bg-blue-primary text-white hover:bg-blue-primary/90"
-              : "bg-black text-white hover:bg-black/90"
+              : "bg-black text-white hover:bg-black/90",
+            styles.confettiButton,
+            isAnimating && styles.animate
           )}
         >
           <ThumbsUpIcon className="w-4 h-4" />

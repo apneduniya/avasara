@@ -14,11 +14,17 @@ interface CachedCountry {
  * Hook to detect user's country from IP address.
  * Uses Vercel geolocation API and caches the result.
  */
-export function useCountryFromIP() {
+export function useCountryFromIP(options: { enabled?: boolean } = {}) {
+  const { enabled = true } = options;
   const [country, setCountry] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(enabled);
 
   useEffect(() => {
+    if (!enabled) {
+      setIsLoading(false);
+      return;
+    }
+
     // Check cache first
     const cached = getCachedCountry();
     if (cached) {
@@ -46,7 +52,7 @@ export function useCountryFromIP() {
     };
 
     fetchCountry();
-  }, []);
+  }, [enabled]);
 
   return { country, isLoading };
 }

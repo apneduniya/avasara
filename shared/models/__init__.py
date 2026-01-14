@@ -1,0 +1,7 @@
+# Shared Models
+from shared.models.chat import *
+from shared.models.invite_code import *
+from shared.models.opportunity import *
+from shared.models.user_opportunity_interaction import *
+from shared.models.users_profile import *
+from shared.models.core import *

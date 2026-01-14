@@ -37,6 +37,7 @@ class Config(BaseSettings):
     class Config:
         env_file = ".env"
         case_sensitive = True
+        extra = "ignore"
 
     @field_validator("LOG_LEVEL")
     @classmethod
@@ -49,4 +50,4 @@ class Config(BaseSettings):
         return v
 
 
-config = Config()
+config = Config()  # pyright: ignore[reportCallIssue]

@@ -15,11 +15,7 @@ class TelegramAPIRoutes(Enum):
     GET_UPDATES = "/getUpdates"
 
 
-class UserAPIRoutes(Enum):
-    """
-    Enum for user API routes
-    """
+# Import UserAPIRoutes from server/routes.py to avoid duplication
+from app.services.server.routes import UserAPIRoutes, OpportunityAPIRoutes
 
-    BASE = config.API_URL
-
-    GET_CHAT_ID_BY_USERNAME = "/users/get-chat-id-by-username"
+__all__ = ["TelegramAPIRoutes", "UserAPIRoutes", "OpportunityAPIRoutes"]

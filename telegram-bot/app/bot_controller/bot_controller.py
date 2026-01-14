@@ -71,8 +71,16 @@ class BotController:
         """Close the bot and stop polling for updates.
 
         This method stops the bot's polling process and handles graceful shutdown.
+        If polling is not started, this method does nothing.
         """
-        await self._dispatcher.stop_polling()
+        try:
+            await self._dispatcher.stop_polling()
+        except RuntimeError as e:
+            # Polling not started - this is fine, just log and continue
+            if "Polling is not started" in str(e):
+                logger.debug("Polling was not started, nothing to stop")
+            else:
+                raise
 
 
     async def send_message(self, user_external_id: int, answer: str, parse_mode: str = ParseMode.HTML) -> None:

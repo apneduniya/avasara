@@ -27,27 +27,27 @@ class BaseAPIService(ABC, t.Generic[ApiRoute]):
     """
 
     @abstractmethod
-    def get(self, url: ApiRoute, params: dict | None = None) -> dict:
+    def get(self, url: t.Union[ApiRoute, str], params: dict | None = None) -> dict:
         """Make a GET request to the API"""
         pass
 
     @abstractmethod
-    def post(self, url: ApiRoute, data: dict | None = None) -> dict:
+    def post(self, url: t.Union[ApiRoute, str], data: dict | None = None) -> dict:
         """Make a POST request to the API"""
         pass
 
     @abstractmethod
-    def put(self, url: ApiRoute, data: dict | None = None) -> dict:
+    def put(self, url: t.Union[ApiRoute, str], data: dict | None = None) -> dict:
         """Make a PUT request to the API"""
         pass
 
     @abstractmethod
-    def delete(self, url: ApiRoute, params: dict | None = None) -> dict:
+    def delete(self, url: t.Union[ApiRoute, str], params: dict | None = None) -> dict:
         """Make a DELETE request to the API"""
         pass
 
     @abstractmethod
-    def patch(self, url: ApiRoute, data: dict | None = None) -> dict:
+    def patch(self, url: t.Union[ApiRoute, str], data: dict | None = None) -> dict:
         """Make a PATCH request to the API"""
         pass
 
@@ -185,13 +185,13 @@ class APIService(BaseAPIService[ApiRoute]):
         logger.error(f"Unknown error for {self.service_name}: {str(error)}")
         return ApiError("UNKNOWN_ERROR", "An unexpected error occurred")
 
-    def _make_request(self, method: str, url: ApiRoute, **kwargs) -> dict:
+    def _make_request(self, method: str, url: t.Union[ApiRoute, str], **kwargs) -> dict:
         """
         Make an HTTP request with rate limiting and error handling
         
         Args:
             method: HTTP method to use
-            url: API endpoint
+            url: API endpoint (Enum member or string path)
             **kwargs: Additional arguments to pass to requests
             
         Returns:
@@ -199,7 +199,8 @@ class APIService(BaseAPIService[ApiRoute]):
         """
         self._check_rate_limit()
         try:
-            full_url = f"{self.base_url}{url.value}"
+            url_path = url.value if isinstance(url, Enum) else url
+            full_url = f"{self.base_url}{url_path}"
             logger.debug(f"Making {method} request to {full_url}")
             response = self.session.request(
                 method=method,
@@ -211,15 +212,15 @@ class APIService(BaseAPIService[ApiRoute]):
         except RequestException as error:
             raise self._handle_http_error(error)
 
-    def get(self, url: ApiRoute, params: dict | None = None) -> dict:
+    def get(self, url: t.Union[ApiRoute, str], params: dict | None = None) -> dict:
         """Make a GET request to the API"""
         return self._make_request("GET", url, params=params)
 
-    def post(self, url: ApiRoute, data: dict | None = None, params: dict | None = None) -> dict:
+    def post(self, url: t.Union[ApiRoute, str], data: dict | None = None, params: dict | None = None) -> dict:
         """Make a POST request to the API"""
         return self._make_request("POST", url, json=data, params=params)
 
-    def put(self, url: ApiRoute, data: dict | None = None, headers: dict | None = None) -> dict:
+    def put(self, url: t.Union[ApiRoute, str], data: dict | None = None, headers: dict | None = None) -> dict:
         """
         Make a PUT request to the API
         
@@ -233,11 +234,11 @@ class APIService(BaseAPIService[ApiRoute]):
             kwargs["headers"] = headers
         return self._make_request("PUT", url, **kwargs)
 
-    def delete(self, url: ApiRoute, params: dict | None = None) -> dict:
+    def delete(self, url: t.Union[ApiRoute, str], params: dict | None = None) -> dict:
         """Make a DELETE request to the API"""
         return self._make_request("DELETE", url, params=params)
 
-    def patch(self, url: ApiRoute, data: dict | None = None) -> dict:
+    def patch(self, url: t.Union[ApiRoute, str], data: dict | None = None) -> dict:
         """Make a PATCH request to the API"""
         return self._make_request("PATCH", url, json=data)
 

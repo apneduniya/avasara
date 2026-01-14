@@ -1,7 +1,7 @@
 import typing as t
 
 from app.core.logging import logger
-from app.types.base import BackendAPIResponse
+from app.type_defs.base import BackendAPIResponse
 
 from app.services.core.notification import BaseNotificationService
 from app.services.core.api import APIService
@@ -36,8 +36,8 @@ class TelegramNotificationService(BaseNotificationService):
         
         self.username: str = username
         self.chat_id: t.Optional[int] = None
-        self.telegram_api: APIService[TelegramAPIRoutes] = None
-        self.user_api: APIService[UserAPIRoutes] = None
+        self.telegram_api: t.Optional[APIService[TelegramAPIRoutes]] = None
+        self.user_api: t.Optional[APIService[UserAPIRoutes]] = None
 
     async def initialize(self) -> None:
         """
@@ -55,11 +55,11 @@ class TelegramNotificationService(BaseNotificationService):
 
         self.telegram_api = APIService[TelegramAPIRoutes](
             service_name="telegram",
-            base_url=TelegramAPIRoutes.BASE
+            base_url=TelegramAPIRoutes.BASE  # pyright: ignore[reportArgumentType]
         )
         self.user_api = APIService[UserAPIRoutes](
             service_name="user",
-            base_url=UserAPIRoutes.BASE
+            base_url=UserAPIRoutes.BASE  # pyright: ignore[reportArgumentType]
         )
 
         self.chat_id = await self._get_chat_id_from_backend(self.username)
@@ -98,9 +98,13 @@ class TelegramNotificationService(BaseNotificationService):
             ])
             reply_markup = keyboard
         
+        if self.chat_id is None:
+            logger.error("Cannot send message - chat_id is None")
+            raise ValueError("chat_id is None")
+            
         await self._bot.send_message(
             chat_id=self.chat_id,
-            text=message,
+            text=message.replace('_', '\\_'),
             parse_mode="Markdown",
             reply_markup=reply_markup
         )
@@ -120,7 +124,10 @@ class TelegramNotificationService(BaseNotificationService):
             Chat ID if found, None otherwise
         """
         try:
-            response: BackendAPIResponse[int] = self.user_api.get(
+            if self.user_api is None:
+                logger.error("User API not initialized")
+                return None
+            response = self.user_api.get(
                 UserAPIRoutes.GET_CHAT_ID_BY_USERNAME,
                 params={"telegram_username": username}
             )
@@ -149,7 +156,7 @@ if __name__ == "__main__":
         notification_service = TelegramNotificationService(username="thatsmeadarsh")
         await notification_service.initialize()  # Initialize before use
         await notification_service.send_notification("Hello world! *bold* _italic_ [link](https://www.google.com)")
-        print("Notification sent!")
+        logger.info("Notification sent!")
 
     asyncio.run(main())
 

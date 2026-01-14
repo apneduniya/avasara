@@ -1,6 +1,7 @@
 import datetime
 import typing as t
 from uuid import uuid4
+from typing import cast, Any
 
 from app.models.core.base import BaseSchema
 from app.models.repository.opportunity import OpportunityOrm

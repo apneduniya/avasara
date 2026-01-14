@@ -6,7 +6,7 @@ from app.core.logging import logger
 from app.core.rate_limit import public_rate_limit
 from app.service.stats.data import StatsService
 from app.schemas.stats import PublicOpportunitiesStatsSchema
-from app.types.base import BackendAPIResponse
+from app.type_defs.base import BackendAPIResponse
 
 
 stats_router = APIRouter()

@@ -11,7 +11,7 @@ from app.repository.core.session import check_database_connection, get_pool_stat
 from app.utils.redis import test_redis_connection
 from app.service.core.rabbitmq import test_rabbitmq_connection
 from app.schemas.status import StatusSchema
-from app.types.base import BackendAPIResponse
+from app.type_defs.base import BackendAPIResponse
 
 
 status_router = APIRouter()

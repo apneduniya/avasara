@@ -9,7 +9,7 @@ from anthropic import AsyncAnthropic
 
 from app.core.logging import logger
 from app.config.settings import config
-from app.types.llm import LLMModelType
+from app.type_defs.llm import LLMModelType
 
 from app.static.llm import OpenAIModel, GeminiModel, AnthropicModel
 from app.schemas.llm import LLMResponse

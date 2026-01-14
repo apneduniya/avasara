@@ -3,6 +3,7 @@ Feedback handler for opportunity notifications.
 
 Handles inline keyboard button clicks for feedback (thumbs up/down, save).
 """
+import typing as t
 
 from aiogram import types
 from aiogram.filters import callback_data
@@ -14,7 +15,7 @@ from app.services.server.routes import UserAPIRoutes, OpportunityAPIRoutes
 from app.core.logging import logger
 from app.core.config import config
 from app.core.bot_auth import sign_request_data
-from app.types.base import BackendAPIResponse
+from app.type_defs.base import BackendAPIResponse
 
 feedback_router = Router(name=__name__)
 user_service = UserService()
@@ -120,30 +121,27 @@ async def submit_feedback_to_backend(
         # Sign the request data
         signed_data, signature = sign_request_data(feedback_data)
         
-        # Add signature to headers
-        headers = {}
+        # Include signature in the data payload
         if signature:
-            headers["X-Bot-Signature"] = signature
+            signed_data["signature"] = signature
         
         # Call feedback API endpoint
         opportunity_api = APIService[OpportunityAPIRoutes](
             service_name="Opportunity API",
-            base_url=OpportunityAPIRoutes.BASE.value
+            base_url=OpportunityAPIRoutes.BASE  # pyright: ignore[reportArgumentType]
         )
         
         # Format the route with opportunity_id
-        route_template = OpportunityAPIRoutes.SUBMIT_FEEDBACK.value
-        route = route_template.replace("{opportunity_id}", str(opportunity_id))
+        route = str(OpportunityAPIRoutes.SUBMIT_FEEDBACK.value).replace("{opportunity_id}", str(opportunity_id))
         
-        # Use query params instead of body for GET-like semantics
-        response: BackendAPIResponse = opportunity_api.post(
+        # Make the request
+        response_data = opportunity_api.post(
             route,
             data=signed_data,
-            headers=headers if headers else None,
             params={"rating": rating, "reason": reason, "telegram_username": username}
         )
         
-        return response.get("success", False)
+        return response_data.get("success", False)
     except Exception as e:
         logger.error(f"Error submitting feedback to backend: {e}", exc_info=True)
         return False

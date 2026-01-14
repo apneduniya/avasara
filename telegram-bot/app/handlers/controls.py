@@ -22,7 +22,7 @@ user_service = UserService()
 )
 async def pause_notifications(message: types.Message):
     """Pause all notifications for the user."""
-    username = message.from_user.username
+    username = message.from_user.username if message.from_user else None
     
     if not username:
         return [
@@ -63,7 +63,7 @@ async def pause_notifications(message: types.Message):
 )
 async def resume_notifications(message: types.Message):
     """Resume notifications for the user."""
-    username = message.from_user.username
+    username = message.from_user.username if message.from_user else None
     
     if not username:
         return [
@@ -120,7 +120,7 @@ async def show_frequency_options(message: types.Message):
 )
 async def set_daily_frequency(message: types.Message):
     """Switch to daily digest notifications."""
-    username = message.from_user.username
+    username = message.from_user.username if message.from_user else None
     
     if not username:
         return [
@@ -158,7 +158,7 @@ async def set_daily_frequency(message: types.Message):
 )
 async def set_realtime_frequency(message: types.Message):
     """Switch to real-time notifications."""
-    username = message.from_user.username
+    username = message.from_user.username if message.from_user else None
     
     if not username:
         return [
@@ -196,7 +196,7 @@ async def set_realtime_frequency(message: types.Message):
 )
 async def set_weekly_frequency(message: types.Message):
     """Switch to weekly summary notifications."""
-    username = message.from_user.username
+    username = message.from_user.username if message.from_user else None
     
     if not username:
         return [

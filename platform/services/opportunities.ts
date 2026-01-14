@@ -668,10 +668,6 @@ export class OpportunitiesService {
 
       return buildApiResponse({ success: true, data: paginatedResponse });
     } catch (error) {
-      const totalTime = performance.now() - startTime;
-      if (process.env.NODE_ENV === "development") {
-        console.error(`[Frontend Timing] /opportunities | Error after ${totalTime.toFixed(0)}ms`);
-      }
       return buildApiResponse({
         success: false,
         error:

@@ -78,6 +78,18 @@ class ServerConsumer:
             await telegram_notification_service.end()
             logger.info(f"Successfully sent enriched notification to username: {username}")
             
+        except ValueError as e:
+            # ValueError is raised when chat_id not found - user hasn't started the bot
+            # Don't retry these messages, just log and skip (message will be acked)
+            error_msg = str(e)
+            if "Chat ID not found" in error_msg:
+                logger.warning(f"Skipping notification for {message.get('username', 'unknown')}: User hasn't started the bot. Message will be discarded.")
+                return  # Don't re-raise - message will be acknowledged and removed
+            else:
+                # Other ValueError - still re-raise
+                logger.error(f"Error processing message: {error_msg}", exc_info=True)
+                logger.error(f"Message that failed: {message}")
+                raise
         except Exception as e:
             logger.error(f"Error processing message: {str(e)}", exc_info=True)
             logger.error(f"Message that failed: {message}")
@@ -94,75 +106,64 @@ class ServerConsumer:
             elapsed += sleep_time
 
     async def start_consuming(self) -> None:
-        """Start consuming messages from RabbitMQ with retry logic"""
+        """Start consuming messages from RabbitMQ with unified retry logic"""
         retry_count = 0
         current_delay = self.retry_delay
         
         logger.info(f"🚀 Starting Telegram notification consumer for queue: {self.queue_name}")
         
-        while not self._should_stop and retry_count < self.max_retries:
+        while not self._should_stop:
             try:
-                logger.info(f"Attempting to start consuming from queue: {self.queue_name} (attempt {retry_count + 1}/{self.max_retries})")
+                if retry_count > 0:
+                    logger.info(f"Attempting to reconnect to RabbitMQ (attempt {retry_count + 1})")
+                else:
+                    logger.info(f"Connecting to queue: {self.queue_name}")
+                
                 await self.rabbitmq.consume(self.queue_name, self._process_message)
                 # If we get here, consumption stopped normally
                 logger.info("Consumer stopped normally")
                 break
+                
             except asyncio.CancelledError:
                 logger.info("Consumer cancelled, shutting down...")
                 raise
+                
             except Exception as e:
-                logger.error(f"Exception type: {type(e).__name__}", exc_info=True)
                 if self._should_stop:
                     logger.info("Consumer shutdown requested, stopping retries...")
                     break
-                    
+                
                 retry_count += 1
                 error_msg = str(e)
                 
-                logger.error(
-                    f"Error connecting to RabbitMQ (attempt {retry_count}/{self.max_retries}): {error_msg}\n"
-                    f"Please check:\n"
-                    f"1. RabbitMQ server is running and accessible\n"
-                    f"2. RABBITMQ_URL or RABBITMQ_HOST/PORT environment variables are correct\n"
-                    f"3. Network connectivity to RabbitMQ server\n"
-                    f"4. Firewall rules allow connection to RabbitMQ port"
-                )
-                
-                if retry_count >= self.max_retries:
-                    logger.warning(
-                        f"Max retries ({self.max_retries}) reached. "
-                        f"Bot will continue running but notifications will not be processed. "
-                        f"Consumer will retry in the background with {self.max_retry_delay}s intervals."
+                # Log helpful debugging info on first few failures
+                if retry_count <= 3:
+                    logger.error(
+                        f"Error connecting to RabbitMQ (attempt {retry_count}): {error_msg}\n"
+                        f"Please check:\n"
+                        f"1. RabbitMQ server is running and accessible\n"
+                        f"2. RABBITMQ_URL or RABBITMQ_HOST/PORT environment variables are correct\n"
+                        f"3. Network connectivity to RabbitMQ server"
                     )
-                    # Continue retrying indefinitely but with longer delays
-                    current_delay = self.max_retry_delay
                 else:
-                    logger.info(f"Retrying connection in {current_delay} seconds...")
-                    await self._interruptible_sleep(current_delay)
-                    # Exponential backoff: double the delay, but cap at max_retry_delay
-                    current_delay = min(current_delay * 2, self.max_retry_delay)
+                    logger.warning(f"RabbitMQ connection failed (attempt {retry_count}): {error_msg}")
+                
+                # Use exponential backoff with max delay cap
+                if retry_count >= self.max_retries:
+                    current_delay = self.max_retry_delay
+                    if retry_count == self.max_retries:
+                        logger.warning(
+                            f"Max retries ({self.max_retries}) reached. "
+                            f"Continuing with {self.max_retry_delay}s intervals."
+                        )
+                
+                logger.info(f"Retrying in {current_delay} seconds...")
+                await self._interruptible_sleep(current_delay)
+                
+                # Exponential backoff up to max
+                current_delay = min(current_delay * 2, self.max_retry_delay)
                 
                 if not self._should_stop:
-                    # Create a new RabbitMQ service instance for the next retry
-                    await self._create_new_rabbitmq_service()
-        
-        # If we exit the loop and haven't stopped, keep retrying with max delay
-        while not self._should_stop:
-            try:
-                logger.info("Retrying RabbitMQ connection...")
-                await self.rabbitmq.consume(self.queue_name, self._process_message)
-                break
-            except asyncio.CancelledError:
-                logger.info("Consumer cancelled, shutting down...")
-                raise
-            except Exception as e:
-                if self._should_stop:
-                    logger.info("Consumer shutdown requested, stopping retries...")
-                    break
-                logger.warning(f"RabbitMQ connection failed, retrying in {self.max_retry_delay} seconds: {str(e)}")
-                await self._interruptible_sleep(self.max_retry_delay)
-                if not self._should_stop:
-                    # Create a new RabbitMQ service instance for the next retry
                     await self._create_new_rabbitmq_service()
 
     async def close(self) -> None:

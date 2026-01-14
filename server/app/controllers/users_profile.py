@@ -11,7 +11,7 @@ from app.models.core.pageable import PageRequestSchema
 from app.schemas.users_profile import UserProfileSchema, RequestUserOnboarding, PartialUserProfileUpdate, UpdateTelegramChatIdRequest
 from pydantic import BaseModel
 from app.service.opportunity.recompute import RecomputeForYouService
-from app.types.base import BackendAPIResponse
+from app.type_defs.base import BackendAPIResponse
 from app.service.users.profile import UsersProfileService, UserProfileAlreadyExistsError, UserProfileNotFoundError
 from app.utils.country_currency import get_currency_from_country
 from app.core.rate_limit import critical_rate_limit, authenticated_rate_limit, public_rate_limit
