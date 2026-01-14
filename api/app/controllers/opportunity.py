@@ -29,6 +29,7 @@ from app.repository.user_opportunity_interaction import UserOpportunityInteracti
 from app.type_defs.base import BackendAPIResponse
 from shared.schemas.opportunity import OpportunitySchema
 from shared.schemas.dislike_request import DislikeRequestSchema
+from shared.utils.opportunity_link import get_custom_opportunity_link
 
 
 opportunity_router = APIRouter()
@@ -598,7 +599,6 @@ class OpportunityController:
                     logger.warning(f"Error tracking view in database: {e}, continuing")
             
             # Redirect to frontend opportunity page with slug
-            from app.utils.opportunity_link import get_custom_opportunity_link
             frontend_opportunity_url = get_custom_opportunity_link(
                 opportunity_id=cast(int, opportunity_orm.id), 
                 title=cast(str, opportunity_orm.title), 

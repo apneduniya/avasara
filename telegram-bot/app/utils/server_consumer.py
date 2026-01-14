@@ -6,6 +6,7 @@ from app.services.server.user import UserService
 from app.core.logging import logger
 from app.core.config import config
 from app.models.rabbitmq import OpportunityNotification
+from utils.opportunity_link import get_custom_opportunity_link
 
 
 class ServerConsumer:
@@ -73,7 +74,8 @@ class ServerConsumer:
             
             await telegram_notification_service.send_notification(
                 text,
-                opportunity_id=data.opportunity_id
+                opportunity_id=data.opportunity_id,
+                application_url=get_custom_opportunity_link(opportunity_id=data.opportunity_id)
             )
             await telegram_notification_service.end()
             logger.info(f"Successfully sent enriched notification to username: {username}")

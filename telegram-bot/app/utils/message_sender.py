@@ -14,8 +14,8 @@ import typing as t
 from aiogram import Bot
 
 from shared.messages.types import MessageSuite, Platform
-from shared.messages.suites import get_suite
-from shared.messages.renderers.telegram import TelegramRenderer
+from app.messages.suites import get_suite
+from app.messages.renderer import TelegramRenderer
 from app.core.logging import logger
 from app.provider.bot import get_bot
 

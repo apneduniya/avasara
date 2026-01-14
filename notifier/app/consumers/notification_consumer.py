@@ -21,6 +21,7 @@ from policies.rate_limiter import RateLimiter
 from policies.budget import NotificationBudget
 from app.repository.opportunity import OpportunityRepository
 from app.repository.users_profile import UsersProfileRepository
+from app.formatters import format_enriched_opportunity
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +40,7 @@ class NotificationConsumer:
         self.rate_limiter = RateLimiter()
         self.budget = NotificationBudget()
     
-    async def process_message(self, message: dict[str, Any]):
+    async def process_message(self, message: dict[str, Any]) -> None:
         """Process a notification intent message.
         
         Args:
@@ -60,9 +61,19 @@ class NotificationConsumer:
                 return
             
             # Check daily budget
-            if not await self.budget.can_notify(payload.user_id):
-                logger.info(f"Budget exceeded: user {payload.user_id}")
-                return
+            budget_available = await self.budget.can_notify(payload.user_id)
+            if not budget_available:
+                # Check if this is a perfect match that can bypass budget limits
+                if payload.relevance_score > 0.95:
+                    bypass_allowed = await self._can_bypass_budget_for_perfect_match(payload.user_id)
+                    if bypass_allowed:
+                        logger.info(f"🎯 Perfect match bypass allowed for user {payload.user_id} (score: {payload.relevance_score:.2f})")
+                    else:
+                        logger.info(f"Budget exceeded (including bypass limit): user {payload.user_id}")
+                        return
+                else:
+                    logger.info(f"Budget exceeded: user {payload.user_id}")
+                    return
             
             # Get user profile
             user = await self.users_repo.get_by_user_id(payload.user_id)
@@ -77,10 +88,10 @@ class NotificationConsumer:
                 return
             
             # Build notification message
-            message_text = self._build_notification_message(
+            message_text = await format_enriched_opportunity(
                 opportunity=opportunity,
-                matched_skills=payload.matched_skills,
-                relevance_score=payload.relevance_score
+                user=user,
+                matched_skills=payload.matched_skills
             )
             
             # Get user's telegram username from delivery channel
@@ -99,7 +110,8 @@ class NotificationConsumer:
                 opportunity_id=payload.opportunity_id,
                 matched_skills=payload.matched_skills,
                 opportunity_type=payload.opportunity_type,
-                location_match=payload.location_match
+                location_match=payload.location_match,
+                application_url=getattr(opportunity, 'know_more_link', None) or getattr(opportunity, 'application_url', None)
             )
             
             await self.rabbitmq.publish(
@@ -109,9 +121,13 @@ class NotificationConsumer:
                 )
             )
             
-            # Update rate limiter and budget
+            # Update rate limiter and budget (or bypass counter)
             await self.rate_limiter.record_notification(payload.user_id)
-            await self.budget.record_notification(payload.user_id)
+            if budget_available:
+                await self.budget.record_notification(payload.user_id)
+            else:
+                # This was a perfect match bypass - record it separately
+                await self._record_perfect_match_bypass(payload.user_id)
             
             logger.info(
                 f"✅ Notification published | User: {payload.user_id} | "
@@ -121,31 +137,34 @@ class NotificationConsumer:
         except Exception as e:
             logger.error(f"Error processing notification intent: {e}", exc_info=True)
             raise
-    
-    def _build_notification_message(
-        self,
-        opportunity,
-        matched_skills: list[str],
-        relevance_score: float
-    ) -> str:
-        """Build a notification message for the user."""
-        skills_text = ", ".join(matched_skills[:5])
-        if len(matched_skills) > 5:
-            skills_text += f" (+{len(matched_skills) - 5} more)"
-        
-        reward_text = ""
-        if opportunity.reward_amount:
-            reward_text = f"\n💰 Reward: {opportunity.currency or 'USD'} {opportunity.reward_amount:,.0f}"
-        
-        message = f"""🎯 **New Opportunity Match!**
 
-**{opportunity.title}**
+    async def _can_bypass_budget_for_perfect_match(self, user_id: str) -> bool:
+        """Check if user can bypass budget for perfect match (1-2 per day)."""
+        try:
+            from infra.redis_client import get_redis_client
+            redis = await get_redis_client()
+            if redis:
+                key = f"budget:bypass:{user_id}"
+                bypass_count = await redis.get(key)
+                bypass_count = int(bypass_count) if bypass_count else 0
 
-📍 Platform: {opportunity.platform_name}
-🏷️ Type: {opportunity.opportunity_type}
-🎯 Match: {int(relevance_score * 100)}%
-🔧 Skills: {skills_text}{reward_text}
+                # Allow up to 2 perfect match bypasses per day
+                if bypass_count < 2:
+                    return True
 
-🔗 [View Opportunity]({opportunity.know_more_link})
-"""
-        return message
+            return False
+        except Exception as e:
+            logger.warning(f"Bypass check error: {e}")
+            return False
+
+    async def _record_perfect_match_bypass(self, user_id: str):
+        """Record a perfect match bypass against daily limit."""
+        try:
+            from infra.redis_client import get_redis_client
+            redis = await get_redis_client()
+            if redis:
+                key = f"budget:bypass:{user_id}"
+                await redis.incr(key)
+                await redis.expire(key, 86400)  # 24 hours
+        except Exception as e:
+            logger.warning(f"Failed to record bypass: {e}")

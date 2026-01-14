@@ -1,11 +1,10 @@
 """
-Platform-specific message renderers.
+Base renderers for platform-specific message formatting.
 
-Renderers format messages for specific platforms (Telegram, Slack, Discord).
+This module provides abstract base classes for implementing
+platform-specific message renderers.
 """
 
 from shared.messages.renderers.base import BaseRenderer
-from shared.messages.renderers.telegram import TelegramRenderer
 
-__all__ = ["BaseRenderer", "TelegramRenderer"]
-
+__all__ = ["BaseRenderer"]

@@ -11,7 +11,7 @@ from infra.postgres.session import get_db_session
 from app.core.logging import logger
 from app.service.opportunity.filter.deadline import get_deadline_range
 from app.service.opportunity.filter.type import get_opportunity_types_for_category
-from app.utils.slug import generate_slug
+from shared.utils.slug import generate_slug
 
 
 class OpportunityRepository(GenericRepository[OpportunityOrm]):

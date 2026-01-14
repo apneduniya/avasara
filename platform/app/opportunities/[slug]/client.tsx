@@ -22,16 +22,58 @@ export default function OpportunityRedirectClient({
   telegramUsername,
 }: OpportunityRedirectClientProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useAuth();
 
   useEffect(() => {
+    // Extract UTM and tracking parameters from URL
+    const utmSource = searchParams.get('utm_source');
+    const utmMedium = searchParams.get('utm_medium');
+    const utmCampaign = searchParams.get('utm_campaign');
+    const matchScore = searchParams.get('match_score');
+    const opportunityIdParam = searchParams.get('opportunity_id');
+
+    // Debug logging in development
+    if (process.env.NODE_ENV === 'development') {
+      console.log('📊 Tracking parameters extracted:', {
+        utmSource,
+        utmMedium,
+        utmCampaign,
+        matchScore,
+        telegramUsername,
+        opportunityIdParam,
+      });
+    }
+
+    // Parse and validate match score
+    let parsedMatchScore: number | undefined;
+    if (matchScore) {
+      const score = parseInt(matchScore);
+      parsedMatchScore = isNaN(score) ? undefined : score;
+    }
+
+    // Determine source with UTM fallback
+    const source = utmSource || (telegramUsername ? "telegram" : "web");
+
     // Track view event in PostHog (product analytics)
     if (user?.id) {
       try {
         posthog.capture("opportunity_viewed", {
           opportunity_id: opportunity.id,
           opportunity_title: opportunity.title,
-          source: telegramUsername ? "telegram" : "web",
+          source,
+          utm_source: utmSource,
+          utm_medium: utmMedium,
+          utm_campaign: utmCampaign,
+          match_score: parsedMatchScore,
+          telegram_username: telegramUsername,
+          // Attribution data for funnel analysis
+          attribution: {
+            source,
+            campaign: utmCampaign,
+            medium: utmMedium,
+            match_quality: parsedMatchScore ? `${parsedMatchScore}% match` : undefined,
+          }
         });
       } catch (e) {
         console.warn("Failed to track PostHog event:", e);
@@ -43,11 +85,16 @@ export default function OpportunityRedirectClient({
       opportunity_id: opportunity.id.toString(),
       opportunity_type: opportunity.type,
       opportunity_title: opportunity.title,
+      // Include attribution data for GA4
+      source,
+      campaign: utmCampaign,
+      medium: utmMedium,
+      match_score: parsedMatchScore?.toString(),
     });
 
     // Redirect to actual opportunity link
     window.location.href = opportunity.know_more_link;
-  }, [opportunity, user, telegramUsername]);
+  }, [opportunity, user, telegramUsername, searchParams]);
 
   return (
     <StatusSection title="Redirecting to opportunity" success={true}>

@@ -19,8 +19,11 @@ class AutoAnswerMiddleware(BaseMiddleware):
         event: types.TelegramObject,
         data: t.Dict[str, t.Any],
     ) -> t.Any:
-        message: types.Message = t.cast(types.Message, getattr(event, 'message', event))
+        # If it's not a message (e.g. CallbackQuery), just pass through
+        if not isinstance(event, types.Message):
+            return await handler(event, data)
 
+        message = event
         log_bot_incomming_message(message)
 
         result = await handler(event, data)
