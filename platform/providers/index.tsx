@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
-import posthog from "posthog-js";
-import { PostHogProvider } from "@posthog/react";
+import posthog, { PostHog } from "posthog-js";
+import { PostHogProvider, PostHog as PostHogReact } from "@posthog/react";
 import { CookieConsentProvider, useCookieConsentContext } from "./cookie-consent-provider";
 import { hasAnalyticsConsent } from "@/lib/cookie-consent";
 
 function PostHogWrapper({ children }: { children: React.ReactNode }) {
-  const [posthogClient, setPosthogClient] = useState<typeof posthog | null>(null);
+  const [posthogClient, setPosthogClient] = useState<PostHogReact | null>(null);
   const { hasAnalyticsConsent: consentGranted } = useCookieConsentContext();
 
   useEffect(() => {
@@ -35,7 +35,7 @@ function PostHogWrapper({ children }: { children: React.ReactNode }) {
           capture_pageview: false,
           capture_pageleave: true,
           loaded: (posthog) => {
-            setPosthogClient(posthog);
+            setPosthogClient(posthog as PostHogReact);
           },
         });
       }
