@@ -1,6 +1,6 @@
 """Redis infrastructure module."""
 
-from infra.redis.client import (
+from infra.redis_client.client import (
     get_redis_client,
     close_redis,
     test_redis_connection,

@@ -17,7 +17,7 @@ from shared.events import NOTIFICATION_INTENT
 from infra.postgres import check_database_connection, shutdown as shutdown_db
 from infra.rabbitmq import RabbitMQClient
 from infra.config import config
-from infra.redis.client import set_service_heartbeat
+from infra.redis_client.client import set_service_heartbeat
 from datetime import datetime, timezone
 
 from app.core.logging import setup_logging

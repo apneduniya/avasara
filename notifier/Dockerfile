@@ -20,11 +20,11 @@ RUN pip install -e /shared
 RUN pip install -e /infra
 
 # Copy application code
-COPY notifier/app /app
+COPY notifier /app
 
 # Set Python path
 ENV PYTHONPATH=/app:/shared:/infra
 ENV PYTHONUNBUFFERED=1
 
 # Run the application
-CMD ["python", "main.py"]
+CMD ["python", "app/main.py"]

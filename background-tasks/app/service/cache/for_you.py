@@ -9,7 +9,7 @@ import logging
 from typing import Optional, Any
 from datetime import datetime, timezone
 
-from infra.redis import get_redis_client
+from infra.redis_client import get_redis_client
 
 logger = logging.getLogger(__name__)
 

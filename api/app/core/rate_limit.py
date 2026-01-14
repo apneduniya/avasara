@@ -10,7 +10,7 @@ from starlette.requests import Request
 
 from infra.config import config
 from app.core.logging import logger
-from infra.redis.client import get_redis_client
+from infra.redis_client.client import get_redis_client
 
 
 # Initialize rate limiter

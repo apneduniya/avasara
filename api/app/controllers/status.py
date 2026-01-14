@@ -10,7 +10,7 @@ from fastapi_restful.cbv import cbv
 from app.core.logging import logger
 from infra.config import config
 from infra.postgres import check_database_connection, get_pool_status
-from infra.redis.client import test_redis_connection, get_service_heartbeat
+from infra.redis_client.client import test_redis_connection, get_service_heartbeat
 from app.service.core.rabbitmq import test_rabbitmq_connection
 from shared.schemas.status import StatusSchema
 from app.type_defs.base import BackendAPIResponse

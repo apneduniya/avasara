@@ -19,7 +19,7 @@ from infra.postgres import (
     sessionmaker,
 )
 from infra.rabbitmq import RabbitMQClient, test_rabbitmq_connection, RabbitMQMessage
-from infra.redis import get_redis_client, close_redis, test_redis_connection
+from infra.redis_client import get_redis_client, close_redis, test_redis_connection
 from infra.config import config, Config
 
 __all__ = [

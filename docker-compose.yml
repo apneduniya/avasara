@@ -60,7 +60,7 @@ services:
       # Python path
       PYTHONPATH: /app:/shared:/infra
     volumes:
-      - ./api/app:/app
+      - ./api:/app
       - ./shared:/shared:ro
       - ./infra:/infra:ro
     restart: unless-stopped
@@ -114,10 +114,11 @@ services:
       HOST_UID: ${UID:-1000}
       HOST_GID: ${GID:-1000}
       # Python path
-      PYTHONPATH: /app:/shared
+      PYTHONPATH: /app:/shared:/infra
     volumes:
       - ./telegram-bot:/app
       - ./shared:/shared:ro
+      - ./infra:/infra:ro
       - telegram-bot-logs:/app/logs
     restart: unless-stopped
     networks:
@@ -193,7 +194,7 @@ services:
       # Python path
       PYTHONPATH: /app:/shared:/infra
     volumes:
-      - ./scraper/app:/app
+      - ./scraper:/app
       - ./shared:/shared:ro
       - ./infra:/infra:ro
     restart: unless-stopped
@@ -238,7 +239,7 @@ services:
       # Python path
       PYTHONPATH: /app:/shared:/infra
     volumes:
-      - ./ranker/app:/app
+      - ./ranker:/app
       - ./shared:/shared:ro
       - ./infra:/infra:ro
     restart: unless-stopped
@@ -286,7 +287,7 @@ services:
       # Python path
       PYTHONPATH: /app:/shared:/infra
     volumes:
-      - ./notifier/app:/app
+      - ./notifier:/app
       - ./shared:/shared:ro
       - ./infra:/infra:ro
     restart: unless-stopped
@@ -331,7 +332,7 @@ services:
       # Python path
       PYTHONPATH: /app:/shared:/infra
     volumes:
-      - ./background-tasks/app:/app
+      - ./background-tasks:/app
       - ./shared:/shared:ro
       - ./infra:/infra:ro
     restart: unless-stopped

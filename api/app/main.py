@@ -7,7 +7,7 @@ from pydantic import ValidationError
 from starlette.exceptions import HTTPException
 import sentry_sdk
 
-import exception_config as exh
+from app import exception_config as exh
 from infra.config import config
 from app.core.logging import logger
 from app.core.middleware import RequestIDMiddleware
@@ -15,7 +15,7 @@ from app.core.rate_limit import setup_rate_limiting
 from app.core.metrics import metrics_endpoint, update_db_connections
 from infra.postgres import check_database_connection, get_pool_status
 from infra.rabbitmq import RabbitMQClient
-from infra.redis import close_redis
+from infra.redis_client import close_redis
 
 from app.controllers.users_profile import users_profile_router
 from app.controllers.opportunity import opportunity_router

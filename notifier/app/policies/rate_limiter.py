@@ -6,7 +6,7 @@ import logging
 from datetime import datetime, timezone, timedelta
 from typing import Dict
 
-from infra.redis import get_redis_client
+from infra.redis_client import get_redis_client
 
 logger = logging.getLogger(__name__)
 

@@ -6,7 +6,7 @@ from typing import Any, Callable, Optional, TypeVar
 from fastapi import Request
 
 from app.core.logging import logger
-from infra.redis.client import get_redis_client
+from infra.redis_client.client import get_redis_client
 
 T = TypeVar("T")
 

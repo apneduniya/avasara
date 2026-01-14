@@ -12,7 +12,7 @@ from typing import Optional, TypeVar, Any, Dict
 from redis import Redis  # pyright: ignore[reportAttributeAccessIssue]
 from redis.exceptions import RedisError, ConnectionError as RedisConnectionError, TimeoutError as RedisTimeoutError
 
-from infra.redis.client import get_redis_client
+from infra.redis_client.client import get_redis_client
 from infra.config import config
 from app.core.logging import logger
 
