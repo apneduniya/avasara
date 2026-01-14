@@ -12,9 +12,9 @@ COPY infra /infra
 RUN pip install -e /shared
 RUN pip install -e /infra
 
-COPY background-tasks/app /app
+COPY background-tasks /app
 
 ENV PYTHONPATH=/app:/shared:/infra
 ENV PYTHONUNBUFFERED=1
 
-CMD ["python", "main.py"]
+CMD ["python", "app/main.py"]

@@ -104,7 +104,7 @@ class TelegramNotificationService(BaseNotificationService):
             
         await self._bot.send_message(
             chat_id=self.chat_id,
-            text=message,
+            text=message.replace('_', '\\_'),
             parse_mode="Markdown",
             reply_markup=reply_markup
         )
