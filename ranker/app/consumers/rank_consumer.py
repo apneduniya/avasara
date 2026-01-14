@@ -81,6 +81,12 @@ class RankConsumer:
                         logger.error(f"Opportunity ID is None for opportunity: {opportunity.title}")
                         continue
                     
+                    # Check location match
+                    is_location_match = self._check_location_match(user, opportunity)
+                    if not is_location_match:
+                        logger.debug(f"Skipping user {user.user_id} - location mismatch")
+                        continue
+
                     # Create notification intent
                     intent = NotificationIntentPayload(
                         user_id=user.user_id,
@@ -88,7 +94,7 @@ class RankConsumer:
                         relevance_score=min(relevance_score, 1.0),
                         matched_skills=matched_skills,
                         opportunity_type=opportunity.opportunity_type,
-                        location_match=self._check_location_match(user, opportunity)
+                        location_match=is_location_match
                     )
                     
                     # Publish to notification intent queue
