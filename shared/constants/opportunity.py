@@ -2,6 +2,23 @@
 Constants for opportunity types and display mappings.
 """
 
+# Opportunity type normalization mapping
+OPPORTUNITY_TYPES = {
+    "project": "job",
+    "bounty": "freelance",
+    "hackathon": "hackathon",
+    "scholarship": "scholarship",
+    "fellowship": "fellowship",
+    "grant": "grant",
+    "contest": "freelance",
+    "challenge": "freelance",
+    "task": "freelance",
+    "work": "job",
+    "position": "job",
+    "role": "job",
+    "assignment": "freelance"
+}
+
 # Mapping of opportunity types to user-friendly category names
 OPPORTUNITY_TYPE_LABELS = {
     "grant": "Grant",

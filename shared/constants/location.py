@@ -1,19 +1,6 @@
-
-OPPORTUNITY_TYPES = {
-    "project": "job",
-    "bounty": "freelance",
-    "hackathon": "hackathon",
-    "scholarship": "scholarship",
-    "fellowship": "fellowship",
-    "grant": "grant",
-    "contest": "freelance",
-    "challenge": "freelance",
-    "task": "freelance",
-    "work": "job",
-    "position": "job",
-    "role": "job",
-    "assignment": "freelance"
-}
+"""
+Location-related constants for geocoding and location matching.
+"""
 
 # Country Code to Country Name Mapping
 COUNTRY_CODE_MAP = {
@@ -54,6 +41,7 @@ COUNTRY_CODE_MAP = {
 
 # City Abbreviation to Full Name Mapping
 CITY_ABBREVIATIONS = {
+    # US Cities
     "SF": "San Francisco",
     "NYC": "New York",
     "NY": "New York",
@@ -77,66 +65,72 @@ CITY_ABBREVIATIONS = {
     "IND": "Indianapolis",
     "CLT": "Charlotte",
     "CMH": "Columbus",
+    "SFO": "San Francisco",  # Airport code sometimes used
+    "JFK": "New York",  # Airport code
+    "LAX": "Los Angeles",  # Airport code
+    
+    # Indian Cities
     "BLR": "Bengaluru",
     "MUM": "Mumbai",
     "DEL": "Delhi",
+    "CCU": "Kolkata",  # Airport code
     "HYD": "Hyderabad",
     "CHN": "Chennai",
-    "PNQ": "Pune",
+    "PNQ": "Pune",  # Airport code
     "AMD": "Ahmedabad",
+    "GAU": "Guwahati",
+    
+    # European Cities
     "LON": "London",
     "PAR": "Paris",
+    "ROM": "Rome",
+    "MAD": "Madrid",
     "BER": "Berlin",
     "AMS": "Amsterdam",
+    "VIE": "Vienna",
+    "ZUR": "Zurich",
+    "STO": "Stockholm",
+    "CPH": "Copenhagen",
+    "OSL": "Oslo",
+    "HEL": "Helsinki",
+    "DUB": "Dublin",
+    "LIS": "Lisbon",
+    "ATH": "Athens",
+    "PRG": "Prague",
+    "BUD": "Budapest",
+    "WAW": "Warsaw",
+    "BCN": "Barcelona",
+    "MIL": "Milan",
+    "FRA": "Frankfurt",
+    "MUC": "Munich",
+    
+    # Asian Cities
     "TOK": "Tokyo",
+    "OSA": "Osaka",
+    "SEL": "Seoul",
+    "BKK": "Bangkok",
     "SIN": "Singapore",
-    "SYD": "Sydney",
+    "KUL": "Kuala Lumpur",
+    "JKT": "Jakarta",
+    "MNL": "Manila",
+    "HKG": "Hong Kong",
+    "TPE": "Taipei",
     "DXB": "Dubai",
-}
-
-# Currency Configuration
-SUPPORTED_FIAT_CURRENCIES = [
-    "USD", "INR", "EUR", "GBP", "JPY", "AUD", "CAD", "SGD", 
-    "CNY", "BRL", "MXN", "KRW", "CHF", "NZD", "HKD", "SEK", 
-    "NOK", "DKK", "ZAR", "AED", "SAR", "THB", "IDR", "MYR",
-    "PHP", "VND", "PLN", "TRY", "CZK", "HUF", "ILS", "CLP"
-]
-
-SUPPORTED_CRYPTO_CURRENCIES = [
-    "BTC", "ETH", "SOL", "USDC", "USDT", "USDS", "BNB", "ADA", 
-    "DOT", "AVAX", "MATIC", "LINK", "UNI", "AAVE", "BONK", 
-    "JITOSL", "BSOL", "MSOL", "XRP", "LTC", "BCH", "DOGE", 
-    "SHIB", "ATOM", "FTM", "ALGO", "XTZ", "NEAR", "MANA",
-    "SAND", "AXS", "ENJ", "CHZ", "BAT", "ZRX", "COMP", "MKR"
-]
-
-CURRENCY_SYMBOLS = {
-    "USD": "$",
-    "INR": "₹",
-    "EUR": "€",
-    "GBP": "£",
-    "JPY": "¥",
-    "AUD": "A$",
-    "CAD": "C$",
-    "SGD": "S$",
-    "CNY": "¥",
-    "BRL": "R$",
-    "MXN": "MX$",
-    "KRW": "₩",
-    "CHF": "CHF",
-    "NZD": "NZ$",
-    "HKD": "HK$",
-    "ZAR": "R",
-    "AED": "د.إ",
-    "SAR": "﷼",
-    "THB": "฿",
-    "IDR": "Rp",
-    "MYR": "RM",
-    "PHP": "₱",
-    "VND": "₫",
-    "PLN": "zł",
-    "TRY": "₺",
-    "CZK": "Kč",
-    "HUF": "Ft",
-    "ILS": "₪",
+    "AUH": "Abu Dhabi",
+    "DOH": "Doha",
+    "RIY": "Riyadh",
+    "JED": "Jeddah",
+    
+    # Other Major Cities
+    "SYD": "Sydney",
+    "MEL": "Melbourne",
+    "AKL": "Auckland",
+    "YYZ": "Toronto",
+    "YVR": "Vancouver",
+    "MEX": "Mexico City",
+    "SAO": "São Paulo",
+    "RIO": "Rio de Janeiro",
+    "BUE": "Buenos Aires",
+    "JNB": "Johannesburg",
+    "CPT": "Cape Town",
 }

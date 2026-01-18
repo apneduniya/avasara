@@ -16,7 +16,7 @@ import httpx
 from app.core.logging import logger
 from infra.config import config
 from infra.redis_client.client import get_redis_client
-from app.helpers.constants import COUNTRY_CODE_MAP, CITY_ABBREVIATIONS
+from shared.constants import COUNTRY_CODE_MAP, CITY_ABBREVIATIONS
 
 
 class LocationFilter:

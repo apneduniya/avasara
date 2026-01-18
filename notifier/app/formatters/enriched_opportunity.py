@@ -253,7 +253,11 @@ async def format_enriched_opportunity(
 
     # Why for me? - Location match
     if check_location_match(opportunity, user):
-        message_parts.append(f"📍 Location match: {opportunity.location}")
+        if opportunity.location and isinstance(opportunity.location, str) and len(opportunity.location) > 0:
+            if len(opportunity.location) > 1:
+                message_parts.append(f"📍 Location match: {opportunity.location[0].upper()}{opportunity.location[1:]}")
+            else:
+                message_parts.append(f"🌍 {opportunity.location.upper()}")
 
     # Why for me? - Opportunity type context
     if opportunity.opportunity_type in ["grant", "scholarship"]:
@@ -278,7 +282,9 @@ async def format_enriched_opportunity(
     if opportunity.company_name:
         message_parts.append(f"🏢 {opportunity.company_name}")
 
-    message_parts.append(f"🌍 {opportunity.location}")
+    if opportunity.location:
+        loc = opportunity.location
+        message_parts.append(f"🌍 {loc[0].upper()}{loc[1:]}" if len(loc) > 1 else f"🌍 {loc.upper()}")
 
     # Deadline (always show)
     deadline_str = opportunity.deadline.strftime("%b %d, %Y")
@@ -301,17 +307,6 @@ async def format_enriched_opportunity(
 
     if telegram_username:
         tracking_params["telegram_username"] = telegram_username
-
-    # Use custom opportunity link format with tracking parameters
-    # Frontend will handle authentication and redirect to actual link
-    custom_link = get_custom_opportunity_link(
-        opportunity_id=opportunity.id or 0,
-        title=opportunity.title,
-        slug=getattr(opportunity, 'slug', None) or "",
-        tracking_params=tracking_params
-    )
-
-    message_parts.append(f"🔗 [Know More]({custom_link})")
 
     formatted_message = "\n".join(message_parts)
 

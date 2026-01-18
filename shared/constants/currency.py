@@ -1,0 +1,156 @@
+"""
+Currency-related constants for formatting and conversion.
+"""
+
+# Currency symbols mapping
+CURRENCY_SYMBOLS = {
+    # Major fiat currencies
+    "USD": "$",
+    "INR": "₹",
+    "EUR": "€",
+    "GBP": "£",
+    "JPY": "¥",
+    "AUD": "A$",
+    "CAD": "C$",
+    "SGD": "S$",
+    "CNY": "¥",
+    "BRL": "R$",
+    "MXN": "MX$",
+    "KRW": "₩",
+    "CHF": "CHF",
+    "NZD": "NZ$",
+    "HKD": "HK$",
+    "SEK": "kr",
+    "NOK": "kr",
+    "DKK": "kr",
+    "ZAR": "R",
+    "AED": "د.إ",
+    "SAR": "﷼",
+    "THB": "฿",
+    "IDR": "Rp",
+    "MYR": "RM",
+    "PHP": "₱",
+    "VND": "₫",
+    "PLN": "zł",
+    "TRY": "₺",
+    "CZK": "Kč",
+    "HUF": "Ft",
+    "ILS": "₪",
+    "CLP": "$"
+}
+
+# Supported fiat currencies
+SUPPORTED_FIAT_CURRENCIES = [
+    "USD", "INR", "EUR", "GBP", "JPY", "AUD", "CAD", "SGD", 
+    "CNY", "BRL", "MXN", "KRW", "CHF", "NZD", "HKD", "SEK", 
+    "NOK", "DKK", "ZAR", "AED", "SAR", "THB", "IDR", "MYR",
+    "PHP", "VND", "PLN", "TRY", "CZK", "HUF", "ILS", "CLP"
+]
+
+# Supported crypto currencies
+SUPPORTED_CRYPTO_CURRENCIES = [
+    "BTC", "ETH", "SOL", "USDC", "USDT", "USDS", "BNB", "ADA", 
+    "DOT", "AVAX", "MATIC", "LINK", "UNI", "AAVE", "BONK", 
+    "JITOSL", "BSOL", "MSOL", "XRP", "LTC", "BCH", "DOGE", 
+    "SHIB", "ATOM", "FTM", "ALGO", "XTZ", "NEAR", "MANA",
+    "SAND", "AXS", "ENJ", "CHZ", "BAT", "ZRX", "COMP", "MKR"
+]
+
+# Country to Currency Mapping
+COUNTRY_TO_CURRENCY = {
+    # Major countries
+    "india": "INR",
+    "united states": "USD",
+    "usa": "USD",
+    "us": "USD",
+    "united kingdom": "GBP",
+    "uk": "GBP",
+    "canada": "CAD",
+    "australia": "AUD",
+    "new zealand": "NZD",
+    "japan": "JPY",
+    "china": "CNY",
+    "south korea": "KRW",
+    "singapore": "SGD",
+    "hong kong": "HKD",
+    "switzerland": "CHF",
+    "sweden": "SEK",
+    "norway": "NOK",
+    "denmark": "DKK",
+    "south africa": "ZAR",
+    "united arab emirates": "AED",
+    "uae": "AED",
+    "saudi arabia": "SAR",
+    "thailand": "THB",
+    "indonesia": "IDR",
+    "malaysia": "MYR",
+    "philippines": "PHP",
+    "vietnam": "VND",
+    "poland": "PLN",
+    "turkey": "TRY",
+    "czech republic": "CZK",
+    "hungary": "HUF",
+    "israel": "ILS",
+    "chile": "CLP",
+    "brazil": "BRL",
+    "mexico": "MXN",
+    # European Union countries (use EUR)
+    "germany": "EUR",
+    "france": "EUR",
+    "italy": "EUR",
+    "spain": "EUR",
+    "netherlands": "EUR",
+    "belgium": "EUR",
+    "austria": "EUR",
+    "portugal": "EUR",
+    "greece": "EUR",
+    "ireland": "EUR",
+    "finland": "EUR",
+}
+
+# ISO country code to currency mapping (2-letter codes)
+ISO_COUNTRY_TO_CURRENCY = {
+    "IN": "INR",
+    "US": "USD",
+    "GB": "GBP",
+    "CA": "CAD",
+    "AU": "AUD",
+    "NZ": "NZD",
+    "JP": "JPY",
+    "CN": "CNY",
+    "KR": "KRW",
+    "SG": "SGD",
+    "HK": "HKD",
+    "CH": "CHF",
+    "SE": "SEK",
+    "NO": "NOK",
+    "DK": "DKK",
+    "ZA": "ZAR",
+    "AE": "AED",
+    "SA": "SAR",
+    "TH": "THB",
+    "ID": "IDR",
+    "MY": "MYR",
+    "PH": "PHP",
+    "VN": "VND",
+    "PL": "PLN",
+    "TR": "TRY",
+    "CZ": "CZK",
+    "HU": "HUF",
+    "IL": "ILS",
+    "CL": "CLP",
+    "BR": "BRL",
+    "MX": "MXN",
+    # EU countries
+    "DE": "EUR",
+    "FR": "EUR",
+    "IT": "EUR",
+    "ES": "EUR",
+    "NL": "EUR",
+    "BE": "EUR",
+    "AT": "EUR",
+    "PT": "EUR",
+    "GR": "EUR",
+    "IE": "EUR",
+    "FI": "EUR",
+}

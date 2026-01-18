@@ -2,7 +2,7 @@ import typing as t
 import datetime
 
 from shared.schemas.opportunity import OpportunitySchema
-from app.helpers.constants import OPPORTUNITY_TYPES
+from shared.constants import OPPORTUNITY_TYPES
 from app.core.logging import logger
 
 OpportunityType = t.Literal['job', 'internship', 'freelance', 'hackathon', 'scholarship', 'fellowship', 'grant', 'events', 'other']
