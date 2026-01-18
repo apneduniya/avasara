@@ -5,8 +5,8 @@ Rank consumer - processes ranking requests from the queue.
 import logging
 from typing import Any
 
-from schemas.opportunity import OpportunitySchema
-from schemas.users_profile import UserProfileSchema
+from shared.schemas.opportunity import OpportunitySchema
+from shared.schemas.users_profile import UserProfileSchema
 from shared.queues import RankOpportunityPayload, NotificationIntentPayload
 from shared.events import NOTIFICATION_INTENT
 from infra.rabbitmq import RabbitMQClient, RabbitMQMessage

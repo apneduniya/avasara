@@ -1,6 +1,5 @@
 {
   "name": "Avasara",
-  "whiteLogo": "/assets/ava/white-logo.svg",
   "logo": "/assets/ava/logo.svg",
   "title": "Let the opportunity find you",
   "description": "Real-time opportunity aggregator that gathers opportunities from various platforms and matches them to users based on their skills and profiles.",
@@ -12,8 +11,8 @@
     "url": "https://thatsmeadarsh.com"
   },
   "socials": {
-    "twitter": "https://x.com/get_avasara",
-    "twitter_handle": "@get_avasara",
+    "twitter": "https://x.com/useavasara",
+    "twitter_handle": "@useavasara",
     "telegram": "https://t.me/thatsmeadarsh"
   }
 }
