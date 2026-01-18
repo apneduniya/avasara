@@ -121,10 +121,6 @@ async def submit_feedback_to_backend(
         # Sign the request data
         signed_data, signature = sign_request_data(feedback_data)
         
-        # Include signature in the data payload
-        if signature:
-            signed_data["signature"] = signature
-        
         # Call feedback API endpoint
         opportunity_api = APIService[OpportunityAPIRoutes](
             service_name="Opportunity API",
@@ -134,11 +130,17 @@ async def submit_feedback_to_backend(
         # Format the route with opportunity_id
         route = str(OpportunityAPIRoutes.SUBMIT_FEEDBACK.value).replace("{opportunity_id}", str(opportunity_id))
         
-        # Make the request
+        # Prepare headers with bot signature
+        headers = {}
+        if signature:
+            headers["X-Bot-Signature"] = signature
+        
+        # Make the request with signature in header
         response_data = opportunity_api.post(
             route,
             data=signed_data,
-            params={"rating": rating, "reason": reason, "telegram_username": username}
+            params={"rating": rating, "reason": reason, "telegram_username": username},
+            headers=headers
         )
         
         return response_data.get("success", False)

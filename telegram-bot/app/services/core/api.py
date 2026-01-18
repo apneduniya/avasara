@@ -32,12 +32,12 @@ class BaseAPIService(ABC, t.Generic[ApiRoute]):
         pass
 
     @abstractmethod
-    def post(self, url: t.Union[ApiRoute, str], data: dict | None = None) -> dict:
+    def post(self, url: t.Union[ApiRoute, str], data: dict | None = None, params: dict | None = None, headers: dict | None = None) -> dict:
         """Make a POST request to the API"""
         pass
 
     @abstractmethod
-    def put(self, url: t.Union[ApiRoute, str], data: dict | None = None) -> dict:
+    def put(self, url: t.Union[ApiRoute, str], data: dict | None = None, headers: dict | None = None) -> dict:
         """Make a PUT request to the API"""
         pass
 
@@ -216,9 +216,12 @@ class APIService(BaseAPIService[ApiRoute]):
         """Make a GET request to the API"""
         return self._make_request("GET", url, params=params)
 
-    def post(self, url: t.Union[ApiRoute, str], data: dict | None = None, params: dict | None = None) -> dict:
+    def post(self, url: t.Union[ApiRoute, str], data: dict | None = None, params: dict | None = None, headers: dict | None = None) -> dict:
         """Make a POST request to the API"""
-        return self._make_request("POST", url, json=data, params=params)
+        kwargs = {"json": data, "params": params}
+        if headers:
+            kwargs["headers"] = headers
+        return self._make_request("POST", url, **kwargs)
 
     def put(self, url: t.Union[ApiRoute, str], data: dict | None = None, headers: dict | None = None) -> dict:
         """
