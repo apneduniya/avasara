@@ -95,28 +95,18 @@ def get_deadline_urgency(deadline: datetime.datetime) -> Optional[str]:
     return None  # Not urgent enough to mention
 
 
+from notifier.app.service.location_matcher import NotifierLocationMatcher
+
+
 def check_location_match(opportunity: OpportunitySchema, user: UserProfileSchema) -> bool:
-    """Check if opportunity location matches user city (city is used for opportunity filtering)."""
-    if not opportunity.location:
-        return False
-
-    opp_location = opportunity.location.lower().strip()
-
-    # Check for exact match or city name match
-    if opp_location == "remote":
-        return True  # Remote matches everyone
-
-    # Only check city (not country) for opportunity filtering
-    user_city = (user.city or "").lower().strip() if user.city else ""
-
-    if not user_city:
-        return False
-
-    # Simple substring match for city names
-    if user_city in opp_location or opp_location in user_city:
-        return True
-
-    return False
+    """Check if opportunity location matches user based on travel patterns."""
+    return NotifierLocationMatcher.check_location_match(
+        user_city=user.city or "",
+        user_country=user.country or "",
+        opp_location=opportunity.location or "",
+        opp_type=opportunity.opportunity_type or "",
+        is_big=opportunity.is_big or False
+    )
 
 
 def get_opportunity_category_label(opportunity_type: str) -> str:

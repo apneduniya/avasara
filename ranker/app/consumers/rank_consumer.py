@@ -6,6 +6,7 @@ import logging
 from typing import Any
 
 from shared.schemas.opportunity import OpportunitySchema
+from ranker.app.service.location_matcher import RankerLocationMatcher
 from shared.schemas.users_profile import UserProfileSchema
 from shared.queues import RankOpportunityPayload, NotificationIntentPayload
 from shared.events import NOTIFICATION_INTENT
@@ -82,7 +83,7 @@ class RankConsumer:
                         continue
                     
                     # Check location match
-                    is_location_match = self._check_location_match(user, opportunity)
+                    is_location_match = await self._check_location_match(user, opportunity)
                     if not is_location_match:
                         logger.debug(f"Skipping user {user.user_id} - location mismatch")
                         continue
@@ -121,35 +122,12 @@ class RankConsumer:
             logger.error(f"Error processing rank message: {e}", exc_info=True)
             raise
     
-    def _check_location_match(self, user: UserProfileSchema, opportunity: OpportunitySchema) -> bool:
-        """Check if user location matches opportunity location.
-        
-        Returns True if:
-        - Opportunity is remote
-        - User city matches opportunity location (substring match)
-        
-        Returns False if:
-        - User has no city set and opportunity is not remote
-        """
-        opp_location = (opportunity.location or "").lower().strip()
-        
-        # Remote opportunities match everyone
-        if not opp_location or opp_location == "remote":
-            return True
-        
-        # Build user location from city (and optionally country)
-        user_city = (user.city or "").lower().strip() if user.city else ""
-        user_country = (user.country or "").lower().strip() if user.country else ""
-        
-        # If user has no city set, only match remote opportunities
-        if not user_city:
-            return False
-        
-        # Build full user location string for matching
-        user_location_parts = [user_city]
-        if user_country:
-            user_location_parts.append(user_country)
-        user_location = ", ".join(user_location_parts)
-        
-        # Simple substring match
-        return opp_location in user_location or user_location in opp_location
+    async def _check_location_match(self, user: UserProfileSchema, opportunity: OpportunitySchema) -> bool:
+        """Check if user location matches opportunity location using travel patterns."""
+        return await RankerLocationMatcher.is_location_match(
+            user_city=user.city or "",
+            user_country=user.country or "",
+            opp_location=opportunity.location or "",
+            opp_type=opportunity.opportunity_type or "",
+            is_big=opportunity.is_big or False
+        )

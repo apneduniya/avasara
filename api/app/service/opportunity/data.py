@@ -17,7 +17,7 @@ from infra.currency.converter import CurrencyConverter
 from shared.utils.currency import CurrencyFormatter
 from app.service.opportunity.ranker import OpportunityRanker
 from app.service.opportunity.cold_start import ColdStartService
-from app.service.opportunity.filter.location import LocationFilter
+from app.service.opportunity.filter.location_service import LocationFilterService
 from app.service.users.profile import UsersProfileService, UserProfileNotFoundError
 from infra.config import config
 from shared.utils.slug import generate_slug
@@ -198,54 +198,18 @@ class OpportunityService:
             # Apply location filter if enabled and user_id is provided
             if config.LOCATION_FILTER_ENABLED and user_id:
                 try:
-                    location_filter_start = time.time()
                     user_profile = await self.users_profile_service.get_user_profile(user_id, session=session)
                     if user_profile and user_profile.city:
-                        location_filter = LocationFilter()
                         user_location = f"{user_profile.city}"
                         if user_profile.country:
                             user_location += f", {user_profile.country}"
                         
-                        original_count = len(opportunities_schema_list)
-                        
-                        # OPTIMIZATION: Geocode user location ONCE (not per opportunity)
-                        user_location_normalized = location_filter._normalize_location(user_location.strip())
-                        user_location_expanded = location_filter._expand_location_abbreviations(user_location_normalized)
-                        user_coords_start = time.time()
-                        user_coords = await location_filter._geocode(user_location_expanded)
-                        user_coords_time = time.time() - user_coords_start
-                        if user_coords_time > 0.1:
-                            logger.debug(f"📍 User location geocoded in {user_coords_time:.3f}s")
-                        
-                        # OPTIMIZATION: Parallelize location filtering - check all opportunities concurrently
-                        # Pass pre-geocoded user_coords to avoid redundant geocoding
-                        reachability_tasks = [
-                            location_filter.is_reachable(
-                                user_location,
-                                opp.location,
-                                opp.opportunity_type,
-                                user_coords=user_coords  # Reuse geocoded user location
-                            )
-                            for opp in opportunities_schema_list
-                        ]
-                        
-                        reachability_results = await asyncio.gather(
-                            *reachability_tasks,
-                            return_exceptions=True
-                        )
-                        
-                        # Filter opportunities based on parallel results
-                        filtered_opportunities = [
-                            opp for opp, is_reachable in zip(opportunities_schema_list, reachability_results)
-                            if is_reachable and not isinstance(is_reachable, Exception)
-                        ]
-                        
-                        opportunities_schema_list = filtered_opportunities
-                        location_filter_time = time.time() - location_filter_start
-                        logger.info(
-                            f"📍 Location Filter | User location: {user_location} | "
-                            f"Filtered: {original_count} -> {len(opportunities_schema_list)} | "
-                            f"Duration: {location_filter_time:.3f}s"
+                        # Use the new location filter service
+                        location_service = LocationFilterService()
+                        opportunities_schema_list = await location_service.filter_opportunities(
+                            opportunities_schema_list,
+                            user_location,
+                            user_id
                         )
                     elif user_profile:
                         # User has no city set - only show remote opportunities
@@ -303,6 +267,7 @@ class OpportunityService:
             try:
                 trending_opportunities = await self.cold_start_service.get_trending_opportunities(
                     limit=pageable.size or 25,
+                    user_id=user_id,
                     session=session
                 )
                 
@@ -393,54 +358,18 @@ class OpportunityService:
             # Apply location filter if enabled and user_id is provided
             if config.LOCATION_FILTER_ENABLED and user_id:
                 try:
-                    location_filter_start = time.time()
                     user_profile = await self.users_profile_service.get_user_profile(user_id, session=session)
                     if user_profile and user_profile.city:
-                        location_filter = LocationFilter()
                         user_location = f"{user_profile.city}"
                         if user_profile.country:
                             user_location += f", {user_profile.country}"
                         
-                        original_count = len(opportunities_schema_list)
-                        
-                        # OPTIMIZATION: Geocode user location ONCE (not per opportunity)
-                        user_location_normalized = location_filter._normalize_location(user_location.strip())
-                        user_location_expanded = location_filter._expand_location_abbreviations(user_location_normalized)
-                        user_coords_start = time.time()
-                        user_coords = await location_filter._geocode(user_location_expanded)
-                        user_coords_time = time.time() - user_coords_start
-                        if user_coords_time > 0.1:
-                            logger.debug(f"📍 User location geocoded in {user_coords_time:.3f}s")
-                        
-                        # OPTIMIZATION: Parallelize location filtering - check all opportunities concurrently
-                        # Pass pre-geocoded user_coords to avoid redundant geocoding
-                        reachability_tasks = [
-                            location_filter.is_reachable(
-                                user_location,
-                                opp.location,
-                                opp.opportunity_type,
-                                user_coords=user_coords  # Reuse geocoded user location
-                            )
-                            for opp in opportunities_schema_list
-                        ]
-                        
-                        reachability_results = await asyncio.gather(
-                            *reachability_tasks,
-                            return_exceptions=True
-                        )
-                        
-                        # Filter opportunities based on parallel results
-                        filtered_opportunities = [
-                            opp for opp, is_reachable in zip(opportunities_schema_list, reachability_results)
-                            if is_reachable and not isinstance(is_reachable, Exception)
-                        ]
-                        
-                        opportunities_schema_list = filtered_opportunities
-                        location_filter_time = time.time() - location_filter_start
-                        logger.info(
-                            f"📍 Location Filter | User location: {user_location} | "
-                            f"Filtered: {original_count} -> {len(opportunities_schema_list)} | "
-                            f"Duration: {location_filter_time:.3f}s"
+                        # Use the new location filter service
+                        location_service = LocationFilterService()
+                        opportunities_schema_list = await location_service.filter_opportunities(
+                            opportunities_schema_list,
+                            user_location,
+                            user_id
                         )
                 except UserProfileNotFoundError:
                     logger.debug(f"User profile not found for {user_id}, skipping location filter")
@@ -505,7 +434,7 @@ class OpportunityService:
                         for opp in opportunities_schema_list:
                             interaction = interactions.get(str(opp.id))
                             if interaction:
-                                interaction_type_val = t.cast(str, interaction.interaction_type)
+                                interaction_type_val = t.cast(Literal["like", "dislike", None], interaction.interaction_type)
                                 opp.user_interaction = interaction_type_val  # 'like' or 'dislike'
                                 if interaction_type_val == 'dislike':
                                     opp.user_dislike_reason = t.cast(t.Optional[str], interaction.dislike_reason)
@@ -584,7 +513,7 @@ class OpportunityService:
             # 2. Handle cold start users
             if self.cold_start_service.is_cold_start_user(user_skills):
                 logger.info(f"Cold start user detected for pool recompute: {user_id}")
-                trending = await self.cold_start_service.get_trending_opportunities(limit=ranking_limit, session=session)
+                trending = await self.cold_start_service.get_trending_opportunities(limit=ranking_limit, user_id=user_id, session=session)
                 return await self._convert_and_format_opportunities(trending, preferred_currency)
             
             # 3. Fetch matching opportunities
@@ -644,7 +573,20 @@ class OpportunityService:
                     if interaction_type == 'dislike':
                         opp.user_dislike_reason = t.cast(t.Optional[str], interaction.dislike_reason)
             
-            # 5. Apply ranking
+            # 5. Apply location filtering
+            if config.LOCATION_FILTER_ENABLED and user_profile and user_profile.city:
+                user_location = f"{user_profile.city}"
+                if user_profile.country:
+                    user_location += f", {user_profile.country}"
+                
+                location_service = LocationFilterService()
+                opportunities_schema_list = await location_service.filter_opportunities(
+                    opportunities_schema_list,
+                    user_location,
+                    user_id
+                )
+            
+            # 6. Apply ranking
             ranked_list = self.ranker.rank_opportunities(
                 opportunities_schema_list,
                 user_skills,
@@ -653,7 +595,7 @@ class OpportunityService:
                 viewed_opportunity_similarity
             )
             
-            # 6. Format currency
+            # 7. Format currency
             return await self._convert_and_format_opportunities(ranked_list, preferred_currency)
             
         except Exception as e:

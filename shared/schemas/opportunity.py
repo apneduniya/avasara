@@ -29,6 +29,7 @@ class OpportunitySchema(BaseSchema):
     active: t.Optional[bool] = True
     is_verified: t.Optional[bool] = False
     is_featured: t.Optional[bool] = False
+    is_big: t.Optional[bool] = False  # For major events/opportunities that attract international participants
     user_interaction: t.Optional[t.Literal["like", "dislike", None]] = None 
     user_dislike_reason: t.Optional[str] = None
 
@@ -53,6 +54,7 @@ class OpportunitySchema(BaseSchema):
         setattr(orm, 'active', self.active if self.active is not None else True)
         setattr(orm, 'is_verified', self.is_verified or False)
         setattr(orm, 'is_featured', self.is_featured or False)
+        setattr(orm, 'is_big', self.is_big or False)
 
         # Remove formatted reward amount from the schema
         self.formatted_reward_amount = None
@@ -87,6 +89,7 @@ class OpportunitySchema(BaseSchema):
             active=cast(bool | None, orm.active) if orm.active is not None else True,
             is_verified=cast(bool | None, orm.is_verified) or False,
             is_featured=cast(bool | None, orm.is_featured) or False,
+            is_big=cast(bool | None, orm.is_big) or False,
             user_interaction=None,
             user_dislike_reason=None,
         )

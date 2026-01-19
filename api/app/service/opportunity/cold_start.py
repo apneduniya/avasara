@@ -16,7 +16,9 @@ from shared.schemas.opportunity import OpportunitySchema
 from app.repository.opportunity import OpportunityRepository
 from app.repository.user_opportunity_interaction import UserOpportunityInteractionRepository
 from shared.models.core.pageable import PageRequestSchema
-from shared.utils.opportunity_link import get_custom_opportunity_link
+from app.service.opportunity.filter.location_service import LocationFilterService
+from app.service.users.profile import UsersProfileService
+from infra.config import config
 
 
 class ColdStartService:
@@ -30,6 +32,7 @@ class ColdStartService:
     def __init__(self):
         self.opportunity_repository = OpportunityRepository()
         self.interaction_repository = UserOpportunityInteractionRepository()
+        self.users_profile_service = UsersProfileService()
         logger.debug("Initialized ColdStartService")
     
     def is_cold_start_user(self, user_skills: List[str], profile_created_at: Optional[datetime] = None) -> bool:
@@ -61,6 +64,7 @@ class ColdStartService:
         self,
         limit: int = 10,
         days_back: int = 7,
+        user_id: Optional[str] = None,
         session: AsyncSession | None = None
     ) -> List[OpportunitySchema]:
         """
@@ -71,6 +75,7 @@ class ColdStartService:
         Args:
             limit: Maximum number of opportunities to return
             days_back: Number of days to look back for trending data
+            user_id: User ID for location filtering
             
         Returns:
             List of trending opportunities
@@ -82,11 +87,29 @@ class ColdStartService:
             threshold_date = datetime.now(timezone.utc) - timedelta(days=days_back)
             
             # Get opportunities with most interactions in the past N days
-            # We'll use a simple approach: get opportunities sorted by interaction count
             trending_opportunities = await self._get_trending_by_interactions(
                 threshold_date,
-                limit
+                limit,
+                session
             )
+            
+            # Apply location filtering if user_id provided
+            if config.LOCATION_FILTER_ENABLED and user_id:
+                try:
+                    user_profile = await self.users_profile_service.get_user_profile(user_id, session=session)
+                    if user_profile and user_profile.city:
+                        user_location = f"{user_profile.city}"
+                        if user_profile.country:
+                            user_location += f", {user_profile.country}"
+                        
+                        location_service = LocationFilterService()
+                        trending_opportunities = await location_service.filter_opportunities(
+                            trending_opportunities,
+                            user_location,
+                            user_id
+                        )
+                except Exception as e:
+                    logger.warning(f"Error applying location filter to trending opportunities: {e}")
             
             logger.info(f"Found {len(trending_opportunities)} trending opportunities")
             return trending_opportunities
@@ -94,7 +117,7 @@ class ColdStartService:
         except Exception as e:
             logger.error(f"Error fetching trending opportunities: {e}", exc_info=True)
             # Fallback: return recent opportunities
-            return await self._get_recent_opportunities_fallback(limit)
+            return await self._get_recent_opportunities_fallback(limit, user_id, session)
     
     async def _get_trending_by_interactions(
         self,
@@ -123,7 +146,7 @@ class ColdStartService:
             if not interaction_counts:
                 # No interactions found, fall back to recent opportunities
                 logger.debug("No interactions found, using recent opportunities fallback")
-                return await self._get_recent_opportunities_fallback(limit, session=session)
+                return await self._get_recent_opportunities_fallback(limit, user_id, session)
             
             # Extract opportunity IDs
             opportunity_ids = [str(opp_id) for opp_id, _ in interaction_counts]
@@ -147,14 +170,15 @@ class ColdStartService:
             
         except Exception as e:
             logger.error(f"Error getting trending by interactions: {e}", exc_info=True)
-            return await self._get_recent_opportunities_fallback(limit)
+            return await self._get_recent_opportunities_fallback(limit, user_id, session)
     
-    async def _get_recent_opportunities_fallback(self, limit: int, session: AsyncSession | None = None) -> List[OpportunitySchema]:
+    async def _get_recent_opportunities_fallback(self, limit: int, user_id: Optional[str] = None, session: AsyncSession | None = None) -> List[OpportunitySchema]:
         """
         Fallback: Get recent opportunities when trending data is unavailable.
         
         Args:
             limit: Maximum number of opportunities
+            user_id: User ID for location filtering
             
         Returns:
             List of recent opportunities
@@ -187,6 +211,24 @@ class ColdStartService:
                 except Exception as e:
                     logger.warning(f"Error converting opportunity {opp.id} to schema: {e}")
                     continue
+            
+            # Apply location filtering if user_id provided
+            if config.LOCATION_FILTER_ENABLED and user_id:
+                try:
+                    user_profile = await self.users_profile_service.get_user_profile(user_id, session=session)
+                    if user_profile and user_profile.city:
+                        user_location = f"{user_profile.city}"
+                        if user_profile.country:
+                            user_location += f", {user_profile.country}"
+                        
+                        location_service = LocationFilterService()
+                        opportunity_schemas = await location_service.filter_opportunities(
+                            opportunity_schemas,
+                            user_location,
+                            user_id
+                        )
+                except Exception as e:
+                    logger.warning(f"Error applying location filter to fallback opportunities: {e}")
             
             return opportunity_schemas
             

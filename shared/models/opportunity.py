@@ -36,4 +36,5 @@ class OpportunityOrm(BaseOrm):
     active = Column(Boolean, nullable=True, default=True)
     is_verified = Column(Boolean, nullable=True, default=False)
     is_featured = Column(Boolean, nullable=True, default=False)
+    is_big = Column(Boolean, nullable=True, default=False)  # For major events/opportunities that attract international participants
 

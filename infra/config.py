@@ -111,7 +111,7 @@ class Config(BaseSettings):
     # Redis Configuration (Upstash)
     REDIS_URL: str = ""  # Upstash connection string: redis://default:{password}@{host}:{port}
     REDIS_DEFAULT_TTL: int = 60 * 10  # 10 minutes
-    REDIS_DEFAULT_VERSION: str = "v1"
+    REDIS_DEFAULT_VERSION: str = "v4"
     
     # Cache-specific TTLs (optional overrides)
     REDIS_FOR_YOU_TTL: int = 60 * 15  # 15 mins - balanced freshness and performance
@@ -123,7 +123,6 @@ class Config(BaseSettings):
     
     # Location Filter Configuration
     GEOAPIFY_API_KEY: str = ""  # API key for Geoapify geocoding service (3k requests/day, 5 req/s free tier)
-    LOCATION_FILTER_MAX_DISTANCE_KM: float = 50.0  # Default maximum distance threshold in kilometers
     LOCATION_FILTER_ENABLED: bool = True  # Feature flag to enable/disable location filtering
     LOCATION_GEOCODE_CACHE_TTL: int = 60 * 60 * 24 * 7  # 7 days cache TTL for geocoding results
 
