@@ -41,13 +41,12 @@ class RankingRepository:
         reason: str
     ) -> None:
         """Internal method to save ranking with provided session."""
-        user_id_int = int(user_id)
         computed_at = datetime.utcnow()
         
         # Delete existing rankings for this user
         await session.execute(
             delete(UserOpportunityRanking).where(
-                UserOpportunityRanking.user_id == user_id_int
+                UserOpportunityRanking.user_id == user_id
             )
         )
         
@@ -55,7 +54,7 @@ class RankingRepository:
         ranking_objects = []
         for position, (opportunity_id, score) in enumerate(ranked_opportunities, 1):
             ranking_objects.append(UserOpportunityRanking(
-                user_id=user_id_int,
+                user_id=user_id,
                 opportunity_id=opportunity_id,
                 rank_position=position,
                 score=score,
@@ -66,7 +65,7 @@ class RankingRepository:
         
         # Update or create snapshot
         result = await session.execute(
-            select(UserRankSnapshot).where(UserRankSnapshot.user_id == user_id_int)
+            select(UserRankSnapshot).where(UserRankSnapshot.user_id == user_id)
         )
         snapshot = result.scalar_one_or_none()
         
@@ -76,7 +75,7 @@ class RankingRepository:
             setattr(snapshot, "version", snapshot.version + 1)
         else:
             snapshot = UserRankSnapshot(
-                user_id=user_id_int,
+                user_id=user_id,
                 last_computed_at=computed_at,
                 reason=reason,
                 version=1

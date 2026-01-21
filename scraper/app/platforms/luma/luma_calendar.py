@@ -1,5 +1,6 @@
 import typing as t
 import time
+import uuid
 
 from app.core.logging import logger
 from app.config.luma import get_luma_calendar_ids
@@ -8,6 +9,8 @@ from app.core.resource_hub import ResourceHub
 from app.core.api import APIService
 from app.platforms.luma.helper.mapper import map_luma_calendar_entry_to_opportunity
 from app.platforms.luma.routes import LumaAPIRoutes
+from shared.schemas.opportunity import OpportunitySchema
+from shared.utils.slug import generate_slug
 
 
 class LumaCalendarResourceHub(ResourceHub):
@@ -168,6 +171,17 @@ class LumaCalendarResourceHub(ResourceHub):
             f"Status: Ready for processing"
         )
         return self.raw_resource_data
+        
+    async def post_process_opportunities(self, opportunities: t.List[OpportunitySchema]) -> t.List[OpportunitySchema]:
+        """
+        Post-process opportunities after generation.
+        Ensures each opportunity has a unique, SEO-friendly slug.
+        Strictly uses generate_slug for slug formatting, but manages all fallback logic here.
+        """
+        for opportunity in opportunities:
+            slug = await self._generate_slug(opportunity)
+            opportunity.slug = slug
+        return opportunities
 
     @property
     def resource_data(self) -> t.List[t.Dict]:
@@ -215,3 +229,45 @@ class LumaCalendarResourceHub(ResourceHub):
                 f"Details: {str(e)[:300]}"
             )
             return []
+
+    async def _generate_slug(self, opportunity: OpportunitySchema) -> str:
+        """
+        Generate a unique slug for an opportunity.
+
+        Args:
+            opportunity: The opportunity to generate a slug for
+
+        Returns:
+            A unique slug for the opportunity
+        """
+        used_slugs = set()
+        max_length = 60
+
+        # Try title as base input for generate_slug
+        base = opportunity.title or ""
+        slug_candidate = generate_slug(base, max_length=max_length)
+
+        # Ensure uniqueness: check DB and local batch (fallback to uuid-based slug if still not unique)
+        try_count = 0
+        base_for_suffix = slug_candidate
+        while (
+            slug_candidate in used_slugs or
+            not slug_candidate or
+            not await self.opportunity_repository.is_slug_available(slug_candidate)
+        ):
+            # Always use generate_slug to adjust for a new candidate with a suffix
+            slug_candidate = generate_slug(base_for_suffix, max_length=max_length, existing_slug=slug_candidate)
+            try_count += 1
+            # Extreme edge-case escape hatch
+            if try_count > 1000:
+                logger.warning(
+                    f"⚠️  Slug Generation Failed (edge case) | Platform: superteam | Opportunity ID: {opportunity.id} | Title: {opportunity.title} | "
+                    f"Slug: {slug_candidate} | Try count: {try_count}"
+                )
+                slug_candidate = f"opportunity-{str(uuid.uuid4())[:8]}"
+                break
+            
+        opportunity.slug = slug_candidate
+        used_slugs.add(slug_candidate)
+
+        return slug_candidate

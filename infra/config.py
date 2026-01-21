@@ -34,11 +34,11 @@ class Config(BaseSettings):
     RABBITMQ_URL: str = ""  # For CloudAMQP or other managed services
     RABBITMQ_QUEUE_MAX_PRIORITY: int = 10 # Maximum priority for RabbitMQ messages (0-255), lower = lower priority
 
-    # Trending Configuration
-    TRENDING_RECENT_UPDATE_MINUTES: int = 5    # How often to update recent scores
-    TRENDING_FULL_UPDATE_HOURS: int = 2        # How often to do full recalculation
-    TRENDING_RECENT_WINDOW_HOURS: int = 24     # How far back to consider "recent"
-    TRENDING_BATCH_SIZE: int = 100             # Batch size for processing
+    # Trending Opportunities Ranking Configuration
+    TRENDING_RECENT_UPDATE_MINUTES: int = 60 * 12    # How often to update recent scores (12 hours)
+    TRENDING_FULL_UPDATE_HOURS: int = 24 * 7    # How often to do full recalculation (7 days)
+    TRENDING_RECENT_WINDOW_HOURS: int = 24     # How far back to consider "recent" (24 hours)
+    TRENDING_BATCH_SIZE: int = 100             # Batch size for processing (100 opportunities)
 
     # Bot Configuration
     BOT_USERNAME: str = "avasara_bot"

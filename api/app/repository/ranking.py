@@ -31,7 +31,7 @@ class RankingRepository(GenericRepository[UserRankSnapshot]):
                 session = await stack.enter_async_context(get_db_session())
             
             result = await session.execute(
-                select(UserRankSnapshot).where(UserRankSnapshot.user_id == int(user_id))
+                select(UserRankSnapshot).where(UserRankSnapshot.user_id == user_id)
             )
             return result.scalar_one_or_none()
     
@@ -48,7 +48,7 @@ class RankingRepository(GenericRepository[UserRankSnapshot]):
             
             result = await session.execute(
                 select(UserOpportunityRanking)
-                .where(UserOpportunityRanking.user_id == int(user_id))
+                .where(UserOpportunityRanking.user_id == user_id)
                 .order_by(UserOpportunityRanking.rank_position)
                 .limit(limit)
             )

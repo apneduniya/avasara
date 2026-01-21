@@ -3,7 +3,7 @@ Trending score calculator for opportunities.
 """
 
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -93,8 +93,14 @@ class TrendingCalculator:
     
     def _calculate_recency_decay(self, opportunity) -> float:
         """Calculate recency decay score with exponential falloff."""
-        created_at = getattr(opportunity, 'created_at', datetime.utcnow())
-        hours_since_created = (datetime.utcnow() - created_at).total_seconds() / 3600
+        created_at = getattr(opportunity, 'created_at', datetime.now(timezone.utc))
+        
+        # Ensure timezone consistency
+        now = datetime.now(timezone.utc)
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=timezone.utc)
+        
+        hours_since_created = (now - created_at).total_seconds() / 3600
         
         recency_score = 1.0 / (1.0 + (hours_since_created / 24.0) ** 1.5)
         return max(0.0, min(1.0, recency_score))
@@ -105,7 +111,12 @@ class TrendingCalculator:
         if not deadline:
             return 0.0
         
-        days_until_deadline = (deadline - datetime.utcnow()).days
+        # Ensure timezone consistency
+        now = datetime.now(timezone.utc)
+        if deadline.tzinfo is None:
+            deadline = deadline.replace(tzinfo=timezone.utc)
+        
+        days_until_deadline = (deadline - now).days
         
         if days_until_deadline <= 0:
             return 0.0
