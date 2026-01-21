@@ -30,6 +30,7 @@ class QueuePublisher:
         self,
         user_id: str,
         reason: str = "cache_miss",
+        change_type: Optional[str] = None,
     ) -> None:
         """
         Publish a recompute job for a user.
@@ -39,10 +40,16 @@ class QueuePublisher:
         Args:
             user_id: User ID to recompute for
             reason: Reason for recompute (e.g., 'cache_miss', 'user_interaction', 'profile_update')
+            change_type: For profile updates: 'skills' or 'preferences'
         """
+        # Build reason string with change type if provided
+        full_reason = reason
+        if change_type and reason == "profile_update":
+            full_reason = f"profile_update_{change_type}"
+        
         payload = RecomputeForUserPayload(
             user_id=user_id,
-            reason=reason,
+            reason=full_reason,
         )
         
         message = RabbitMQMessage(
@@ -51,7 +58,7 @@ class QueuePublisher:
         )
         
         await self.rabbitmq_service.publish(message)
-        logger.debug(f"Published recompute job for user {user_id} (reason: {reason})")
+        logger.debug(f"Published recompute job for user {user_id} (reason: {full_reason})")
     
     async def publish_feedback_job(
         self,

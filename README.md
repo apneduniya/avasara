@@ -7,10 +7,11 @@
 
 ## 📙 Features
 - **AI-Powered Opportunity Discovery**: Fetches real-time jobs, internships, grants, and bounties from multiple platforms.
-- **Personalized Matching Engine**: Recommends opportunities based on user profiles, resumes, and social data.
+- **Asynchronous Personalized Ranking**: Advanced event-driven system that computes personalized rankings at write-time and serves them instantly.
 - **Verified Listings**: Uses AI to ensure authenticity (so that we can detect if the opportunity is fake or not) and integrity of opportunities.
 - **Instant Telegram Alerts**: Sends personalized notifications directly to users via Telegram.
 - **Multi-Platform Integration**: Connects with LinkedIn, GitHub, Twitter, and more for profile analysis and updates.
+- **Intelligent Fallbacks**: Never returns empty results - always provides relevant opportunities even during system transitions.
 
 ## 🤔 Why I used EduChain?
 We chose EduChain because it's built specifically for the education space. It lets us securely verify opportunities and user credentials using blockchain, which builds trust. It's easy to work with, has great developer tools, and is backed by a strong community focused on real impact in education—making it the perfect fit for what we’re building.

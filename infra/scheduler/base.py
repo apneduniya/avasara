@@ -1,5 +1,5 @@
 """
-Base scheduler class for the scraper service.
+Base scheduler infrastructure for all services.
 """
 
 import logging
@@ -11,8 +11,6 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler  # pyright: ignore[r
 from apscheduler.jobstores.memory import MemoryJobStore  # pyright: ignore[reportMissingTypeStubs]
 from apscheduler.executors.asyncio import AsyncIOExecutor  # pyright: ignore[reportMissingTypeStubs]
 from apscheduler.events import EVENT_JOB_EXECUTED, EVENT_JOB_ERROR  # pyright: ignore[reportMissingTypeStubs]
-
-from infra.config import config
 
 logger = logging.getLogger(__name__)
 

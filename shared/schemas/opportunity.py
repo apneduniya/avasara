@@ -32,6 +32,14 @@ class OpportunitySchema(BaseSchema):
     is_big: t.Optional[bool] = False  # For major events/opportunities that attract international participants
     user_interaction: t.Optional[t.Literal["like", "dislike", None]] = None 
     user_dislike_reason: t.Optional[str] = None
+    
+    # Trending and interaction tracking
+    trending_score: t.Optional[float] = 0.0
+    trending_updated_at: t.Optional[datetime.datetime] = None
+    interaction_count: t.Optional[int] = 0
+    like_count: t.Optional[int] = 0
+    view_count: t.Optional[int] = 0
+    dislike_count: t.Optional[int] = 0
 
     def to_orm(self) -> OpportunityOrm:
         """Convert schema to ORM model."""
@@ -92,5 +100,11 @@ class OpportunitySchema(BaseSchema):
             is_big=cast(bool | None, orm.is_big) or False,
             user_interaction=None,
             user_dislike_reason=None,
+            trending_score=cast(float | None, orm.trending_score) or 0.0,
+            trending_updated_at=cast(datetime.datetime | None, orm.trending_updated_at),
+            interaction_count=cast(int | None, orm.interaction_count) or 0,
+            like_count=cast(int | None, orm.like_count) or 0,
+            view_count=cast(int | None, orm.view_count) or 0,
+            dislike_count=cast(int | None, orm.dislike_count) or 0,
         )
 

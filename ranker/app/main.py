@@ -14,6 +14,8 @@ import signal
 import sys
 
 from app.consumers.rank_consumer import RankConsumer
+from infra.scheduler.manager import SchedulerManager
+from app.scheduler.trending_scheduler import TrendingScheduler
 from shared.events import RANK_OPPORTUNITY
 from infra.postgres import check_database_connection, shutdown as shutdown_db
 from infra.rabbitmq import RabbitMQClient
@@ -56,6 +58,20 @@ async def main():
         logger.error("❌ Database unavailable, exiting")
         sys.exit(1)
     logger.info("✅ Database Connected")
+    
+    # Initialize scheduler
+    scheduler_manager = None
+    if config.APSCHEDULER_ENABLED:
+        logger.info("⏰ Initializing Trending Scheduler...")
+        scheduler_manager = SchedulerManager()
+        trending_scheduler = TrendingScheduler()
+        
+        scheduler_manager.register_scheduler(trending_scheduler)
+        scheduler_manager.create_all_schedules()
+        scheduler_manager.start_all()
+        logger.info("✅ Trending Scheduler Started")
+    else:
+        logger.info("⏸️  Scheduler Disabled (APSCHEDULER_ENABLED=false)")
     
     # Initialize consumer
     logger.info("🐰 Initializing Queue Consumer...")
@@ -105,6 +121,12 @@ async def main():
     
     # Graceful shutdown
     logger.info("🛑 RANKER SERVICE SHUTTING DOWN")
+    
+    # Stop scheduler
+    if scheduler_manager:
+        logger.info("⏹️  Stopping Scheduler...")
+        scheduler_manager.shutdown_all()
+        logger.info("✅ Scheduler Stopped")
     
     # Cancel consumer task
     logger.info("🐰 Stopping Consumer...")

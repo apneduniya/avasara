@@ -1,11 +1,11 @@
 # Background Tasks Service
 
-Asynchronous background worker that processes user feedback and recomputes personalized opportunity rankings.
+Asynchronous background worker that processes user feedback and triggers personalized opportunity ranking recomputation with intelligent debouncing.
 
 ## Responsibilities
 
 1. **Feedback Processing** - Consumes `background.process_feedback` queue to persist user interactions (likes/dislikes/views)
-2. **Recompute Service** - Consumes `background.recompute_for_user` queue to refresh personalized opportunity cache
+2. **Ranking Triggers** - Consumes `background.recompute_for_user` queue and triggers ranking recomputation with debouncing
 
 ## Architecture
 
@@ -24,10 +24,10 @@ Asynchronous background worker that processes user feedback and recomputes perso
 │           │                              │                   │
 │           ▼                              ▼                   │
 │  ┌─────────────────┐         ┌─────────────────────────┐    │
-│  │ InteractionRepo │         │ RecomputeForYouService  │    │
+│  │ InteractionRepo │         │ RankingTriggerService   │    │
 │  │                 │         │                         │    │
-│  │ - save_interact │         │ - fetch user profile    │    │
-│  │ - track_view    │         │ - get matching opps     │    │
+│  │ - save_interact │         │ - debouncing logic      │    │
+│  │ - track_view    │         │ - priority handling     │    │
 │  └────────┬────────┘         │ - rank opportunities    │    │
 │           │                  │ - cache result          │    │
 │           ▼                  └───────────┬─────────────┘    │

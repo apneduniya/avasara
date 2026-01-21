@@ -1,10 +1,10 @@
-from typing import List
+from typing import List, Dict, Any
 from sqlalchemy.ext.asyncio import AsyncSession
-
+from fastapi import BackgroundTasks
 from app.core.logging import logger
-from shared.schemas.users_profile import UserProfileSchema
+from shared.schemas.users_profile import UserProfileSchema, PartialUserProfileUpdate
 from app.repository.users_profile import UsersProfileRepository
-
+from app.service.core.queue_publisher import QueuePublisher
 
 class UserProfileAlreadyExistsError(Exception):
     """Raised when attempting to create a user profile that already exists."""
@@ -23,6 +23,7 @@ class UsersProfileService:
     
     def __init__(self):
         self.users_profile_repository = UsersProfileRepository()
+        self.queue_publisher = QueuePublisher()
     
     async def get_users_by_skill(self, skill: str, session: AsyncSession | None = None) -> List[UserProfileSchema]:
         """Get users by skill."""
@@ -33,7 +34,7 @@ class UsersProfileService:
             logger.error(f"Error getting users by skill {skill}: {e}", exc_info=True)
             raise
 
-    async def create_user_profile(self, user_data: UserProfileSchema, session: AsyncSession | None = None):
+    async def create_user_profile(self, user_data: UserProfileSchema, background_tasks: BackgroundTasks, session: AsyncSession | None = None):
         """Create a user profile."""
         try:
             user_profile = await self.onboarding_status(user_data.user_id, session=session)
@@ -42,6 +43,13 @@ class UsersProfileService:
                 raise UserProfileAlreadyExistsError()
 
             await self.users_profile_repository.save(user_data.to_orm(), session=session)
+
+            # Trigger background recompute
+            background_tasks.add_task(
+                self.queue_publisher.publish_recompute_job,
+                user_id=user_data.user_id,
+                reason="user_onboarding",
+            )
         except Exception as e:
             logger.error(f"Error creating user profile: {e}", exc_info=True)
             raise
@@ -140,6 +148,127 @@ class UsersProfileService:
             return await self.users_profile_repository.update_chat_id_by_username(telegram_username, chat_id, session=session)
         except Exception as e:
             logger.error(f"Error updating chat_id by Telegram username {telegram_username}: {e}", exc_info=True)
+            raise
+
+    async def update_user_profile_with_changes(
+        self,
+        user_id: str,
+        update_data: PartialUserProfileUpdate,
+        background_tasks: BackgroundTasks,
+        session: AsyncSession | None = None
+    ) -> UserProfileSchema:
+        """
+        Update user profile and handle change detection and background tasks.
+        
+        Returns:
+            UserProfileSchema containing updated profile
+        """
+        try:
+            # Get existing profile
+            existing_profile = await self.get_user_profile(user_id, session=session)
+            existing_dict = existing_profile.model_dump(exclude={'id', 'created_at', 'updated_at', 'onboarding_status'})
+            update_dict = update_data.model_dump(exclude_unset=True, exclude_none=False)
+            
+            # Handle opportunity_delivery_channel merging
+            if 'opportunity_delivery_channel' in update_dict and update_dict['opportunity_delivery_channel'] is not None:
+                existing_channel = existing_dict.get('opportunity_delivery_channel') or {}
+                update_channel = update_dict['opportunity_delivery_channel']
+                if isinstance(existing_channel, dict) and isinstance(update_channel, dict):
+                    update_dict['opportunity_delivery_channel'] = {**existing_channel, **update_channel}
+            
+            # Merge data
+            merged_dict = {**existing_dict, **update_dict}
+            merged_dict['user_id'] = user_id
+            full_update_data = UserProfileSchema(**merged_dict)
+            
+            # Detect changes
+            skills_changed = ('key_skills' in update_dict and 
+                            set(update_dict.get('key_skills', [])) != set(existing_profile.key_skills or []))
+            currency_changed = ('preferred_currency' in update_dict and 
+                              update_dict.get('preferred_currency') != existing_profile.preferred_currency)
+            location_changed = ('city' in update_dict and 
+                              update_dict.get('city') != existing_profile.city)
+            country_changed = ('country' in update_dict and 
+                              update_dict.get('country') != existing_profile.country)
+            
+            # Update profile
+            updated_profile = await self.update_user_profile(user_id, full_update_data, session=session)
+            
+            # Trigger appropriate background tasks
+            if skills_changed:
+                background_tasks.add_task(
+                    self.queue_publisher.publish_recompute_job, 
+                    user_id=user_id, 
+                    reason="profile_update",
+                    change_type="skills"
+                )
+            elif location_changed or country_changed:
+                background_tasks.add_task(
+                    self.queue_publisher.publish_recompute_job, 
+                    user_id=user_id, 
+                    reason="profile_update",
+                    change_type="location"
+                )
+            
+            return updated_profile
+            
+        except Exception as e:
+            logger.error(f"Error updating user profile with changes for user_id {user_id}: {e}", exc_info=True)
+            raise
+
+    async def update_notification_preferences_by_username(
+        self,
+        telegram_username: str,
+        notifications_paused: bool | None = None,
+        notification_frequency: str | None = None,
+        session: AsyncSession | None = None
+    ) -> UserProfileSchema:
+        """
+        Update notification preferences for a user by telegram username.
+        
+        Args:
+            telegram_username: User's telegram username
+            notifications_paused: Whether notifications are paused
+            notification_frequency: Notification frequency (realtime/daily/weekly)
+            session: Database session
+            
+        Returns:
+            Updated user profile
+        """
+        try:
+            # Get user profile by telegram username
+            user_profile = await self.get_user_profile_by_telegram_username(
+                telegram_username, session=session
+            )
+            
+            # Create update data
+            update_data = PartialUserProfileUpdate()
+            if notifications_paused is not None:
+                update_data.notifications_paused = notifications_paused
+            if notification_frequency:
+                from typing import cast, Literal
+                update_data.notification_frequency = cast(
+                    Literal["realtime", "daily", "weekly"], 
+                    notification_frequency
+                )
+            
+            # Convert to full schema for update
+            update_dict = update_data.model_dump(exclude_unset=True, exclude_none=False)
+            existing_dict = user_profile.model_dump(exclude={'id', 'created_at', 'updated_at', 'onboarding_status'})
+            merged_dict = {**existing_dict, **update_dict}
+            full_update_data = UserProfileSchema(**merged_dict)
+            
+            # Update profile
+            updated_profile = await self.update_user_profile(
+                user_profile.user_id, 
+                full_update_data, 
+                session=session
+            )
+            
+            return updated_profile
+            
+        except Exception as e:
+            logger.error(f"Error updating notification preferences for username {telegram_username}: {e}", exc_info=True)
             raise
     
     async def get_user_profile_by_telegram_username(self, telegram_username: str, session: AsyncSession | None = None) -> UserProfileSchema:

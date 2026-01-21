@@ -68,6 +68,7 @@ The refactored Avasara architecture follows a **microservices pattern with share
 │                            (RabbitMQ)                                        │
 │   ┌─────────────────┐  ┌─────────────────┐  ┌─────────────────────────┐     │
 │   │ scrape.resource │  │ rank.opportunity│  │ notification.intent     │     │
+│   │                 │  │                 │  │ background.recompute    │     │
 │   └─────────────────┘  └─────────────────┘  └─────────────────────────┘     │
 └─────────────────────────────────────────────────────────────────────────────┘
               │                       │                       │
@@ -75,10 +76,11 @@ The refactored Avasara architecture follows a **microservices pattern with share
 ┌──────────────────────┐  ┌──────────────────────┐  ┌──────────────────────┐
 │   SCRAPER SERVICE    │  │    RANKER SERVICE    │  │   NOTIFIER SERVICE   │
 │   ─────────────────  │  │   ─────────────────  │  │   ─────────────────  │
-│   • Platform Scrapers│  │   • User Matching    │  │   • Notification     │
-│   • Data Extraction  │  │   • Relevance Scoring│  │     Policies         │
-│   • Scheduling       │  │   • Skill Matching   │  │   • Budget Control   │
-│   • LLM Processing   │  │   • Ranking Logic    │  │   • Multi-Channel    │
+│   • Platform Scrapers│  │   • Ranking Compute  │  │   • Notification     │
+│   • Data Extraction  │  │   • Score Persistence│  │     Policies         │
+│   • Scheduling       │  │   • User Matching    │  │   • Budget Control   │
+│   • LLM Processing   │  │   • Notification     │  │   • Multi-Channel    │
+│   • Rank Triggers    │  │     Intent Emission  │  │     Delivery         │
 └──────────────────────┘  └──────────────────────┘  └──────────────────────┘
               │                       │                       │
               └───────────────────────┴───────────────────────┘
@@ -88,7 +90,8 @@ The refactored Avasara architecture follows a **microservices pattern with share
 │                          DATA STORES                                         │
 │   ┌─────────────────┐  ┌─────────────────┐  ┌─────────────────────────┐     │
 │   │   PostgreSQL    │  │      Redis      │  │   Object Storage (S3)  │     │
-│   │   (Primary DB)  │  │   (Cache/Pub)   │  │   (Assets/Uploads)     │     │
+│   │   (Primary DB)  │  │ (Cache/Debounce)│  │   (Assets/Uploads)     │     │
+│   │ + Ranking Tables│  │                 │  │                        │     │
 │   └─────────────────┘  └─────────────────┘  └─────────────────────────┘     │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```

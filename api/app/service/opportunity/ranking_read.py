@@ -1,0 +1,110 @@
+"""
+Service for reading precomputed user rankings.
+"""
+
+import logging
+from typing import List, Optional, cast
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from shared.schemas.opportunity import OpportunitySchema
+from app.repository.ranking import RankingRepository
+from app.repository.opportunity import OpportunityRepository
+from app.service.opportunity.data import OpportunityService
+
+logger = logging.getLogger(__name__)
+
+
+class RankingReadService:
+    """Service for reading precomputed user rankings."""
+    
+    def __init__(self):
+        self.ranking_repo = RankingRepository()
+        self.opportunity_repo = OpportunityRepository()
+        self.opportunity_service = OpportunityService()
+    
+    async def get_user_ranked_opportunities(
+        self,
+        user_id: str,
+        limit: int = 200,
+        session: AsyncSession | None = None
+    ) -> Optional[List[OpportunitySchema]]:
+        """
+        Get precomputed ranked opportunities for a user.
+        
+        Args:
+            user_id: User ID
+            limit: Maximum number of opportunities to return
+            session: Optional database session
+            
+        Returns:
+            List of ranked opportunities if ranking exists, None if no ranking found
+        """
+        try:
+            # Check if ranking exists
+            snapshot = await self.ranking_repo.get_user_ranking_snapshot(user_id, session)
+            if not snapshot:
+                logger.debug(f"No ranking snapshot found for user {user_id}")
+                return None
+            
+            # Get ranked opportunity IDs
+            rankings = await self.ranking_repo.get_user_ranked_opportunities(
+                user_id, limit, session
+            )
+            
+            if not rankings:
+                logger.debug(f"No ranked opportunities found for user {user_id}")
+                return []
+            
+            # Fetch each opportunity using the service in the ranking order
+            ordered_opportunities = []
+            for ranking in rankings:
+                opp_id = cast(int, ranking.opportunity_id)
+                try:
+                    opp_schema = await self.opportunity_service.get(opp_id, session=session)
+                    if opp_schema:
+                        setattr(opp_schema, "_ranking_score", cast(float, ranking.score))
+                        ordered_opportunities.append(opp_schema)
+                    else:
+                        logger.warning(f"Opportunity {opp_id} not found in service")
+                except Exception as e:
+                    logger.warning(f"Error fetching opportunity {opp_id} using service: {e}")
+                    continue
+
+            logger.info(f"Retrieved {len(ordered_opportunities)} ranked opportunities for user {user_id}")
+            return ordered_opportunities
+            
+        except Exception as e:
+            logger.error(f"Error getting ranked opportunities for user {user_id}: {e}", exc_info=True)
+            return None
+    
+    async def has_recent_ranking(
+        self,
+        user_id: str,
+        max_age_minutes: int = 60,
+        session: AsyncSession | None = None
+    ) -> bool:
+        """
+        Check if user has a recent ranking.
+        
+        Args:
+            user_id: User ID
+            max_age_minutes: Maximum age of ranking in minutes
+            session: Optional database session
+            
+        Returns:
+            True if user has recent ranking, False otherwise
+        """
+        try:
+            snapshot = await self.ranking_repo.get_user_ranking_snapshot(user_id, session)
+            if not snapshot:
+                return False
+            
+            from datetime import datetime, timedelta
+            max_age = timedelta(minutes=max_age_minutes)
+            age = datetime.utcnow() - snapshot.last_computed_at
+            
+            return cast(bool, age <= max_age)
+            
+        except Exception as e:
+            logger.error(f"Error checking ranking age for user {user_id}: {e}")
+            return False

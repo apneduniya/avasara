@@ -4,11 +4,11 @@ Resource hub scheduler for the scraper service.
 
 import logging
 from datetime import datetime, timedelta
-from typing import List, Type
 
-from app.scheduler.base import BaseScheduler
+from infra.scheduler.base import BaseScheduler
 from app.scheduler.jobs import create_resource_hub_background_job
 from infra.config import config
+from app.core.resource_hub import ResourceHub
 
 logger = logging.getLogger(__name__)
 
@@ -18,50 +18,48 @@ class ResourceHubScheduler(BaseScheduler):
     
     def __init__(self):
         super().__init__()
-        self.resource_hubs: List[Type] = []
+        self.resource_hubs: dict[str, ResourceHub] = {}
         logger.info("⏰ ResourceHub Scheduler Initialized")
 
-    def register_resource_hub(self, resource_hub: Type) -> None:
+    def register_resource_hub(self, platform_name: str, resource_hub: ResourceHub) -> None:
         """Register a resource hub for scheduling.
         
         Args:
-            resource_hub: Resource hub class to register
+            platform_name: Platform name
+            resource_hub: Resource hub instance to register
         """
-        self.resource_hubs.append(resource_hub)
+        self.resource_hubs[platform_name] = resource_hub
         logger.info(
-            f"✅ Resource Hub Registered | Hub: {resource_hub.__name__} | "
+            f"✅ Resource Hub Registered | Platform: {platform_name} | "
             f"Total: {len(self.resource_hubs)}"
         )
 
     def create_schedules(self) -> None:
         """Create schedules for all registered resource hubs."""
-        for resource_hub_class in self.resource_hubs:
-            # Create an instance to access the interval property
-            resource_hub = resource_hub_class()
-            interval = resource_hub.interval_time
-            
-            job_id = f"resource_hub_{resource_hub_class.__name__}"
+        for platform_name, resource_hub in self.resource_hubs.items():
+
+            job_id = f"resource_hub_{platform_name}"
             
             # Calculate next run time
             if config.APSCHEDULER_RUN_ON_STARTUP:
                 next_run_time = datetime.now()
                 run_mode = "immediate"
             else:
-                next_run_time = datetime.now() + timedelta(seconds=interval)
+                next_run_time = datetime.now() + timedelta(seconds=resource_hub.interval_time)
                 run_mode = "delayed"
             
-            interval_hours = interval / 3600
+            interval_hours = resource_hub.interval_time / 3600
             logger.info(
-                f"⏰ Scheduling Job | Hub: {resource_hub_class.__name__} | "
-                f"Interval: {interval}s ({interval_hours:.1f}h) | "
+                f"⏰ Scheduling Job | Platform: {platform_name} | "
+                f"Interval: {resource_hub.interval_time}s ({interval_hours:.1f}h) | "
                 f"Mode: {run_mode} | Next: {next_run_time.strftime('%Y-%m-%d %H:%M:%S')}"
             )
             
             self.add_job(
                 func=create_resource_hub_background_job,
-                args=[resource_hub_class],
+                args=[platform_name, resource_hub],
                 trigger='interval',
-                seconds=interval,
+                seconds=resource_hub.interval_time,
                 next_run_time=next_run_time,
                 job_id=job_id
             )

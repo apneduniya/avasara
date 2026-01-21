@@ -59,9 +59,12 @@ class OpportunityRanker:
         for opp in opportunities:
             try:
                 score = self._calculate_score(opp, user_skills_normalized, reward_stats)
+                # Store score in opportunity for later retrieval
+                setattr(opp, "_relevance_score", score)
                 scored.append((opp, score))
             except Exception as e:
                 logger.warning(f"Error scoring '{opp.title}': {e}")
+                setattr(opp, "_relevance_score", 0.5)
                 scored.append((opp, 0.5))
         
         # Sort by score (descending)

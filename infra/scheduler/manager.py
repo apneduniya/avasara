@@ -1,17 +1,17 @@
 """
-Scheduler manager for the scraper service.
+Scheduler manager for managing multiple schedulers across services.
 """
 
 import logging
 from typing import List
 
-from app.scheduler.base import BaseScheduler
+from infra.scheduler.base import BaseScheduler
 
 logger = logging.getLogger(__name__)
 
 
 class SchedulerManager:
-    """Manager for all schedulers in the scraper service."""
+    """Manager for all schedulers in a service."""
     
     def __init__(self):
         self.schedulers: List[BaseScheduler] = []

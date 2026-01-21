@@ -37,6 +37,7 @@ class RabbitMQMessage[T: Any]:
     routing_key: str
     headers: dict[str, Any] | None = None  # pyright: ignore[reportExplicitAny]
     timestamp: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    priority: int | None = None  # Priority for message (0-255), lower = lower priority
 
 
 class RabbitMQClient:
@@ -72,7 +73,6 @@ class RabbitMQClient:
         
         if connection is None or connection.is_closed:
             async with _pool_lock:
-                # Double-check after acquiring lock
                 connection = _loop_connections.get(loop_id)
                 if connection is None or connection.is_closed:
                     connection = await self._create_connection()
@@ -88,7 +88,6 @@ class RabbitMQClient:
         
         if pool is None:
             async with _pool_lock:
-                # Double-check after acquiring lock
                 pool = _loop_channel_pools.get(loop_id)
                 if pool is None:
                     pool = Pool(self._create_channel, max_size=10)
@@ -138,12 +137,13 @@ class RabbitMQClient:
         return cast(Channel, channel)
 
     async def publish[T: Any](self, message: RabbitMQMessage[T]) -> None:
-        """Publish message to exchange"""
+        """Publish message to exchange, supporting message priority"""
+
         try:
             pool = await self._get_channel_pool()
             declared_exchanges = self._get_declared_exchanges()
             async with pool.acquire() as channel:
-                # Optimized: Only declare exchange if not already done for this loop's connection
+                # Only declare the exchange if not done for this event loop
                 if self.config.RABBITMQ_EXCHANGE_NAME not in declared_exchanges:
                     await channel.declare_exchange(
                         self.config.RABBITMQ_EXCHANGE_NAME,
@@ -158,21 +158,30 @@ class RabbitMQClient:
                     ensure=False
                 )
                 
+                # Compose the message and conditionally add priority if present
+                msg_kwargs = {
+                    "body": json.dumps(message.body, cls=DateTimeJSONEncoder).encode(),
+                    "headers": message.headers or {},
+                }
+                # Only set if present and valid
+                if message.priority is not None:
+                    msg_kwargs["priority"] = message.priority
+
                 await exchange.publish(
-                    Message(
-                        body=json.dumps(message.body, cls=DateTimeJSONEncoder).encode(),
-                        headers=message.headers or {}
-                    ),
+                    Message(**msg_kwargs),
                     routing_key=message.routing_key
                 )
-            logger.debug(f"Published message to routing_key: {message.routing_key}")
+            logger.debug(f"Published message to routing_key: {message.routing_key} with priority: {message.priority}")
         except Exception as e:
             logger.error(f"Error publishing message to {message.routing_key}: {str(e)}")
             raise
 
     async def consume(self, queue_name: str, callback: Callable[[Any], Awaitable[None]], max_retries: int = 3) -> None:
-        """Consume messages from a queue with automatic recovery and prefetch control"""
+        """Consume messages from a queue with automatic recovery and prefetch control, supporting priority queue."""
         
+        # The maximum priority. For RabbitMQ, usually 10 is the default, but can be up to 255.
+        queue_max_priority = self.config.RABBITMQ_QUEUE_MAX_PRIORITY
+
         while True:
             try:
                 connection = await self._get_connection()
@@ -181,7 +190,6 @@ class RabbitMQClient:
                 # Use a dedicated channel for long-running consumption
                 async with connection.channel() as channel:
                     # Set QoS (prefetch count) to ensure fair message distribution
-                    # and prevent worker from being overwhelmed
                     await channel.set_qos(prefetch_count=10)
                     
                     # Optimized exchange declaration
@@ -203,20 +211,21 @@ class RabbitMQClient:
                     dlq = await channel.declare_queue(dlq_name, durable=True)
                     await dlq.bind(exchange, dlq_name)
 
-                    # Declare main queue with DLQ binding
+                    # Declare main queue with DLQ binding and max priority argument
                     queue = await channel.declare_queue(
                         queue_name,
                         durable=True,
                         arguments={
                             "x-dead-letter-exchange": self.config.RABBITMQ_EXCHANGE_NAME,
                             "x-dead-letter-routing-key": dlq_name,
+                            "x-max-priority": queue_max_priority
                         }
                     )
                     
                     await queue.bind(exchange, queue_name)
-                    logger.info(f"Started consuming from {queue_name}")
+                    logger.info(f"Started consuming from {queue_name} with max-priority {queue_max_priority}")
 
-                    # Using queue.iterator() is more robust for long-running consumers
+                    # Using queue.iterator() is robust for long-running consumers
                     async with queue.iterator() as queue_iter:
                         async for message in queue_iter:
                             try:
