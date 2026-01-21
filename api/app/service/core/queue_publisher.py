@@ -9,8 +9,7 @@ background workers handle the heavy lifting.
 from typing import Optional
 
 from app.core.logging import logger
-from app.service.core.rabbitmq import RabbitMQService
-from shared.schemas.rabbitmq import RabbitMQMessage
+from infra.rabbitmq import RabbitMQClient, RabbitMQMessage
 from shared.queues import RecomputeForUserPayload, ProcessFeedbackPayload
 from shared.events import BACKGROUND_RECOMPUTE_FOR_USER, BACKGROUND_PROCESS_FEEDBACK
 
@@ -24,7 +23,7 @@ class QueuePublisher:
     """
     
     def __init__(self):
-        self.rabbitmq_service = RabbitMQService()
+        self.rabbitmq_client = RabbitMQClient()
     
     async def publish_recompute_job(
         self,
@@ -57,7 +56,7 @@ class QueuePublisher:
             routing_key=BACKGROUND_RECOMPUTE_FOR_USER,
         )
         
-        await self.rabbitmq_service.publish(message)
+        await self.rabbitmq_client.publish(message)
         logger.debug(f"Published recompute job for user {user_id} (reason: {full_reason})")
     
     async def publish_feedback_job(
@@ -94,5 +93,5 @@ class QueuePublisher:
             routing_key=BACKGROUND_PROCESS_FEEDBACK,
         )
         
-        await self.rabbitmq_service.publish(message)
+        await self.rabbitmq_client.publish(message)
         logger.debug(f"Published feedback job for user {user_id}, opportunity {opportunity_id}")

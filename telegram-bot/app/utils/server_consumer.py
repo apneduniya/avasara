@@ -1,19 +1,18 @@
 import asyncio
 
-from app.services.core.rabbitmq import RabbitMQService
+from infra.rabbitmq import RabbitMQClient
 from app.services.notification.telegram import TelegramNotificationService
 from app.services.server.user import UserService
 from app.core.logging import logger
-from app.core.config import config
-from app.models.rabbitmq import OpportunityNotification
-from utils.opportunity_link import get_custom_opportunity_link
+from shared.queues import OpportunityNotificationPayload
+from shared.utils.opportunity_link import get_custom_opportunity_link
 
 
 class ServerConsumer:
     """Consumer for processing server notifications from RabbitMQ"""
     
     def __init__(self):
-        self.rabbitmq = RabbitMQService()
+        self.rabbitmq = RabbitMQClient()
         self.queue_name = "opportunity_notifications"
         self.max_retries = 10  # Maximum number of connection retries
         self.retry_delay = 5  # Initial retry delay in seconds
@@ -28,7 +27,7 @@ class ServerConsumer:
                 await self.rabbitmq.close()
         except Exception:
             pass  # Ignore errors when closing old connection
-        self.rabbitmq = RabbitMQService()
+        self.rabbitmq = RabbitMQClient()
 
     async def _process_message(self, message: dict) -> None:
         """Process a single notification message
@@ -39,8 +38,8 @@ class ServerConsumer:
         try:
             logger.debug(f"Received message from queue: {message}")
             
-            # Convert the message dictionary to an OpportunityNotification object
-            data = OpportunityNotification(**message)
+            # Convert the message dictionary to an OpportunityNotificationPayload object
+            data = OpportunityNotificationPayload(**message)
 
             username = data.username
             text = data.message
@@ -78,7 +77,7 @@ class ServerConsumer:
                 application_url=get_custom_opportunity_link(opportunity_id=data.opportunity_id)
             )
             await telegram_notification_service.end()
-            logger.info(f"Successfully sent enriched notification to username: {username}")
+            logger.info(f"✅ Successfully sent notification to {username} (opportunity: {data.opportunity_id})")
             
         except ValueError as e:
             # ValueError is raised when chat_id not found - user hasn't started the bot
@@ -119,11 +118,13 @@ class ServerConsumer:
                 if retry_count > 0:
                     logger.info(f"Attempting to reconnect to RabbitMQ (attempt {retry_count + 1})")
                 else:
-                    logger.info(f"Connecting to queue: {self.queue_name}")
+                    logger.info(f"🔌 Connecting to RabbitMQ queue: {self.queue_name}")
                 
+                # This will log "Started consuming from {queue_name}" when successful
                 await self.rabbitmq.consume(self.queue_name, self._process_message)
+                
                 # If we get here, consumption stopped normally
-                logger.info("Consumer stopped normally")
+                logger.info("🛑 RabbitMQ consumer stopped normally")
                 break
                 
             except asyncio.CancelledError:
