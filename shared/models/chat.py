@@ -1,5 +1,4 @@
 import typing as t
-import datetime
 
 from pydantic import BaseModel
 from sqlalchemy import (
@@ -11,6 +10,7 @@ from sqlalchemy import (
 )
 
 from shared.models.core.base import BaseOrm, BaseSchema
+from shared.constants.timestamp import utc_now
 
 
 class ChatOrm(BaseOrm):
@@ -21,7 +21,7 @@ class ChatOrm(BaseOrm):
     username = Column(String, nullable=True)
     message_id = Column(BigInteger, nullable=False)
     message_content = Column(Text, nullable=False)
-    timestamp = Column(DateTime(timezone=True), default=lambda: datetime.datetime.now(datetime.timezone.utc), nullable=False)
+    timestamp = Column(DateTime(timezone=True), default=utc_now, nullable=False)
     chat_type = Column(String, nullable=False)
     media = Column(Text, nullable=True)
 

@@ -3,12 +3,13 @@ Resource hub scheduler for the scraper service.
 """
 
 import logging
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from infra.scheduler.base import BaseScheduler
 from app.scheduler.jobs import create_resource_hub_background_job
 from infra.config import config
 from app.core.resource_hub import ResourceHub
+from shared.constants.timestamp import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -42,10 +43,10 @@ class ResourceHubScheduler(BaseScheduler):
             
             # Calculate next run time
             if config.APSCHEDULER_RUN_ON_STARTUP:
-                next_run_time = datetime.now()
+                next_run_time = utc_now()
                 run_mode = "immediate"
             else:
-                next_run_time = datetime.now() + timedelta(seconds=resource_hub.interval_time)
+                next_run_time = utc_now() + timedelta(seconds=resource_hub.interval_time)
                 run_mode = "delayed"
             
             interval_hours = resource_hub.interval_time / 3600

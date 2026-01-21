@@ -175,6 +175,7 @@ class Config(BaseSettings):
         """
         if self.ASYNC_DATABASE_URL:
             return self.ASYNC_DATABASE_URL
+        # return f"postgresql+asyncpg://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}?prepared_statement_cache_size=0" # Disable prepared statement cache to avoid memory leaks
         return f"postgresql+asyncpg://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
 
     @field_validator("LOG_LEVEL")

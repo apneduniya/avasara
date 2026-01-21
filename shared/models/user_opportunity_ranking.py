@@ -2,7 +2,7 @@
 User opportunity ranking model - stores ordered ranked opportunities per user.
 """
 
-from sqlalchemy import Column, String, BigInteger, Integer, Float, TIMESTAMP, Index, ForeignKey
+from sqlalchemy import Column, String, BigInteger, Integer, Float, DateTime, Index, ForeignKey
 from shared.models.core import Base
 
 
@@ -13,7 +13,7 @@ class UserOpportunityRanking(Base):
     opportunity_id = Column(BigInteger, primary_key=True)
     rank_position = Column(Integer, nullable=False)
     score = Column(Float, nullable=False)
-    computed_at = Column(TIMESTAMP, nullable=False)
+    computed_at = Column(DateTime(timezone=True), nullable=False)
 
     __table_args__ = (
         Index('idx_user_rank_position', 'user_id', 'rank_position'),

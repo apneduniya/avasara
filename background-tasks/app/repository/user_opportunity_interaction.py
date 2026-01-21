@@ -5,7 +5,6 @@ Handles persistence of user feedback (likes, dislikes, views).
 """
 
 import logging
-from datetime import datetime, timezone
 from typing import Optional, List, cast
 
 from sqlalchemy import select, and_, delete
@@ -13,6 +12,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from shared.models.user_opportunity_interaction import UserOpportunityInteractionOrm
 from infra.postgres import get_db_session
+from shared.constants.timestamp import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +51,7 @@ class UserOpportunityInteractionRepository:
             The created/updated interaction record
         """
         async with get_db_session() as session:
-            now = datetime.now(timezone.utc)
+            now = utc_now()
             
             # Check if interaction already exists
             stmt = select(UserOpportunityInteractionOrm).where(
@@ -121,7 +121,7 @@ class UserOpportunityInteractionRepository:
                 return
             
             # Create view interaction
-            now = datetime.now(timezone.utc)
+            now = utc_now()
             interaction = UserOpportunityInteractionOrm(
                 user_id=user_id,
                 opportunity_id=opportunity_id,
@@ -174,14 +174,14 @@ class UserOpportunityInteractionRepository:
                 setattr(existing, 'interaction_type', cast(str, interaction_type))
                 setattr(existing, 'dislike_reason', None)
                 setattr(existing, 'dislike_feedback_text', None)
-                setattr(existing, 'updated_at', datetime.now(timezone.utc))
+                setattr(existing, 'updated_at', utc_now())
                 await session.commit()
                 await session.refresh(existing)
                 logger.debug(f"Toggled type: {user_id} -> {opportunity_id}")
                 return existing
             else:
                 # Nothing exists -> create
-                now = datetime.now(timezone.utc)
+                now = utc_now()
                 interaction = UserOpportunityInteractionOrm(
                     user_id=user_id,
                     opportunity_id=opportunity_id,

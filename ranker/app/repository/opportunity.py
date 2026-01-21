@@ -5,12 +5,13 @@ Opportunity repository for the ranker.
 import logging
 from typing import Optional, List, Tuple
 from contextlib import AsyncExitStack
-from datetime import datetime
+
 from sqlalchemy import select, func, and_, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shared.models.opportunity import OpportunityOrm
 from infra.postgres import get_db_session
+from shared.constants.timestamp import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +44,7 @@ class OpportunityRepository:
             
             # Filter expired if needed
             if not expired:
-                conditions.append(OpportunityOrm.deadline > datetime.utcnow())
+                conditions.append(OpportunityOrm.deadline > utc_now())
             
             combined_condition = and_(*conditions)
             
@@ -86,7 +87,7 @@ class OpportunityRepository:
             
             # Filter expired if needed
             if not expired:
-                conditions.append(OpportunityOrm.deadline > datetime.utcnow())
+                conditions.append(OpportunityOrm.deadline > utc_now())
             
             combined_condition = and_(*conditions)
             
@@ -124,7 +125,7 @@ class OpportunityRepository:
                     and_(
                         OpportunityOrm.created_at >= cutoff_time,
                         OpportunityOrm.active == True,
-                        OpportunityOrm.deadline > datetime.utcnow()
+                        OpportunityOrm.deadline > utc_now()
                     )
                 )
                 .order_by(OpportunityOrm.created_at.desc())
@@ -150,7 +151,7 @@ class OpportunityRepository:
                 
                 if opportunity:
                     setattr(opportunity, "trending_score", trending_score)
-                    setattr(opportunity, "trending_updated_at", datetime.utcnow())
+                    setattr(opportunity, "trending_updated_at", utc_now())
                     await s.commit()
                     return True
                 

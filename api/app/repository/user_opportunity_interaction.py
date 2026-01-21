@@ -3,7 +3,6 @@ Repository for user-opportunity interactions.
 """
 
 from typing import List, Dict, cast
-from datetime import datetime, timezone
 from contextlib import AsyncExitStack
 
 from sqlalchemy import select, and_, func
@@ -13,6 +12,7 @@ from shared.models.user_opportunity_interaction import UserOpportunityInteractio
 from app.repository.base import GenericRepository
 from infra.postgres.session import get_db_session
 from app.core.logging import logger
+from shared.constants.timestamp import utc_now, UTCDateTime
 
 
 class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInteractionOrm]):
@@ -222,7 +222,7 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
             
             existing = (await s.execute(stmt)).scalar_one_or_none()
             if existing:
-                setattr(existing, 'created_at', datetime.now(timezone.utc))
+                setattr(existing, 'created_at', utc_now())
                 await s.flush()
                 return existing
             else:
@@ -278,7 +278,7 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
             if existing:
                 setattr(existing, 'feedback_rating', rating)
                 setattr(existing, 'feedback_reason', reason)
-                setattr(existing, 'feedback_timestamp', datetime.now(timezone.utc))
+                setattr(existing, 'feedback_timestamp', utc_now())
                 if rating is not None:
                     if rating >= 4:
                         setattr(existing, 'interaction_type', "like")
@@ -294,7 +294,7 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
                     interaction_type=interaction_type,
                     feedback_rating=rating,
                     feedback_reason=reason,
-                    feedback_timestamp=datetime.now(timezone.utc)
+                    feedback_timestamp=utc_now()
                 )
                 s.add(interaction)
                 await s.flush()
@@ -302,7 +302,7 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
     
     async def get_opportunity_interaction_counts(
         self,
-        threshold_date: datetime | None = None,
+        threshold_date: UTCDateTime | None = None,
         limit: int = 10,
         session: AsyncSession | None = None
     ) -> List[tuple[int, int]]:

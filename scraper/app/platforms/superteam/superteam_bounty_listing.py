@@ -1,5 +1,4 @@
 import typing as t
-import datetime
 import time
 import uuid
 
@@ -8,6 +7,7 @@ from app.utils.html_sanitizer import HTMLSanitizerAdvanced
 from app.core.resource_hub import ResourceHub
 from app.core.api import APIService
 from app.platforms.superteam.routes import SuperteamAPIRoutes
+from shared.constants.timestamp import utc_now
 from app.repository.opportunity import OpportunityRepository
 from shared.schemas.opportunity import OpportunitySchema
 from shared.utils.slug import generate_slug
@@ -201,7 +201,7 @@ class SuperteamBountyListingResourceHub(ResourceHub):
             for item in data:
                 item["bounty_link"] = f"https://earn.superteam.fun/listing/{item['slug']}"
                 item["platform_name"] = self.platform_name
-                item["fetched_at"] = datetime.datetime.now(datetime.UTC)
+                item["fetched_at"] = utc_now()
                 item["company_logo"] = item.get("sponsor", {}).get("logo") 
                 item["company_name"] = item.get("sponsor", {}).get("name")
                 

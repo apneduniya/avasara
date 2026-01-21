@@ -3,11 +3,12 @@ Trending scheduler for the ranker service.
 """
 
 import logging
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from infra.scheduler.base import BaseScheduler
 from app.scheduler.jobs import update_recent_trending_scores, full_trending_recalculation
 from infra.config import config
+from shared.constants.timestamp import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -26,10 +27,10 @@ class TrendingScheduler(BaseScheduler):
         recent_interval_minutes = getattr(config, 'TRENDING_RECENT_UPDATE_MINUTES', 5)
         
         if config.APSCHEDULER_RUN_ON_STARTUP:
-            recent_next_run = datetime.now() + timedelta(minutes=1)  # Start after 1 minute
+            recent_next_run = utc_now() + timedelta(minutes=1)  # Start after 1 minute
             run_mode = "immediate"
         else:
-            recent_next_run = datetime.now() + timedelta(minutes=recent_interval_minutes)
+            recent_next_run = utc_now() + timedelta(minutes=recent_interval_minutes)
             run_mode = "delayed"
         
         logger.info(
@@ -50,9 +51,9 @@ class TrendingScheduler(BaseScheduler):
         full_interval_hours = getattr(config, 'TRENDING_FULL_UPDATE_HOURS', 2)
         
         if config.APSCHEDULER_RUN_ON_STARTUP:
-            full_next_run = datetime.now() + timedelta(minutes=5)  # Start after 5 minutes
+            full_next_run = utc_now() + timedelta(minutes=5)  # Start after 5 minutes
         else:
-            full_next_run = datetime.now() + timedelta(hours=full_interval_hours)
+            full_next_run = utc_now() + timedelta(hours=full_interval_hours)
         
         logger.info(
             f"⏰ Scheduling Full Recalculation | "

@@ -10,12 +10,13 @@ This script demonstrates and monitors the complete flow:
 
 import asyncio
 import logging
-from datetime import datetime
 from typing import Dict, Any
 
 from infra.redis_client.client import get_redis_client
 from infra.rabbitmq import RabbitMQClient
 from shared.events import RANK_OPPORTUNITY, NOTIFICATION_INTENT, BACKGROUND_RECOMPUTE_FOR_USER
+from shared.constants.timestamp import utc_now, utc_timestamp
+
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -31,7 +32,7 @@ class RankingFlowMonitor:
             "rank_requests": 0,
             "notification_intents": 0,
             "recompute_requests": 0,
-            "start_time": datetime.now()
+            "start_time": utc_now()
         }
     
     async def monitor_queues(self, duration_minutes: int = 5):
@@ -64,14 +65,14 @@ class RankingFlowMonitor:
     
     async def _report_stats(self, duration_minutes: int):
         """Report statistics periodically."""
-        end_time = datetime.now().timestamp() + (duration_minutes * 60)
+        end_time = utc_timestamp() + (duration_minutes * 60)
         
-        while datetime.now().timestamp() < end_time:
+        while utc_timestamp() < end_time:
             await asyncio.sleep(30)  # Report every 30 seconds
             
-            elapsed = datetime.now() - self.stats["start_time"]
+            elapsed = utc_now() - self.stats["start_time"]
             logger.info(
-                f"📊 STATS | Elapsed: {elapsed.total_seconds():.0f}s | "
+                f"📊 STATS | Elapsed: {elapsed.total_seconds():.0f} seconds | "
                 f"Rank requests: {self.stats['rank_requests']} | "
                 f"Notifications: {self.stats['notification_intents']} | "
                 f"Recomputes: {self.stats['recompute_requests']}"
@@ -83,7 +84,7 @@ class RankingFlowMonitor:
         
         # Check Redis connectivity
         try:
-            await self.redis.ping()
+            await self.redis.ping()  # pyright: ignore[reportAttributeAccessIssue]
             logger.info("✅ Redis: Connected")
         except Exception as e:
             logger.error(f"❌ Redis: {e}")
@@ -108,7 +109,9 @@ class RankingFlowMonitor:
         
         test_payload = RankOpportunityPayload(
             opportunity_id=999999,  # Test ID
-            platform_name="test_platform"
+            platform_name="test_platform",
+            opportunity_type="test_type",
+            timestamp=utc_now()
         )
         
         await self.rabbitmq.publish(

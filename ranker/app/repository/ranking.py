@@ -2,7 +2,6 @@
 Repository for user ranking data access in ranker service.
 """
 
-from datetime import datetime
 from typing import List, Optional
 from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shared.models.user_rank_snapshot import UserRankSnapshot
 from shared.models.user_opportunity_ranking import UserOpportunityRanking
 from infra.postgres.session import get_db_session
+from shared.constants.timestamp import utc_now
 
 
 class RankingRepository:
@@ -41,7 +41,7 @@ class RankingRepository:
         reason: str
     ) -> None:
         """Internal method to save ranking with provided session."""
-        computed_at = datetime.utcnow()
+        computed_at = utc_now()
         
         # Delete existing rankings for this user
         await session.execute(

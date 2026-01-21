@@ -1,5 +1,4 @@
 from typing import List, Tuple, Literal, cast
-import datetime
 from contextlib import AsyncExitStack
 
 from sqlalchemy import select, func, or_, and_
@@ -12,6 +11,7 @@ from app.core.logging import logger
 from app.service.opportunity.filter.deadline import get_deadline_range
 from app.service.opportunity.filter.type import get_opportunity_types_for_category
 from shared.utils.slug import generate_slug
+from shared.constants.timestamp import utc_now
 
 
 class OpportunityRepository(GenericRepository[OpportunityOrm]):
@@ -125,7 +125,7 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
             skill_conditions = [OpportunityOrm.key_skills.contains(skill) for skill in skills]
             conditions = [or_(*skill_conditions)]
             
-            now = datetime.datetime.now(datetime.timezone.utc)
+            now = utc_now()
             conditions.append(OpportunityOrm.deadline < now if expired else OpportunityOrm.deadline >= now)
 
             opportunity_types = get_opportunity_types_for_category(type_category)
@@ -180,7 +180,7 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
         async with AsyncExitStack() as stack:
             s = session or await stack.enter_async_context(get_db_session())
             conditions = []
-            now = datetime.datetime.now(datetime.timezone.utc)
+            now = utc_now()
             if expired:
                 conditions.append(OpportunityOrm.deadline < now)
             else:
@@ -226,7 +226,7 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
             skill_conditions = [OpportunityOrm.key_skills.contains(skill) for skill in skills]
             conditions = [or_(*skill_conditions)]
             
-            now = datetime.datetime.now(datetime.timezone.utc)
+            now = utc_now()
             if expired:
                 conditions.append(OpportunityOrm.deadline < now)
             else:

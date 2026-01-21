@@ -1,9 +1,11 @@
 import typing as t
-import datetime
+from typing import cast
 
 from shared.schemas.opportunity import OpportunitySchema
 from shared.constants import OPPORTUNITY_TYPES
 from app.core.logging import logger
+from shared.constants.timestamp import parse_iso, ensure_utc
+
 
 OpportunityType = t.Literal['job', 'internship', 'freelance', 'hackathon', 'scholarship', 'fellowship', 'grant', 'events', 'other']
 
@@ -31,11 +33,9 @@ def verify_and_format_opportunity_fields(data: t.Dict) -> OpportunitySchema | No
     try:
         # Validate and parse deadline
         try:
-            deadline = datetime.datetime.fromisoformat(data["deadline"])
+            deadline = parse_iso(data["deadline"])
             if deadline.tzinfo is None:
-                deadline = deadline.replace(tzinfo=datetime.timezone.utc)
-            else:
-                deadline = deadline.astimezone(datetime.timezone.utc)
+                deadline = ensure_utc(deadline)
         except (ValueError, TypeError) as e:
             logger.warning(f"VerifyOpportunity: Invalid deadline format '{data['deadline']}' for opportunity: {data.get('title')}")
             return None
@@ -68,7 +68,7 @@ def verify_and_format_opportunity_fields(data: t.Dict) -> OpportunitySchema | No
             logger.warning(f"VerifyOpportunity: Invalid opportunity_type '{opportunity_type}' for opportunity: {data.get('title')}. Using 'other' as fallback.")
             opportunity_type = "other"
         
-        validated_type = t.cast(OpportunityType, opportunity_type)
+        validated_type = cast(OpportunityType, opportunity_type)
 
         schema = OpportunitySchema(
             title=data["title"],

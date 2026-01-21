@@ -2,7 +2,6 @@ import os
 import time
 import asyncio
 from typing import Any
-from datetime import datetime, timezone
 
 from fastapi import APIRouter
 from fastapi_restful.cbv import cbv
@@ -13,6 +12,7 @@ from infra.postgres import check_database_connection, get_pool_status
 from infra.redis_client.client import test_redis_connection, get_service_heartbeat
 from infra.rabbitmq import test_rabbitmq_connection
 from shared.schemas.status import StatusSchema
+from shared.constants.timestamp import utc_now, to_iso, parse_iso
 from app.type_defs.base import BackendAPIResponse
 
 
@@ -42,7 +42,7 @@ class StatusController:
         if db_healthy:
             return {
                 "status": "healthy",
-                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "timestamp": to_iso(utc_now()),
                 "response_time_ms": round(response_time, 2)
             }
         else:
@@ -51,7 +51,7 @@ class StatusController:
                 status_code=503,
                 detail={
                     "status": "unhealthy",
-                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "timestamp": to_iso(utc_now()),
                     "response_time_ms": round(response_time, 2),
                     "reason": "Database connection failed"
                 }
@@ -99,8 +99,8 @@ class StatusController:
                 last_seen = await get_service_heartbeat(service)
                 if last_seen:
                     status["last_seen"] = last_seen
-                    last_seen_dt = datetime.fromisoformat(last_seen)
-                    time_diff = (datetime.now(timezone.utc) - last_seen_dt).total_seconds()
+                    last_seen_dt = parse_iso(last_seen)
+                    time_diff = (utc_now() - last_seen_dt).total_seconds()
                     
                     if time_diff < stale_threshold:
                         status["status"] = "healthy"
@@ -137,7 +137,7 @@ class StatusController:
                 status=overall_status,
                 environment=config.ENVIRONMENT,
                 version=config.PROJECT_VERSION,
-                timestamp=datetime.now(timezone.utc),
+                timestamp=utc_now(),
                 database=database_status,
                 redis=redis_status,
                 rabbitmq=rabbitmq_status,

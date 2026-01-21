@@ -1,17 +1,17 @@
-import datetime
 import typing as t
 
 from app.core.logging import logger
+from shared.constants.timestamp import UTCDateTime, parse_iso
 
 OpportunityDict = t.Dict[str, t.Any]
 
 
-def _parse_datetime(value: t.Optional[str]) -> t.Optional[datetime.datetime]:
+def _parse_datetime(value: t.Optional[str]) -> t.Optional[UTCDateTime]:
     if not value:
         return None
     try:
         cleaned = value.replace("Z", "+00:00") if isinstance(value, str) else value
-        return datetime.datetime.fromisoformat(cleaned)
+        return parse_iso(cleaned)
     except Exception as exc:
         logger.warning(f"Unable to parse datetime: {value} ({exc})")
         return None
@@ -61,8 +61,8 @@ def _build_description(
     calendar: dict,
     ticket_info: dict,
     location: str,
-    start_dt: t.Optional[datetime.datetime],
-    end_dt: t.Optional[datetime.datetime],
+    start_dt: t.Optional[UTCDateTime],
+    end_dt: t.Optional[UTCDateTime],
 ) -> str:
     parts: list[str] = []
 

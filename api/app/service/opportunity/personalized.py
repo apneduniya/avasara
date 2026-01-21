@@ -4,7 +4,6 @@ Personalized opportunity service for /for-you endpoint.
 
 import logging
 from typing import List, Optional, Literal
-from datetime import datetime, timezone
 
 from shared.schemas.opportunity import OpportunitySchema
 from shared.models.core.pageable import PageRequestSchema, PageResponseSchema
@@ -13,6 +12,7 @@ from app.service.opportunity.filter.deadline import get_deadline_range
 from app.service.opportunity.filter.type import get_opportunity_types_for_category
 from app.service.core.queue_publisher import QueuePublisher
 from infra.config import config
+from shared.constants.timestamp import utc_now
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import BackgroundTasks
 
@@ -113,7 +113,7 @@ class PersonalizedOpportunityService:
                 ]
         
         # Filter by expired status
-        now = datetime.now(timezone.utc)
+        now = utc_now()
         if expired:
             filtered = [
                 opp for opp in filtered 

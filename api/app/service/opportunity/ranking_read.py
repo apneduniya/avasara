@@ -10,6 +10,7 @@ from shared.schemas.opportunity import OpportunitySchema
 from app.repository.ranking import RankingRepository
 from app.repository.opportunity import OpportunityRepository
 from app.service.opportunity.data import OpportunityService
+from shared.constants.timestamp import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -101,7 +102,7 @@ class RankingReadService:
             
             from datetime import datetime, timedelta
             max_age = timedelta(minutes=max_age_minutes)
-            age = datetime.utcnow() - snapshot.last_computed_at
+            age = utc_now() - snapshot.last_computed_at
             
             return cast(bool, age <= max_age)
             

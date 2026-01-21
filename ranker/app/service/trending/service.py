@@ -3,7 +3,7 @@ Main trending service for opportunities.
 """
 
 import logging
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +12,7 @@ from app.service.trending.calculator import TrendingCalculator
 from app.service.trending.diversity import DiversityFilter
 from app.repository.opportunity import OpportunityRepository
 from infra.config import config
+from shared.constants.timestamp import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -101,7 +102,7 @@ class TrendingService:
     ) -> None:
         """Update trending scores for opportunities in time window."""
         try:
-            cutoff_time = datetime.utcnow() - timedelta(hours=time_window_hours)
+            cutoff_time = utc_now() - timedelta(hours=time_window_hours)
             
             opportunities = await self.opportunity_repo.get_opportunities_for_trending_update(
                 cutoff_time, session=session
@@ -210,7 +211,7 @@ class TrendingService:
         try:
             from datetime import timedelta
             
-            cutoff_time = datetime.utcnow() - timedelta(hours=hours)
+            cutoff_time = utc_now() - timedelta(hours=hours)
             opportunities = await self.opportunity_repo.get_opportunities_for_trending_update(
                 cutoff_time, session=None
             )

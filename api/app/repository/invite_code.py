@@ -1,5 +1,4 @@
 from typing import List, cast
-from datetime import datetime, timezone
 from contextlib import AsyncExitStack
 
 from sqlalchemy import select, and_, or_
@@ -9,6 +8,7 @@ from shared.models.invite_code import InviteCodeOrm
 from app.repository.base import GenericRepository
 from infra.postgres.session import get_db_session
 from app.core.logging import logger
+from shared.constants.timestamp import utc_now
 
 
 class InviteCodeRepository(GenericRepository[InviteCodeOrm]):
@@ -58,7 +58,7 @@ class InviteCodeRepository(GenericRepository[InviteCodeOrm]):
                 return None
             
             setattr(invite_code, 'used_count', cast(int, invite_code.used_count) + 1)
-            setattr(invite_code, 'last_used_at', datetime.now(timezone.utc))
+            setattr(invite_code, 'last_used_at', utc_now())
             await s.flush()
             return invite_code
     
@@ -72,6 +72,6 @@ class InviteCodeRepository(GenericRepository[InviteCodeOrm]):
             if not invite_code:
                 return None
             
-            setattr(invite_code, 'revoked_at', datetime.now(timezone.utc))
+            setattr(invite_code, 'revoked_at', utc_now())
             await s.flush()
             return invite_code

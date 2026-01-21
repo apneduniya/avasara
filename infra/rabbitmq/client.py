@@ -4,13 +4,13 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any, Callable, override, cast
 from collections.abc import Awaitable
-from datetime import datetime, timezone
 from urllib.parse import urlparse, urlunparse
 
 from aio_pika import connect_robust, Message, Exchange, Channel, Connection
 from aio_pika.pool import Pool
 
 from infra.config import Config, config
+from shared.constants.timestamp import UTCDateTime, default_utc_factory
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +25,7 @@ _pool_lock = asyncio.Lock()
 class DateTimeJSONEncoder(json.JSONEncoder):
     @override
     def default(self, o: object) -> str | object:
-        if isinstance(o, datetime):
+        if isinstance(o, UTCDateTime):
             return o.isoformat()
         return super().default(o) # pyright: ignore[reportAny]
 
@@ -36,7 +36,7 @@ class RabbitMQMessage[T: Any]:
     body: T
     routing_key: str
     headers: dict[str, Any] | None = None  # pyright: ignore[reportExplicitAny]
-    timestamp: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    timestamp: UTCDateTime = field(default_factory=default_utc_factory)
     priority: int | None = None  # Priority for message (0-255), lower = lower priority
 
 

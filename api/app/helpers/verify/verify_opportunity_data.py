@@ -1,10 +1,10 @@
 import typing as t
-import datetime
 from typing import Literal, cast
 
 from shared.schemas.opportunity import OpportunitySchema
 from shared.constants import OPPORTUNITY_TYPES
 from app.core.logging import logger
+from shared.constants.timestamp import parse_iso, ensure_utc
 
 
 def verify_and_format_opportunity_fields(data: t.Dict) -> OpportunitySchema | None:
@@ -31,13 +31,11 @@ def verify_and_format_opportunity_fields(data: t.Dict) -> OpportunitySchema | No
     try:
         # Validate and parse deadline
         try:
-            deadline = datetime.datetime.fromisoformat(data["deadline"])
+            deadline = parse_iso(data["deadline"])
             # Ensure deadline is timezone-aware (UTC)
             if deadline.tzinfo is None:
-                deadline = deadline.replace(tzinfo=datetime.timezone.utc)
-            else:
-                # Convert to UTC if it has timezone info
-                deadline = deadline.astimezone(datetime.timezone.utc)
+                deadline = ensure_utc(deadline)
+                
         except (ValueError, TypeError) as e:
             logger.warning(f"VerifyOpportunity: Invalid deadline format '{data['deadline']}' for opportunity: {data.get('title')}")
             return None

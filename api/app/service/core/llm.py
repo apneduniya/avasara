@@ -1,6 +1,6 @@
 import typing as t
 import asyncio
-from datetime import datetime, timedelta
+from datetime import timedelta
 from openai import AsyncOpenAI, RateLimitError
 from openai.types.chat import ChatCompletion
 import google.generativeai as genai
@@ -8,6 +8,7 @@ from google.generativeai import types as genai_types
 from anthropic import AsyncAnthropic
 
 from app.core.logging import logger
+from shared.constants.timestamp import UTCDateTime, utc_now
 from infra.config import config
 from app.type_defs.llm import LLMModelType
 
@@ -21,9 +22,9 @@ class RateLimitTracker:
     Prevents multiple requests from hitting rate limits simultaneously.
     """
     def __init__(self):
-        self._cooldown_until: t.Optional[datetime] = None
+        self._cooldown_until: t.Optional[UTCDateTime] = None
         self._lock = asyncio.Lock()
-        self._model_cooldowns: t.Dict[str, datetime] = {}
+        self._model_cooldowns: t.Dict[str, UTCDateTime] = {}
     
     async def wait_if_needed(self, model: str) -> None:
         """
@@ -35,7 +36,7 @@ class RateLimitTracker:
         async with self._lock:
             cooldown_until = self._model_cooldowns.get(model)
             if cooldown_until:
-                wait_time = (cooldown_until - datetime.now()).total_seconds()
+                wait_time = (cooldown_until - utc_now()).total_seconds()
                 if wait_time > 0:
                     self._waiting_count += 1
                     waiting_count = self._waiting_count
@@ -72,7 +73,7 @@ class RateLimitTracker:
             seconds: Number of seconds to wait
         """
         async with self._lock:
-            cooldown_until = datetime.now() + timedelta(seconds=seconds)
+            cooldown_until = utc_now() + timedelta(seconds=seconds)
             existing = self._model_cooldowns.get(model)
             
             if not existing or cooldown_until > existing:
@@ -221,14 +222,14 @@ class LLM(t.Generic[LLMModelType]):
                 )
                 
                 assert self.openai_client is not None
-                start_time = datetime.now()
+                start_time = utc_now()
                 response: ChatCompletion = await self.openai_client.chat.completions.create(
                     model=model_name,
                     messages=t.cast(t.Any, messages),
                     *args,
                     **kwargs
                 )
-                duration = (datetime.now() - start_time).total_seconds()
+                duration = (utc_now() - start_time).total_seconds()
                 
                 # Success! Clear any existing cooldown
                 await self._shared_rate_limit_tracker.clear_cooldown(model_name)

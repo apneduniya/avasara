@@ -8,11 +8,11 @@ Answers the three key questions:
 """
 
 import logging
-import datetime
 from typing import Optional, List
 
 from shared.schemas.opportunity import OpportunitySchema
 from shared.schemas.users_profile import UserProfileSchema
+from shared.constants.timestamp import UTCDateTime, utc_now, ensure_utc
 from shared.utils.currency import CurrencyFormatter
 from shared.utils.opportunity_link import get_custom_opportunity_link
 from shared.constants import OPPORTUNITY_TYPE_LABELS, SKILL_TAGS
@@ -72,11 +72,11 @@ async def format_reward_range(opportunity: OpportunitySchema, user_currency: str
         return CurrencyFormatter.format_amount(opportunity.reward_amount, opportunity.currency)
 
 
-def get_deadline_urgency(deadline: datetime.datetime) -> Optional[str]:
+def get_deadline_urgency(deadline: UTCDateTime) -> Optional[str]:
     """Determine deadline urgency context."""
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = utc_now()
     if deadline.tzinfo is None:
-        deadline = deadline.replace(tzinfo=datetime.timezone.utc)
+        deadline = ensure_utc(deadline)
 
     time_left = deadline - now
 

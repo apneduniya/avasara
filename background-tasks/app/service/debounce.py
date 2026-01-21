@@ -3,9 +3,10 @@ Debouncing service for ranking recomputation triggers.
 """
 
 import logging
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Dict, Optional
 from infra.redis_client.client import get_redis_client
+from shared.constants.timestamp import utc_now, utc_timestamp, parse_timestamp
 
 logger = logging.getLogger(__name__)
 
@@ -69,17 +70,17 @@ class RankingDebounceService:
             
             if last_trigger is None:
                 # First trigger, allow and set debounce
-                await redis.setex(cache_key, debounce_seconds, str(datetime.utcnow().timestamp()))
+                await redis.setex(cache_key, debounce_seconds, str(utc_timestamp()))
                 return True
             
             # Check if debounce period has passed
             last_trigger_str = last_trigger.decode() if isinstance(last_trigger, bytes) else str(last_trigger)
-            last_trigger_time = datetime.fromtimestamp(float(last_trigger_str))
-            time_since_last = datetime.utcnow() - last_trigger_time
+            last_trigger_time = parse_timestamp(float(last_trigger_str))
+            time_since_last = utc_now() - last_trigger_time
             
             if time_since_last.total_seconds() >= debounce_seconds:
                 # Debounce period passed, allow and reset
-                await redis.setex(cache_key, debounce_seconds, str(datetime.utcnow().timestamp()))
+                await redis.setex(cache_key, debounce_seconds, str(utc_timestamp()))
                 return True
             else:
                 # Still in debounce period, reject
