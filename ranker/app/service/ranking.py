@@ -13,6 +13,7 @@ from shared.models.core.pageable import PageRequestSchema
 
 from app.service.ranker import OpportunityRanker
 from app.service.matcher import OpportunityMatcher
+from app.service.location_matcher import RankerLocationMatcher
 from app.repository.ranking import RankingRepository
 from app.repository.opportunity import OpportunityRepository
 from app.repository.users_profile import UsersProfileRepository
@@ -74,23 +75,43 @@ class RankingService:
                     limit=1000,  # Get large pool for ranking
                     session=session
                 )
-                
+
                 if not matched_opportunities:
                     logger.info(f"No opportunities found for user {user_id}, using fallback")
                     # Use multi-layered fallback
                     fallback_opportunities = await self._get_fallback_opportunities(
                         user_skills, limit=200, session=session
                     )
-                    ranked_tuples = [(opp.id, 0.3) for opp in fallback_opportunities if opp.id is not None]  # Lower scores for fallback
-                else:
-                    # Rank opportunities using algorithm
-                    ranked_opportunities = self.ranker.rank_opportunities(
-                        opportunities=matched_opportunities,
-                        user_skills=user_skills
+                    # Apply location filtering to fallback opportunities
+                    filtered_fallback = await self._filter_opportunities_by_location(
+                        fallback_opportunities, user_profile
                     )
-                    
-                    # Convert to (opportunity_id, score) tuples
-                    ranked_tuples = [(opp.id, getattr(opp, '_relevance_score', 0.0)) for opp in ranked_opportunities[:200] if opp.id is not None]  # Limit to top 200
+                    ranked_tuples = [(opp.id, 0.3) for opp in filtered_fallback if opp.id is not None]  # Lower scores for fallback
+                else:
+                    # Apply location filtering before ranking
+                    filtered_opportunities = await self._filter_opportunities_by_location(
+                        matched_opportunities, user_profile
+                    )
+
+                    if not filtered_opportunities:
+                        logger.info(f"No location-matched opportunities found for user {user_id}, using fallback")
+                        # Use multi-layered fallback
+                        fallback_opportunities = await self._get_fallback_opportunities(
+                            user_skills, limit=200, session=session
+                        )
+                        filtered_fallback = await self._filter_opportunities_by_location(
+                            fallback_opportunities, user_profile
+                        )
+                        ranked_tuples = [(opp.id, 0.3) for opp in filtered_fallback if opp.id is not None]  # Lower scores for fallback
+                    else:
+                        # Rank opportunities using algorithm
+                        ranked_opportunities = self.ranker.rank_opportunities(
+                            opportunities=filtered_opportunities,
+                            user_skills=user_skills
+                        )
+
+                        # Convert to (opportunity_id, score) tuples
+                        ranked_tuples = [(opp.id, getattr(opp, '_relevance_score', 0.0)) for opp in ranked_opportunities[:200] if opp.id is not None]  # Limit to top 200
             
             # Persist ranking
             await self.ranking_repo.save_user_ranking(
@@ -186,11 +207,11 @@ class RankingService:
         """Get popular opportunities based on interaction counts."""
         try:
             pageable = PageRequestSchema(page=1, size=limit, sort="interaction_count", direction="DESC")
-            
+
             opportunities, _ = await self.opportunity_repo.get_opportunities(
                 pageable, expired=False, session=session
             )
-            
+
             # Convert to schemas
             opportunity_schemas = []
             for opp in opportunities:
@@ -200,12 +221,48 @@ class RankingService:
                 except Exception as e:
                     logger.warning(f"Error converting opportunity {opp.id} to schema: {e}")
                     continue
-            
+
             return opportunity_schemas
-            
+
         except Exception as e:
             logger.error(f"Error getting popular opportunities: {e}")
             return []
+
+    async def _filter_opportunities_by_location(
+        self,
+        opportunities: List[OpportunitySchema],
+        user_profile: UserProfileSchema
+    ) -> List[OpportunitySchema]:
+        """Filter opportunities by user location, discarding those that don't match."""
+        if not opportunities:
+            return opportunities
+
+        user_city = user_profile.city or ""
+        user_country = user_profile.country or ""
+
+        # If user has no location, only allow remote opportunities
+        if not user_city and not user_country:
+            return [opp for opp in opportunities if (opp.location or "").lower().strip() == "remote"]
+
+        filtered_opportunities = []
+        for opp in opportunities:
+            try:
+                is_match = await RankerLocationMatcher.is_location_match(
+                    user_city=user_city,
+                    user_country=user_country,
+                    opp_location=opp.location or "",
+                    opp_type=opp.opportunity_type or "",
+                    is_big=opp.is_big or False
+                )
+                if is_match:
+                    filtered_opportunities.append(opp)
+            except Exception as e:
+                logger.warning(f"Error checking location match for opportunity {opp.id}: {e}")
+                # On error, discard the opportunity to be safe
+                continue
+
+        logger.info(f"Location filtering: {len(opportunities)} -> {len(filtered_opportunities)} opportunities")
+        return filtered_opportunities
     
     async def compute_ranking_for_opportunity(
         self,

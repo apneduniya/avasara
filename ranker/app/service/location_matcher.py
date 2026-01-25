@@ -104,32 +104,32 @@ class RankerLocationMatcher:
     
     @staticmethod
     async def _check_distance(
-        user_city: str, 
-        user_country: str, 
-        opp_location: str, 
+        user_city: str,
+        user_country: str,
+        opp_location: str,
         max_distance_km: float
     ) -> bool:
         """Check if opportunity is within distance threshold."""
         api_key = config.GEOAPIFY_API_KEY
         if not api_key:
-            # Fallback: if no geocoding, allow same-country opportunities
-            return True
-        
+            # Strict fallback: if no geocoding, deny distance-based filtering
+            return False
+
         # Build user location string
         user_location = f"{user_city}, {user_country}" if user_country else user_city
-        
+
         # Geocode both locations
         user_coords = await RankerLocationMatcher._geocode(user_location, api_key)
         opp_coords = await RankerLocationMatcher._geocode(opp_location, api_key)
-        
+
         if not user_coords or not opp_coords:
-            # Fallback: if geocoding fails, allow it
-            return True
-        
+            # Strict fallback: if geocoding fails, deny the opportunity
+            return False
+
         # Calculate distance
         distance_km = RankerLocationMatcher._calculate_distance(user_coords, opp_coords)
         is_reachable = distance_km <= max_distance_km
-        
+
         logger.debug(f"Ranker distance check: {distance_km:.1f}km <= {max_distance_km}km = {is_reachable}")
         return is_reachable
     

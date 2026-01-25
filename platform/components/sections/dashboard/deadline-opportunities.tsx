@@ -26,6 +26,10 @@ export default function DeadlineOpportunities() {
 
   if (opportunities.length === 0) return <></>;
 
+  opportunities.sort((a, b) => {
+    return new Date(b.deadline).getTime() - new Date(a.deadline).getTime();
+  });
+
   return (
     <>
       <div className="flex flex-col gap-5">
