@@ -9,7 +9,9 @@ import logging
 from typing import Dict, Any
 
 from app.repository.user_opportunity_interaction import UserOpportunityInteractionRepository
+from app.repository.opportunity import OpportunityRepository
 from shared.queues import ProcessFeedbackPayload
+from shared.schemas.user_opportunity_interaction import UserOpportunityInteractionSchema
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +28,7 @@ class FeedbackConsumer:
     
     def __init__(self):
         self.interaction_repo = UserOpportunityInteractionRepository()
+        self.opportunity_repo = OpportunityRepository()
     
     async def process_message(self, message: Dict[str, Any]) -> None:
         """
@@ -66,25 +69,95 @@ class FeedbackConsumer:
     
     async def _handle_view(self, payload: ProcessFeedbackPayload) -> None:
         """Track opportunity view."""
+        # Check if any interaction exists (view is weakest signal, don't overwrite)
+        existing = await self.interaction_repo.get_interaction(
+            user_id=payload.user_id,
+            opportunity_id=str(payload.opportunity_id)
+        )
+        
+        if existing:
+            logger.debug(f"View skipped (existing interaction): {payload.user_id} -> {payload.opportunity_id}")
+            return
+
+        # Track view in interaction table
         await self.interaction_repo.track_view(
             user_id=payload.user_id,
             opportunity_id=str(payload.opportunity_id)
         )
+        
+        # Increment view count on opportunity
+        await self.opportunity_repo.increment_interaction_counts(
+            opportunity_id=payload.opportunity_id,
+            field="view_count",
+            amount=1
+        )
     
     async def _handle_like(self, payload: ProcessFeedbackPayload) -> None:
         """Handle like interaction (toggle behavior)."""
-        await self.interaction_repo.save_or_update_interaction(
+        # Get existing state before toggle
+        existing = await self.interaction_repo.get_interaction(
+            user_id=payload.user_id,
+            opportunity_id=str(payload.opportunity_id)
+        )
+        existing_schema = UserOpportunityInteractionSchema.from_orm_entity(existing)
+        
+        # Perform toggle
+        result = await self.interaction_repo.toggle_interaction(
             user_id=payload.user_id,
             opportunity_id=str(payload.opportunity_id),
             interaction_type="like"
         )
-    
+        
+        # Update counts based on state change
+        if not existing:
+            # New interaction (Created as like)
+            if result:
+                await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "like_count", 1)
+        elif existing_schema.interaction_type == "like":
+            # Toggled off (Deleted like)
+            if not result:
+                await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "like_count", -1)
+        elif existing_schema.interaction_type == "dislike":
+            # Switched from dislike to like (Updated type)
+            if result:
+                # Update counts: decrement dislike, increment like
+                await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "dislike_count", -1)
+                await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "like_count", 1)
+            
     async def _handle_dislike(self, payload: ProcessFeedbackPayload) -> None:
         """Handle dislike interaction with optional reason."""
-        await self.interaction_repo.save_or_update_interaction(
+        # Get existing state
+        existing = await self.interaction_repo.get_interaction(
+            user_id=payload.user_id,
+            opportunity_id=str(payload.opportunity_id)
+        )
+        existing_schema = UserOpportunityInteractionSchema.from_orm_entity(existing)
+        
+        # Perform toggle/update
+        result = await self.interaction_repo.toggle_interaction(
             user_id=payload.user_id,
             opportunity_id=str(payload.opportunity_id),
-            interaction_type="dislike",
-            dislike_reason=payload.dislike_reason,
-            dislike_feedback_text=payload.dislike_feedback_text
+            interaction_type="dislike"
         )
+        
+        # If it was an update (not toggle off), ensure dislike details are saved
+        if result:
+            await self.interaction_repo.save_or_update_interaction(
+                user_id=payload.user_id,
+                opportunity_id=str(payload.opportunity_id),
+                interaction_type="dislike",
+                dislike_reason=payload.dislike_reason,
+                dislike_feedback_text=payload.dislike_feedback_text
+            )
+
+        # Update counts
+        if not existing:
+            if result:
+                await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "dislike_count", 1)
+        elif existing_schema.interaction_type == "dislike":
+            if not result:
+                await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "dislike_count", -1)
+        elif existing_schema.interaction_type == "like":
+            if result:
+                await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "like_count", -1)
+                await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "dislike_count", 1)

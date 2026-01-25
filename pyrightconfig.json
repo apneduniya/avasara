@@ -12,5 +12,5 @@
   "pythonVersion": "3.12",
   "typeCheckingMode": "basic",
   "reportMissingImports": true,
-  "reportMissingTypeStubs": true,
+  "reportMissingTypeStubs": true
 }

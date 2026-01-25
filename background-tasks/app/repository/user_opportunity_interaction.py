@@ -229,3 +229,20 @@ class UserOpportunityInteractionRepository:
             )
             result = await session.execute(stmt)
             return [row[0] for row in result.fetchall()]
+
+    async def get_interaction(
+        self,
+        user_id: str,
+        opportunity_id: str
+    ) -> Optional[UserOpportunityInteractionOrm]:
+        """Get interaction between user and opportunity."""
+        async with get_db_session() as session:
+            stmt = select(UserOpportunityInteractionOrm).where(
+                and_(
+                    UserOpportunityInteractionOrm.user_id == user_id,
+                    UserOpportunityInteractionOrm.opportunity_id == opportunity_id
+                )
+            )
+            result = await session.execute(stmt)
+            return result.scalar_one_or_none()
+
