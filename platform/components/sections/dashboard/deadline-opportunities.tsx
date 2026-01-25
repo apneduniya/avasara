@@ -26,8 +26,9 @@ export default function DeadlineOpportunities() {
 
   if (opportunities.length === 0) return <></>;
 
+  // Sort opportunities by deadline in ascending order (closest deadline first)
   opportunities.sort((a, b) => {
-    return new Date(b.deadline).getTime() - new Date(a.deadline).getTime();
+    return new Date(a.deadline).getTime() - new Date(b.deadline).getTime();
   });
 
   return (
