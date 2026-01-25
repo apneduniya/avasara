@@ -1,7 +1,7 @@
+from shared.models.core.pageable import PageResponseSchema
+from schema.opportunity import ForYouOpportunityResponse
 import typing as t
 from typing import cast, Literal
-import asyncio
-import time
 
 from fastapi import APIRouter, HTTPException, Query, Depends, BackgroundTasks, Request
 from fastapi_restful.cbv import cbv
@@ -28,6 +28,7 @@ from app.type_defs.base import BackendAPIResponse
 from shared.schemas.opportunity import OpportunitySchema
 from shared.schemas.dislike_request import DislikeRequestSchema
 from shared.utils.opportunity_link import get_custom_opportunity_link
+from app.schema.opportunity import ForYouOpportunityResponse, PublicOpportunityResponse
 
 
 opportunity_router = APIRouter()
@@ -42,7 +43,7 @@ class OpportunityController:
         self.interaction_service = UserInteractionService()
         self.queue_publisher = QueuePublisher()
 
-    @opportunity_router.get("/", response_model=BackendAPIResponse[PageResponseSchema[OpportunitySchema]])
+    @opportunity_router.get("/", response_model=BackendAPIResponse[PageResponseSchema[PublicOpportunityResponse]])
     @public_rate_limit(requests=30, period=60)
     @cached(key_prefix="opportunities")
     async def get_opportunities(
@@ -88,16 +89,39 @@ class OpportunityController:
             if config.METRICS_ENABLED:
                 track_opportunities_fetched("/opportunities", bool(deadline or expired or type))
 
+            data_schema: list[PublicOpportunityResponse] = []
+            for opp in data.data:
+                # Calculate the custom view link
+                view_link = get_custom_opportunity_link(
+                    opportunity_id=cast(int, opp.id),
+                    title=cast(str, opp.title),
+                    slug=cast(str, opp.slug) or ""
+                )
+
+                # Create a dictionary and add view_link before validation
+                opp_data = opp.model_dump()
+                opp_data["view_link"] = view_link
+
+                # Validate as PublicOpportunityResponse
+                opp_schema = PublicOpportunityResponse.model_validate(opp_data)
+                data_schema.append(opp_schema)
+
             return BackendAPIResponse(
                 success=True,
                 message="Opportunities fetched successfully",
-                data=data
+                data=PageResponseSchema[PublicOpportunityResponse](
+                    data=data_schema,
+                    total_count=data.total_count,
+                    page_size=data.page_size,
+                    total_pages=data.total_pages
+                )
             )
         except Exception as e:
             logger.error(f"Error in get_opportunities: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail="Internal server error")
 
-    @opportunity_router.get("/for-you", response_model=BackendAPIResponse[PageResponseSchema[OpportunitySchema]])
+    @opportunity_router.get("/for-you", response_model=BackendAPIResponse[PageResponseSchema[ForYouOpportunityResponse]])
+    @cached(ttl=config.REDIS_FOR_YOU_TTL, key_prefix="opportunities:for-you")
     @authenticated_rate_limit(requests=60, period=60)  # Personalized feed - can be accessed frequently
     async def get_opportunities_for_you(
         self,
@@ -156,47 +180,43 @@ class OpportunityController:
             if config.METRICS_ENABLED:
                 has_filters = bool(deadline or expired or type)
                 track_opportunities_fetched("/opportunities/for-you", has_filters)
+
+            data_schema: list[ForYouOpportunityResponse] = []
+            for opp in data.data:
+                # Calculate the custom view link
+                view_link = get_custom_opportunity_link(
+                    opportunity_id=cast(int, opp.id),
+                    title=cast(str, opp.title),
+                    slug=cast(str, opp.slug) or ""
+                )
+                
+                # Create a dictionary with all fields and add view_link
+                opp_data = opp.model_dump()
+                opp_data["view_link"] = view_link
+                
+                # Now validate the complete dictionary
+                opp_schema = ForYouOpportunityResponse.model_validate(opp_data)
+                data_schema.append(opp_schema)
             
-            return BackendAPIResponse[PageResponseSchema[OpportunitySchema]](
+            return BackendAPIResponse[PageResponseSchema[ForYouOpportunityResponse]](
                 success=True,
                 message="Personalized opportunities fetched successfully",
-                data=data
+                data=PageResponseSchema[ForYouOpportunityResponse](
+                    data=data_schema,
+                    total_count=data.total_count,
+                    page_size=data.page_size,
+                    total_pages=data.total_pages
+                )
             )
-            
+        
+        
         except Exception as e:
             logger.error(f"Unexpected error in /for-you endpoint for user {authenticated_user_id}: {e}", exc_info=True)
             raise HTTPException(
                 status_code=500,
                 detail=f"Error fetching personalized opportunities: {e}"
             )
-    
-    async def _get_user_preferred_currency(
-        self, 
-        user_id: str | None = None,
-        currency_param: str | None = None,
-        session: AsyncSession | None = None
-    ) -> str:
-        """
-        Get user's preferred currency with fallback logic.
-        ...
-        """
-        # Priority 1: Explicit currency parameter
-        if currency_param:
-            return currency_param.lower().strip()
-        
-        # Priority 2: User's profile preference
-        if user_id:
-            try:
-                profile = await self.users_profile_service.get_user_profile(user_id, session=session)
-                preferred = profile.preferred_currency
-                if preferred:
-                    return preferred.lower().strip()
-            except Exception as e:
-                logger.debug(f"Could not fetch user profile for currency preference: {e}")
-        
-        # Priority 3: Default to USD
-        return "usd"
-    
+
     @opportunity_router.post("/{opportunity_id}/like", response_model=BackendAPIResponse, status_code=201)
     @authenticated_rate_limit(requests=100, period=60)  # Likes can happen frequently
     async def like_opportunity(
@@ -388,26 +408,21 @@ class OpportunityController:
         Supports /opportunities/{slug} URLs. Falls back to ID lookup if slug not found.
         """
         try:
-            # Try to find by slug first
-            opportunity = await self.opportunity_service.get(slug_or_id, session=db)
-            
-            if not opportunity:
-                raise HTTPException(status_code=404, detail="Opportunity not found")
-            
-            # Get user's preferred currency
-            preferred_currency = await self._get_user_preferred_currency(user_id=authenticated_user_id, session=db)
-            
-            # Apply currency conversion and formatting
-            formatted_list = await self.opportunity_service._convert_and_format_opportunities(
-                [opportunity], 
-                preferred_currency
+            # Get opportunity by slug or ID
+            opportunity = await self.opportunity_service.get(
+                slug_or_id, 
+                user_id=authenticated_user_id, 
+                session=db
             )
-            schema = formatted_list[0]
+
+            if not opportunity:
+                logger.warning(f"Opportunity not found for slug_or_id: {slug_or_id}")
+                raise HTTPException(status_code=404, detail="Opportunity not found")
             
             return BackendAPIResponse(
                 success=True,
                 message="Opportunity fetched successfully",
-                data=schema
+                data=opportunity
             )
         except HTTPException:
             raise
@@ -435,6 +450,7 @@ class OpportunityController:
         try:
             opportunity = await self.opportunity_service.get(slug_or_id, session=db)
             if not opportunity:
+                logger.warning(f"Opportunity not found for click tracking, slug_or_id: {slug_or_id}")
                 raise HTTPException(status_code=404, detail="Opportunity not found")
 
             # Track view in database for ranking boost using shared session
@@ -478,13 +494,14 @@ class OpportunityController:
     ):
         """
         Track that a user viewed an opportunity (for ranking boost).
-        
+
         This endpoint stores the view in the database so the ranker can boost
         opportunities the user has viewed before.
         """
         try:
             opportunity = await self.opportunity_service.get(slug_or_id, session=db)
             if not opportunity:
+                logger.warning(f"Opportunity not found for view tracking, slug_or_id: {slug_or_id}")
                 raise HTTPException(status_code=404, detail="Opportunity not found")
             
             # Track view in database using shared session

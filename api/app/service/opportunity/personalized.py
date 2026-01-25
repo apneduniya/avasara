@@ -11,6 +11,8 @@ from app.service.opportunity.ranking_read import RankingReadService
 from app.service.opportunity.filter.deadline import get_deadline_range
 from app.service.opportunity.filter.type import get_opportunity_types_for_category
 from app.service.core.queue_publisher import QueuePublisher
+from app.service.opportunity.data import OpportunityService
+from app.service.users.profile import UsersProfileService, UserProfileNotFoundError
 from infra.config import config
 from shared.constants.timestamp import utc_now
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,6 +27,8 @@ class PersonalizedOpportunityService:
     def __init__(self):
         self.ranking_service = RankingReadService()
         self.queue_publisher = QueuePublisher()
+        self.opportunity_service = OpportunityService()
+        self.users_profile_service = UsersProfileService()
     
     async def get_for_user(
         self,
@@ -38,15 +42,15 @@ class PersonalizedOpportunityService:
     ) -> PageResponseSchema[OpportunitySchema]:
         """
         Get personalized opportunities for a user.
-        
+
         Args:
             user_id: User ID
             pageable: Pagination parameters
             deadline: Deadline filter ('day', 'week', 'month', 'year')
             expired: Show expired opportunities
-            type_category: Opportunity type filter
+            type_category: Opportunity type filter  
             session: Database session
-            
+
         Returns:
             Paginated personalized opportunities
         """
@@ -70,15 +74,31 @@ class PersonalizedOpportunityService:
                 return self._empty_response(pageable)
             
             logger.info(f"Retrieved {len(ranked_opportunities)} ranked opportunities for user {user_id}")
-            
+
             # Apply filters
             filtered_opportunities = self._apply_filters(
                 ranked_opportunities, deadline, expired, type_category
             )
+
+            # Optimized: Apply pagination BEFORE expensive currency conversion
+            page_response = self._paginate_opportunities(filtered_opportunities, pageable)
+
+            # Get user's preferred currency and convert opportunity rewards
+            user_profile = await self.users_profile_service.get_user_profile(user_id, session=session)
+            effective_currency = await self.opportunity_service._get_effective_currency(
+                user_id, user_profile.preferred_currency, session
+            )
+
+            # Convert only the items on the current page
+            page_response.data = await self.opportunity_service._convert_and_format_opportunities(
+                page_response.data, effective_currency
+            )
+
+            return page_response
             
-            # Apply pagination
-            return self._paginate_opportunities(filtered_opportunities, pageable)
-            
+        except UserProfileNotFoundError:
+            raise
+
         except Exception as e:
             logger.error(f"Error getting personalized opportunities for user {user_id}: {e}", exc_info=True)
             raise

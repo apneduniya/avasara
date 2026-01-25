@@ -118,7 +118,7 @@ class Config(BaseSettings):
     # Redis Configuration (Upstash)
     REDIS_URL: str = ""  # Upstash connection string: redis://default:{password}@{host}:{port}
     REDIS_DEFAULT_TTL: int = 60 * 10  # 10 minutes
-    REDIS_DEFAULT_VERSION: str = "v4"
+    REDIS_DEFAULT_VERSION: str = "v1"
     
     # Cache-specific TTLs (optional overrides)
     REDIS_FOR_YOU_TTL: int = 60 * 15  # 15 mins - balanced freshness and performance

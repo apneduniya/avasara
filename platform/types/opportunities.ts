@@ -2,8 +2,6 @@ import { IPlatformLogo, IPaginationParams } from "@/types/common";
 
 export interface IOpportunity {
   id: number;
-  created_at: string;
-  updated_at: string;
   title: string;
   description: string;
   company_name: string;
@@ -23,12 +21,8 @@ export interface IOpportunity {
     | "other";
   location: string;
   reward_amount: number;
-  currency: string;
   formatted_reward_amount: number;
-  know_more_link: string;
-  platform_id: string;
-  exclusive: boolean;
-  active: boolean;
+  view_link: string;
   is_verified: boolean;
   is_featured: boolean;
   platform_logo: IPlatformLogo;
@@ -46,6 +40,7 @@ export type OpportunityTypeFilter =
 
 export interface OpportunitiesForYouParams extends IPaginationParams {
   deadline?: OpportunityDeadlineFilter;
+  type?: OpportunityTypeFilter;
 }
 
 export interface OpportunitiesParams extends IPaginationParams {

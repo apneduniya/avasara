@@ -543,6 +543,8 @@ export class OpportunitiesService {
               direction: params.direction || "DESC",
               // Optional deadline filter: "day" | "week" | "month" | "year"
               ...(params.deadline ? { deadline: params.deadline } : {}),
+              // Optional type filter: "bounties" | "projects" | "grants" | "events"
+              ...(params.type ? { type: params.type } : {}),
             },
           },
           signal,

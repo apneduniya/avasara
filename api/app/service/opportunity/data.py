@@ -38,57 +38,47 @@ class OpportunityService:
     async def get(
         self,
         slug_or_id: str | int,
+        user_id: str | None = None,
         session: AsyncSession | None = None
     ) -> OpportunitySchema | None:
-        """
-        Get an opportunity by slug or ID.
-
-        Tries to find by slug first, then falls back to lookup by ID (for backward compatibility).
-        Returns None if not found.
-        """
-        opportunity = await self.opportunity_repository.get_by_slug(str(slug_or_id), session=session)
-        if not opportunity:
-            try:
-                opportunity = await self.opportunity_repository.get_by_id(int(slug_or_id), session=session)
-            except (ValueError, TypeError):
-                opportunity = None
-        if opportunity:
-            return self._orm_to_schema(opportunity)
-        return None
-
-    async def save(self, opportunity: OpportunitySchema):
-        """Save an opportunity to the database."""
-        logger.info(f"Saving opportunity '{opportunity.title}' from platform: {opportunity.platform_name}")
+        """Get an opportunity by slug or ID with efficient lookups."""
+        opportunity_orm = None
+        slug_str = str(slug_or_id)
         
-        try:
-            # Generate slug if not provided
-            if not opportunity.slug:
-                opportunity.slug = generate_slug(opportunity.title)
+        # Fast-path: ID lookup
+        if slug_str.isnumeric():
+            opportunity_orm = await self.opportunity_repository.get_by_id(int(slug_or_id), session=session)
+
+        # Path 2: Exact slug
+        if not opportunity_orm:
+            opportunity_orm = await self.opportunity_repository.get_by_slug(slug_str, session=session)
             
-            # Save to repository
-            saved_opportunity = await self.opportunity_repository.save(OpportunitySchema.to_orm(opportunity))
-            logger.info(f"Successfully saved opportunity with ID: {saved_opportunity.id}")
-            return saved_opportunity
-            
-        except Exception as e:
-            logger.error(f"Error saving opportunity '{opportunity.title}': {e}", exc_info=True)
-            raise
+        # Path 3: Intelligent title fallback
+        if not opportunity_orm:
+            opportunity_orm = await self.opportunity_repository.get_by_generated_slug(slug_str, session=session)
 
-    async def save_multiple(self, opportunities: List[OpportunitySchema]):
-        """Save multiple opportunities to the database."""
-        logger.info(f"Saving {len(opportunities)} opportunities")
+        if not opportunity_orm:
+            return None
+
+        # Data processing
+        schema = self._orm_to_schema(opportunity_orm)
+        effective_currency = await self._get_effective_currency(user_id, None, session) if user_id else "usd"
         
-        saved_opportunities = []
-        for opportunity in opportunities:
-            try:
-                saved = await self.save(opportunity)
-                saved_opportunities.append(saved)
-            except Exception as e:
-                logger.warning(f"Failed to save opportunity '{opportunity.title}': {e}")
-                continue
-        
-        logger.info(f"Successfully saved {len(saved_opportunities)}/{len(opportunities)} opportunities")
-        return saved_opportunities
+        formatted = await self._convert_and_format_opportunities([schema], effective_currency)
+        return formatted[0]
+
+    async def get_multiple(
+        self,
+        ids: List[int],
+        session: AsyncSession | None = None
+    ) -> List[OpportunitySchema]:
+        """Fetch multiple opportunities by their IDs and convert to schemas."""
+        if not ids:
+            return []
+            
+        opportunities = await self.opportunity_repository.get_by_ids(ids, session=session)
+        return [self._orm_to_schema(opp) for opp in opportunities]
+
 
     async def get_paged_opportunities(
         self,

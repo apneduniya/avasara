@@ -76,37 +76,57 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
             s = session or await stack.enter_async_context(get_db_session())
             return (await s.execute(stmt)).scalar_one_or_none()
     
-    async def get_by_generated_slug(self, requested_slug: str, limit: int = 200, session: AsyncSession | None = None) -> OpportunityOrm | None:
-        """Find an opportunity by matching generated slug from title."""
-        logger.info(f"Fallback: Searching for opportunity by generated slug: {requested_slug}")
+    async def get_by_generated_slug(self, requested_slug: str, session: AsyncSession | None = None) -> OpportunityOrm | None:
+        """
+        Find an opportunity by matching generated slug from title.
+        Uses a two-step approach for efficiency:
+        1. Fast SQL search for potential matches based on title prefix
+        2. Precise matching using generate_slug logic
+        """
         if not requested_slug or not requested_slug.strip():
             return None
         
+        # Extract first few words from slug to narrow down search in SQL
+        # e.g. "solana-audit-subsidy" from "solana-audit-subsidy-program-..."
+        slug_parts = requested_slug.split('-')
+        prefix = slug_parts[0] if slug_parts else requested_slug
+        if len(slug_parts) > 2:
+            prefix = "-".join(slug_parts[:3])
+        
+        # Replace hyphens with spaces for title search
+        search_term = prefix.replace('-', ' ')
+        
         async with AsyncExitStack() as stack:
             s = session or await stack.enter_async_context(get_db_session())
-            # Try matching by generating slug from title for opportunities without slugs
-            stmt = select(OpportunityOrm).where(or_(OpportunityOrm.slug.is_(None), OpportunityOrm.slug == "")).limit(limit)
+            
+            # Search for opportunities with titles starting with our prefix
+            # This is MUCH faster than fetching all opportunities
+            stmt = select(OpportunityOrm).where(OpportunityOrm.title.ilike(f"%{search_term}%")).limit(100)
             opportunities = list((await s.execute(stmt)).scalars().all())
             
             for opportunity in opportunities:
                 if generate_slug(cast(str, opportunity.title)) == requested_slug:
+                    # Found a match! Save the slug for next time to make lookups instant
                     if opportunity.slug is None:
                         setattr(opportunity, 'slug', requested_slug)
                         s.add(opportunity)
-                        await s.flush()
+                        try:
+                            await s.flush()
+                        except Exception:
+                            pass # Ignore unique constraint or other flush errors
                     return opportunity
             
-            # Check all opportunities as second fallback
-            stmt = select(OpportunityOrm).limit(limit)
-            all_opportunities = list((await s.execute(stmt)).scalars().all())
-            for opportunity in all_opportunities:
-                if generate_slug(cast(str, opportunity.title)) == requested_slug:
-                    if opportunity.slug is not None and cast(str, opportunity.slug) != requested_slug:
-                        setattr(opportunity, 'slug', requested_slug)
-                        s.add(opportunity)
-                        await s.flush()
-                    return opportunity
             return None
+
+    async def get_by_ids(self, ids: List[int], session: AsyncSession | None = None) -> List[OpportunityOrm]:
+        """Fetch multiple opportunities by their IDs in a single query."""
+        if not ids:
+            return []
+        
+        stmt = select(OpportunityOrm).where(OpportunityOrm.id.in_(ids))
+        async with AsyncExitStack() as stack:
+            s = session or await stack.enter_async_context(get_db_session())
+            return list((await s.execute(stmt)).scalars().all())
 
     async def get_opportunities_by_skills(
         self,
@@ -176,36 +196,37 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
         type_category: str | None = None,
         session: AsyncSession | None = None
     ) -> Tuple[List[OpportunityOrm], int]:
-        """Retrieve a paginated list of opportunities with optional filters."""
+        """Retrieve a paginated list of opportunities with filters."""
         async with AsyncExitStack() as stack:
             s = session or await stack.enter_async_context(get_db_session())
+            
+            # Build conditions
             conditions = []
             now = utc_now()
+            
             if expired:
                 conditions.append(OpportunityOrm.deadline < now)
             else:
                 conditions.append(OpportunityOrm.deadline >= now)
-                deadline_range = get_deadline_range(deadline_keyword)
-                if deadline_range:
-                    _, end = deadline_range
-                    conditions.append(OpportunityOrm.deadline <= end)
+                if range_dt := get_deadline_range(deadline_keyword):
+                    conditions.append(OpportunityOrm.deadline <= range_dt[1])
 
-            opportunity_types = get_opportunity_types_for_category(type_category)
-            if opportunity_types:
-                conditions.append(OpportunityOrm.opportunity_type.in_(opportunity_types))
+            if types := get_opportunity_types_for_category(type_category):
+                conditions.append(OpportunityOrm.opportunity_type.in_(types))
 
-            count_query = select(func.count()).select_from(OpportunityOrm)
-            if conditions:
-                count_query = count_query.where(and_(*conditions))
-            total_count = (await s.execute(count_query)).scalar() or 0
+            # Count query
+            count_stmt = select(func.count()).select_from(OpportunityOrm)
+            if conditions: count_stmt = count_stmt.where(and_(*conditions))
+            total_count = (await s.execute(count_stmt)).scalar() or 0
 
+            # Data query
             opportunities = []
             if total_count > 0:
-                sort_column = getattr(OpportunityOrm, pageable.sort or 'created_at')
-                query = select(OpportunityOrm).order_by(pageable.sql_sort(sort_column)).limit(pageable.size).offset(pageable.offset)
-                if conditions:
-                    query = query.where(and_(*conditions))
-                opportunities = list((await s.execute(query)).scalars().all())
+                sort_col = getattr(OpportunityOrm, pageable.sort or 'created_at')
+                stmt = select(OpportunityOrm).order_by(pageable.sql_sort(sort_col)).limit(pageable.size).offset(pageable.offset)
+                if conditions: stmt = stmt.where(and_(*conditions))
+                opportunities = list((await s.execute(stmt)).scalars().all())
+                
             return opportunities, total_count
 
     async def get_opportunities_by_skills_and_deadline(

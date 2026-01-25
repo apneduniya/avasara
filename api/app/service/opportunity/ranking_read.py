@@ -56,20 +56,24 @@ class RankingReadService:
                 logger.debug(f"No ranked opportunities found for user {user_id}")
                 return []
             
-            # Fetch each opportunity using the service in the ranking order
+            # Optimized: Fetch all opportunities in bulk
+            opportunity_ids = [cast(int, r.opportunity_id) for r in rankings]
+            opportunities = await self.opportunity_service.get_multiple(opportunity_ids, session=session)
+            
+            # Create a lookup map for quick access while maintaining order
+            opp_map = {opp.id: opp for opp in opportunities}
+            
             ordered_opportunities = []
             for ranking in rankings:
                 opp_id = cast(int, ranking.opportunity_id)
-                try:
-                    opp_schema = await self.opportunity_service.get(opp_id, session=session)
-                    if opp_schema:
-                        setattr(opp_schema, "_ranking_score", cast(float, ranking.score))
-                        ordered_opportunities.append(opp_schema)
-                    else:
-                        logger.warning(f"Opportunity {opp_id} not found in service")
-                except Exception as e:
-                    logger.warning(f"Error fetching opportunity {opp_id} using service: {e}")
-                    continue
+                opp_schema = opp_map.get(opp_id)
+                
+                if opp_schema:
+                    # Apply the ranking score to the schema (used for debugging/tracking)
+                    setattr(opp_schema, "_ranking_score", cast(float, ranking.score))
+                    ordered_opportunities.append(opp_schema)
+                else:
+                    logger.warning(f"Opportunity {opp_id} in rankings not found in database")
 
             logger.info(f"Retrieved {len(ordered_opportunities)} ranked opportunities for user {user_id}")
             return ordered_opportunities
