@@ -318,7 +318,9 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
 
       if (response.success) {
         const newInteraction = response.data?.interaction || null;
-        setCurrentInteraction(newInteraction as "like" | "dislike" | null);
+        setCurrentInteraction((prev) =>
+          prev === newInteraction ? null : (newInteraction as "like" | "dislike" | null)
+        );
 
         // Track in PostHog for analytics
         if (newInteraction === "like") {
@@ -404,7 +406,9 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
 
       if (response.success) {
         const newInteraction = response.data?.interaction || null;
-        setCurrentInteraction(newInteraction as "like" | "dislike" | null);
+        setCurrentInteraction((prev) =>
+          prev === newInteraction ? null : (newInteraction as "like" | "dislike" | null)
+        );
 
         // Track in PostHog for analytics
         if (newInteraction === "dislike") {

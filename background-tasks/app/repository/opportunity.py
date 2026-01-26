@@ -34,13 +34,14 @@ class OpportunityRepository:
         async with get_db_session() as session:
             try:
                 # Update both the specific field and the total interaction_count
+                # Use func.greatest to ensure counts never drop below zero
                 stmt = (
                     update(OpportunityOrm)
                     .where(OpportunityOrm.id == opportunity_id)
                     .values(
                         {
-                            field: getattr(OpportunityOrm, field) + amount,
-                            "interaction_count": OpportunityOrm.interaction_count + amount
+                            field: func.greatest(0, getattr(OpportunityOrm, field) + amount),
+                            "interaction_count": func.greatest(0, OpportunityOrm.interaction_count + amount)
                         }
                     )
                 )

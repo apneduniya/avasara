@@ -101,8 +101,11 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
         dislike_reason: str | None = None,
         dislike_feedback_text: str | None = None,
         session: AsyncSession | None = None
-    ) -> UserOpportunityInteractionOrm | None:
-        """Toggle interaction: if it exists with same type delete; else create/update."""
+    ) -> tuple[UserOpportunityInteractionOrm | None, str | None]:
+        """
+        Toggle interaction: if it exists with same type delete; else create/update.
+        Returns (new_interaction, previous_interaction_type).
+        """
         async with AsyncExitStack() as stack:
             s = session or await stack.enter_async_context(get_db_session())
             return await self._toggle_interaction_internal(
@@ -118,7 +121,7 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
         interaction_type: str,
         dislike_reason: str | None = None,
         dislike_feedback_text: str | None = None
-    ) -> UserOpportunityInteractionOrm | None:
+    ) -> tuple[UserOpportunityInteractionOrm | None, str | None]:
         stmt = select(UserOpportunityInteractionOrm).where(
             and_(
                 UserOpportunityInteractionOrm.user_id == user_id,
@@ -128,17 +131,18 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
         
         result = await session.execute(stmt)
         existing = result.scalar_one_or_none()
+        previous_type = cast(str | None, existing.interaction_type) if existing else None
         
         if existing and cast(str | None, existing.interaction_type) == interaction_type:
             await session.delete(existing)
             await session.flush()
-            return None
+            return None, previous_type
         elif existing:
             setattr(existing, 'interaction_type', interaction_type)
             setattr(existing, 'dislike_reason', dislike_reason)
             setattr(existing, 'dislike_feedback_text', dislike_feedback_text)
             await session.flush()
-            return existing
+            return existing, previous_type
         else:
             interaction = UserOpportunityInteractionOrm(
                 user_id=user_id,
@@ -149,7 +153,7 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
             )
             session.add(interaction)
             await session.flush()
-            return interaction
+            return interaction, None
     
     async def get_user_dislikes(
         self,

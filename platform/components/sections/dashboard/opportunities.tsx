@@ -121,7 +121,7 @@ export default function DashboardOpportunities({
             )}
           </div>
         )}
-        {!error && !isOpportunitiesLoading && opportunities.length === 0 && (
+        {!error && !isAuthLoading && !isOpportunitiesLoading && opportunities.length === 0 && (
           <div className="flex-1 flex items-center justify-center">
             <MicroCopy text="No opportunities found" />
           </div>

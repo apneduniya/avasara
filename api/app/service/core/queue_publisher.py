@@ -64,6 +64,7 @@ class QueuePublisher:
         user_id: str,
         opportunity_id: int,
         interaction_type: str,
+        previous_interaction_type: Optional[str] = None,
         dislike_reason: Optional[str] = None,
         dislike_feedback_text: Optional[str] = None,
         skip_persistence: bool = False,
@@ -78,6 +79,7 @@ class QueuePublisher:
             user_id: User ID
             opportunity_id: Opportunity ID
             interaction_type: 'like' or 'dislike'
+            previous_interaction_type: What the interaction was before this action
             dislike_reason: Optional dislike reason
             dislike_feedback_text: Optional text feedback
             skip_persistence: If true, consumer skips DB update (persistence handled by API)
@@ -86,6 +88,7 @@ class QueuePublisher:
             user_id=user_id,
             opportunity_id=opportunity_id,
             interaction_type=interaction_type,
+            previous_interaction_type=previous_interaction_type,
             dislike_reason=dislike_reason,
             dislike_feedback_text=dislike_feedback_text,
             skip_persistence=skip_persistence,

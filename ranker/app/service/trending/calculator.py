@@ -51,10 +51,10 @@ class TrendingCalculator:
     
     def _calculate_engagement_score(self, opportunity) -> float:
         """Calculate engagement score from user interactions."""
-        likes = getattr(opportunity, 'like_count', 0) or 0
-        views = getattr(opportunity, 'view_count', 0) or 0
-        dislikes = getattr(opportunity, 'dislike_count', 0) or 0
-        total_interactions = getattr(opportunity, 'interaction_count', 0) or 0
+        likes = max(0, getattr(opportunity, 'like_count', 0) or 0)
+        views = max(0, getattr(opportunity, 'view_count', 0) or 0)
+        dislikes = max(0, getattr(opportunity, 'dislike_count', 0) or 0)
+        total_interactions = max(0, getattr(opportunity, 'interaction_count', 0) or 0)
         
         if total_interactions == 0:
             return 0.1  # Base score for new opportunities

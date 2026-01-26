@@ -71,9 +71,10 @@ class ProcessFeedbackPayload(BaseModel):
     user_id: str
     opportunity_id: int
     interaction_type: str  # 'like' or 'dislike'
+    previous_interaction_type: Optional[str] = None
     dislike_reason: Optional[str] = None
     dislike_feedback_text: Optional[str] = None
-    skip_persistence: bool = False
+    skip_persistence: bool = False # If True, only update counts, not persistence
     timestamp: UTCDateTime = Field(default_factory=default_utc_factory)
 
 
