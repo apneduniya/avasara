@@ -73,6 +73,7 @@ class ProcessFeedbackPayload(BaseModel):
     interaction_type: str  # 'like' or 'dislike'
     dislike_reason: Optional[str] = None
     dislike_feedback_text: Optional[str] = None
+    skip_persistence: bool = False
     timestamp: UTCDateTime = Field(default_factory=default_utc_factory)
 
 

@@ -27,16 +27,30 @@ class UserInteractionService:
         opportunity_id: str,
         background_tasks: BackgroundTasks,
         session: AsyncSession | None = None
-    ) -> None:
+    ) -> str | None:
         """Handle user liking an opportunity using toggle logic."""
         try:
+            # Synchronously toggle interaction in DB
+            result = await self.interaction_repository.toggle_interaction(
+                user_id=user_id,
+                opportunity_id=opportunity_id,
+                interaction_type="like",
+                session=session
+            )
+            
+            # Get new interaction type
+            new_interaction = cast(str | None, result.interaction_type) if result else None
+            
             # Trigger background recompute for feedback
             background_tasks.add_task(
                 self.queue_publisher.publish_feedback_job,
                 user_id=user_id,
                 opportunity_id=int(opportunity_id),
-                interaction_type="like"
+                interaction_type="like",
+                skip_persistence=True # Tell consumer not to toggle again
             )
+            
+            return new_interaction
         except Exception as e:
             logger.error(f"Error handling like for user {user_id}, opportunity {opportunity_id}: {e}")
             raise
@@ -48,9 +62,21 @@ class UserInteractionService:
         dislike_data: DislikeRequestSchema,
         background_tasks: BackgroundTasks,
         session: AsyncSession | None = None
-    ) -> None:
+    ) -> str | None:
         """Handle user disliking an opportunity using toggle logic."""
         try:
+            # Synchronously toggle interaction in DB
+            result = await self.interaction_repository.toggle_interaction(
+                user_id=user_id,
+                opportunity_id=opportunity_id,
+                interaction_type="dislike",
+                dislike_reason=dislike_data.dislike_reason,
+                dislike_feedback_text=dislike_data.dislike_feedback_text,
+                session=session
+            )
+            
+            # Get new interaction type
+            new_interaction = cast(str | None, result.interaction_type) if result else None
             
             # Trigger background recompute for feedback
             background_tasks.add_task(
@@ -60,7 +86,10 @@ class UserInteractionService:
                 interaction_type="dislike",
                 dislike_reason=dislike_data.dislike_reason,
                 dislike_feedback_text=dislike_data.dislike_feedback_text,
+                skip_persistence=True # Tell consumer not to toggle again
             )
+            
+            return new_interaction
         except Exception as e:
             logger.error(f"Error handling dislike for user {user_id}, opportunity {opportunity_id}: {e}")
             raise

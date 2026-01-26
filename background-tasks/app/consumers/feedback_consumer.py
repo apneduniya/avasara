@@ -47,16 +47,24 @@ class FeedbackConsumer:
                 f"type={payload.interaction_type}"
             )
             
-            # Persist interaction to database
-            if payload.interaction_type == "view":
-                await self._handle_view(payload)
-            elif payload.interaction_type == "like":
-                await self._handle_like(payload)
-            elif payload.interaction_type == "dislike":
-                await self._handle_dislike(payload)
+            # Persist interaction to database if not skipped
+            if not payload.skip_persistence:
+                if payload.interaction_type == "view":
+                    await self._handle_view(payload)
+                elif payload.interaction_type == "like":
+                    await self._handle_like(payload)
+                elif payload.interaction_type == "dislike":
+                    await self._handle_dislike(payload)
+                else:
+                    logger.warning(f"Unknown interaction type: {payload.interaction_type}")
+                    return
             else:
-                logger.warning(f"Unknown interaction type: {payload.interaction_type}")
-                return
+                # Still update counts even if persistence is skipped
+                logger.info(f"Persistence skipped for {payload.interaction_type}, updating counts only")
+                if payload.interaction_type == "like":
+                    await self._handle_like_counts_only(payload)
+                elif payload.interaction_type == "dislike":
+                    await self._handle_dislike_counts_only(payload)
             
             logger.info(
                 f"✅ Feedback persisted: user={payload.user_id}, "
@@ -99,7 +107,8 @@ class FeedbackConsumer:
             user_id=payload.user_id,
             opportunity_id=str(payload.opportunity_id)
         )
-        existing_schema = UserOpportunityInteractionSchema.from_orm_entity(existing)
+        if existing:
+            existing_schema = UserOpportunityInteractionSchema.from_orm_entity(existing)
         
         # Perform toggle
         result = await self.interaction_repo.toggle_interaction(
@@ -113,11 +122,11 @@ class FeedbackConsumer:
             # New interaction (Created as like)
             if result:
                 await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "like_count", 1)
-        elif existing_schema.interaction_type == "like":
+        elif existing and existing_schema.interaction_type == "like":
             # Toggled off (Deleted like)
             if not result:
                 await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "like_count", -1)
-        elif existing_schema.interaction_type == "dislike":
+        elif existing and existing_schema.interaction_type == "dislike":
             # Switched from dislike to like (Updated type)
             if result:
                 # Update counts: decrement dislike, increment like
@@ -131,7 +140,8 @@ class FeedbackConsumer:
             user_id=payload.user_id,
             opportunity_id=str(payload.opportunity_id)
         )
-        existing_schema = UserOpportunityInteractionSchema.from_orm_entity(existing)
+        if existing:
+            existing_schema = UserOpportunityInteractionSchema.from_orm_entity(existing)
         
         # Perform toggle/update
         result = await self.interaction_repo.toggle_interaction(
@@ -154,10 +164,51 @@ class FeedbackConsumer:
         if not existing:
             if result:
                 await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "dislike_count", 1)
-        elif existing_schema.interaction_type == "dislike":
+        elif existing and existing_schema.interaction_type == "dislike":
             if not result:
                 await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "dislike_count", -1)
-        elif existing_schema.interaction_type == "like":
+        elif existing and existing_schema.interaction_type == "like":
             if result:
                 await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "like_count", -1)
                 await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "dislike_count", 1)
+
+    async def _handle_like_counts_only(self, payload: ProcessFeedbackPayload) -> None:
+        """Update counts for like interaction based on current state (persistence skipped)."""
+        existing = await self.interaction_repo.get_interaction(
+            user_id=payload.user_id,
+            opportunity_id=str(payload.opportunity_id)
+        )
+        if existing:
+            existing_schema = UserOpportunityInteractionSchema.from_orm_entity(existing)
+
+        if not existing:
+            # Toggled ON (New like)
+            await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "like_count", 1)
+        elif existing and existing_schema.interaction_type == "like":
+            # Toggled OFF (Deleted like)
+            await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "like_count", -1)
+        elif existing and existing_schema.interaction_type == "dislike":
+            # Switched from dislike to like
+            await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "dislike_count", -1)
+            await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "like_count", 1)
+
+    async def _handle_dislike_counts_only(self, payload: ProcessFeedbackPayload) -> None:
+        """Update counts for dislike interaction based on current state (persistence skipped)."""
+        existing = await self.interaction_repo.get_interaction(
+            user_id=payload.user_id,
+            opportunity_id=str(payload.opportunity_id)
+        )
+        if existing:
+            existing_schema = UserOpportunityInteractionSchema.from_orm_entity(existing)
+
+        if not existing:
+            # Toggled ON (New dislike)
+            await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "dislike_count", 1)
+        elif existing and existing_schema.interaction_type == "dislike":
+            # Toggled OFF (Deleted dislike)
+            await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "dislike_count", -1)
+        elif existing and existing_schema.interaction_type == "like":
+            # Switched from like to dislike
+            await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "like_count", -1)
+            await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "dislike_count", 1)
+

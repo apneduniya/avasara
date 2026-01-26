@@ -238,7 +238,7 @@ class OpportunityController:
         
         try:
             # Use service layer for domain logic
-            await self.interaction_service.like_opportunity(
+            new_interaction = await self.interaction_service.like_opportunity(
                 user_id=authenticated_user_id,
                 opportunity_id=opportunity_id,
                 background_tasks=background_tasks,
@@ -251,8 +251,8 @@ class OpportunityController:
             
             return BackendAPIResponse(
                 success=True,
-                message="Like added successfully",
-                data={"interaction_type": "like"}
+                message="Like toggle successful",
+                data={"interaction": new_interaction}
             )
 
         except Exception as e:
@@ -285,7 +285,7 @@ class OpportunityController:
         
         try:
             # Optimized: Atomic toggle using shared session and single DB round-trip
-            await self.interaction_service.dislike_opportunity(
+            new_interaction = await self.interaction_service.dislike_opportunity(
                 user_id=authenticated_user_id,
                 opportunity_id=opportunity_id,
                 dislike_data=dislike_request,
@@ -297,11 +297,11 @@ class OpportunityController:
             if config.METRICS_ENABLED:
                 track_opportunity_interaction(opportunity_id, authenticated_user_id, "dislike")
                 
-                return BackendAPIResponse(
-                    success=True,
-                    message="Opportunity disliked successfully",
-                    data={"interaction_type": "dislike"}
-                )
+            return BackendAPIResponse(
+                success=True,
+                message="Dislike toggle successful",
+                data={"interaction": new_interaction}
+            )
         except ValueError as e:
             logger.warning(f"Invalid dislike request for opportunity {opportunity_id}: {e}")
             raise HTTPException(

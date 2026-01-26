@@ -66,6 +66,7 @@ class QueuePublisher:
         interaction_type: str,
         dislike_reason: Optional[str] = None,
         dislike_feedback_text: Optional[str] = None,
+        skip_persistence: bool = False,
     ) -> None:
         """
         Publish a feedback processing job.
@@ -79,6 +80,7 @@ class QueuePublisher:
             interaction_type: 'like' or 'dislike'
             dislike_reason: Optional dislike reason
             dislike_feedback_text: Optional text feedback
+            skip_persistence: If true, consumer skips DB update (persistence handled by API)
         """
         payload = ProcessFeedbackPayload(
             user_id=user_id,
@@ -86,6 +88,7 @@ class QueuePublisher:
             interaction_type=interaction_type,
             dislike_reason=dislike_reason,
             dislike_feedback_text=dislike_feedback_text,
+            skip_persistence=skip_persistence,
         )
         
         message = RabbitMQMessage(
