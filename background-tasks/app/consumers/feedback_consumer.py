@@ -51,6 +51,8 @@ class FeedbackConsumer:
             if not payload.skip_persistence:
                 if payload.interaction_type == "view":
                     await self._handle_view(payload)
+                elif payload.interaction_type == "click":
+                    await self._handle_click(payload)
                 elif payload.interaction_type == "like":
                     await self._handle_like(payload)
                 elif payload.interaction_type == "dislike":
@@ -82,7 +84,7 @@ class FeedbackConsumer:
             user_id=payload.user_id,
             opportunity_id=str(payload.opportunity_id)
         )
-        
+
         if existing:
             logger.debug(f"View skipped (existing interaction): {payload.user_id} -> {payload.opportunity_id}")
             return
@@ -92,11 +94,36 @@ class FeedbackConsumer:
             user_id=payload.user_id,
             opportunity_id=str(payload.opportunity_id)
         )
-        
+
         # Increment view count on opportunity
         await self.opportunity_repo.increment_interaction_counts(
             opportunity_id=payload.opportunity_id,
             field="view_count",
+            amount=1
+        )
+
+    async def _handle_click(self, payload: ProcessFeedbackPayload) -> None:
+        """Track opportunity click."""
+        # Check if any interaction exists (click is engagement signal, don't overwrite)
+        existing = await self.interaction_repo.get_interaction(
+            user_id=payload.user_id,
+            opportunity_id=str(payload.opportunity_id)
+        )
+
+        if existing:
+            logger.debug(f"Click skipped (existing interaction): {payload.user_id} -> {payload.opportunity_id}")
+            return
+
+        # Track click in interaction table
+        await self.interaction_repo.track_click(
+            user_id=payload.user_id,
+            opportunity_id=str(payload.opportunity_id)
+        )
+
+        # Increment click count on opportunity
+        await self.opportunity_repo.increment_interaction_counts(
+            opportunity_id=payload.opportunity_id,
+            field="click_count",
             amount=1
         )
     

@@ -223,7 +223,7 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
                     UserOpportunityInteractionOrm.interaction_type == 'view'
                 )
             ).with_for_update()
-            
+
             existing = (await s.execute(stmt)).scalar_one_or_none()
             if existing:
                 setattr(existing, 'created_at', utc_now())
@@ -234,6 +234,38 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
                     user_id=user_id,
                     opportunity_id=opportunity_id,
                     interaction_type='view'
+                )
+                s.add(interaction)
+                await s.flush()
+                return interaction
+
+    async def track_click(
+        self,
+        user_id: str,
+        opportunity_id: str,
+        session: AsyncSession | None = None
+    ) -> UserOpportunityInteractionOrm:
+        """Track that a user clicked on an opportunity."""
+        async with AsyncExitStack() as stack:
+            s = session or await stack.enter_async_context(get_db_session())
+            stmt = select(UserOpportunityInteractionOrm).where(
+                and_(
+                    UserOpportunityInteractionOrm.user_id == user_id,
+                    UserOpportunityInteractionOrm.opportunity_id == opportunity_id,
+                    UserOpportunityInteractionOrm.interaction_type == 'click'
+                )
+            ).with_for_update()
+
+            existing = (await s.execute(stmt)).scalar_one_or_none()
+            if existing:
+                setattr(existing, 'created_at', utc_now())
+                await s.flush()
+                return existing
+            else:
+                interaction = UserOpportunityInteractionOrm(
+                    user_id=user_id,
+                    opportunity_id=opportunity_id,
+                    interaction_type='click'
                 )
                 s.add(interaction)
                 await s.flush()

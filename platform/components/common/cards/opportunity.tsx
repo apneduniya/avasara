@@ -366,7 +366,9 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
 
         if (response.success) {
           const newInteraction = response.data?.interaction || null;
-          setCurrentInteraction(newInteraction as "like" | "dislike" | null);
+          setCurrentInteraction((prev) =>
+            prev === newInteraction ? null : (newInteraction as "like" | "dislike" | null)
+          );
 
           posthog.capture("opportunity_dislike_removed", {
             opportunity_id: opportunity.id,

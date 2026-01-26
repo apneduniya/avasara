@@ -283,6 +283,7 @@ export default async function OpportunityPage({
 
             {/* Client component handles redirect */}
             <OpportunityRedirectClient
+                slug={slug}
                 opportunity={{
                     id: opportunity.id,
                     title: opportunity.title,

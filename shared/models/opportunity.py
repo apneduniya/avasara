@@ -46,4 +46,5 @@ class OpportunityOrm(BaseOrm):
     like_count = Column(Integer, nullable=True, default=0)
     view_count = Column(Integer, nullable=True, default=0)
     dislike_count = Column(Integer, nullable=True, default=0)
+    click_count = Column(Integer, nullable=True, default=0)
 

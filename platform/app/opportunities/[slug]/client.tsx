@@ -6,8 +6,10 @@ import { useAuth } from "@/hooks/use-auth";
 import posthog from "posthog-js";
 import { trackGA4Event } from "@/lib/analytics";
 import StatusSection from "@/components/sections/status";
+import { OpportunitiesService } from "@/services/opportunities";
 
 interface OpportunityRedirectClientProps {
+  slug: string;
   opportunity: {
     id: number;
     title: string;
@@ -18,12 +20,14 @@ interface OpportunityRedirectClientProps {
 }
 
 export default function OpportunityRedirectClient({
+  slug,
   opportunity,
   telegramUsername,
 }: OpportunityRedirectClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAuth();
+  
 
   useEffect(() => {
     // Extract UTM and tracking parameters from URL
@@ -32,6 +36,8 @@ export default function OpportunityRedirectClient({
     const utmCampaign = searchParams.get('utm_campaign');
     const matchScore = searchParams.get('match_score');
     const opportunityIdParam = searchParams.get('opportunity_id');
+    
+    const opportunityService = new OpportunitiesService();
 
     // Debug logging in development
     if (process.env.NODE_ENV === 'development') {
@@ -78,6 +84,13 @@ export default function OpportunityRedirectClient({
       } catch (e) {
         console.warn("Failed to track PostHog event:", e);
       }
+    }
+
+    // View opportunity in the backend
+    try {
+      Promise.resolve(opportunityService.viewOpportunity(slug));
+    } catch (error) {
+      console.error("Failed to track view in the backend:", error);
     }
 
     // Track GA4 opportunity_view event (SEO/business metric)

@@ -96,10 +96,10 @@ class UserOpportunityInteractionRepository:
     ) -> None:
         """
         Track an opportunity view.
-        
+
         Only creates if no existing interaction (view is weakest signal).
         Does not overwrite likes/dislikes.
-        
+
         Args:
             user_id: User identifier
             opportunity_id: Opportunity identifier
@@ -114,12 +114,12 @@ class UserOpportunityInteractionRepository:
             )
             result = await session.execute(stmt)
             existing = result.scalar_one_or_none()
-            
+
             if existing:
                 # Don't overwrite stronger signals
                 logger.debug(f"View skipped (existing interaction): {user_id} -> {opportunity_id}")
                 return
-            
+
             # Create view interaction
             now = utc_now()
             interaction = UserOpportunityInteractionOrm(
@@ -131,6 +131,49 @@ class UserOpportunityInteractionRepository:
             session.add(interaction)
             await session.commit()
             logger.debug(f"Tracked view: {user_id} -> {opportunity_id}")
+
+    async def track_click(
+        self,
+        user_id: str,
+        opportunity_id: str
+    ) -> None:
+        """
+        Track an opportunity click.
+
+        Only creates if no existing interaction (click is engagement signal).
+        Does not overwrite likes/dislikes.
+
+        Args:
+            user_id: User identifier
+            opportunity_id: Opportunity identifier
+        """
+        async with get_db_session() as session:
+            # Check if any interaction exists
+            stmt = select(UserOpportunityInteractionOrm).where(
+                and_(
+                    UserOpportunityInteractionOrm.user_id == user_id,
+                    UserOpportunityInteractionOrm.opportunity_id == opportunity_id
+                )
+            )
+            result = await session.execute(stmt)
+            existing = result.scalar_one_or_none()
+
+            if existing:
+                # Don't overwrite stronger signals
+                logger.debug(f"Click skipped (existing interaction): {user_id} -> {opportunity_id}")
+                return
+
+            # Create click interaction
+            now = utc_now()
+            interaction = UserOpportunityInteractionOrm(
+                user_id=user_id,
+                opportunity_id=opportunity_id,
+                interaction_type="click",
+                created_at=now
+            )
+            session.add(interaction)
+            await session.commit()
+            logger.debug(f"Tracked click: {user_id} -> {opportunity_id}")
     
     async def toggle_interaction(
         self,

@@ -119,17 +119,64 @@ class UserInteractionService:
         self,
         user_id: str,
         opportunity_id: str,
+        background_tasks: BackgroundTasks,
         session: AsyncSession | None = None
-    ) -> None:
-        """Handle user tracking an opportunity view."""
+    ) -> str | None:
+        """
+        Handle user tracking an opportunity view.
+        API only verifies existence and enqueues the heavy lifting.
+        """
         try:
-            await self.interaction_repository.track_view(
+            # 1. Just verify opportunity exists
+            opportunity = await self.opportunity_repository.get_by_id(int(opportunity_id), session=session)
+            if not opportunity:
+                raise ValueError("Opportunity not found")
+
+            # 2. Trigger background processing (Source of Truth for interactions)
+            background_tasks.add_task(
+                self.queue_publisher.publish_feedback_job,
                 user_id=user_id,
-                opportunity_id=opportunity_id,
-                session=session
+                opportunity_id=int(opportunity_id),
+                interaction_type="view",
+                skip_persistence=False # BG task will handle it
             )
+
+            # Return optimistic state
+            return "view"
         except Exception as e:
-            logger.error(f"Error tracking opportunity view for user {user_id}, opportunity {opportunity_id}: {e}")
+            logger.error(f"Error handling view for user {user_id}, opportunity {opportunity_id}: {e}")
+            raise
+
+    async def track_opportunity_click(
+        self,
+        user_id: str,
+        opportunity_id: str,
+        background_tasks: BackgroundTasks,
+        session: AsyncSession | None = None
+    ) -> str | None:
+        """
+        Handle user tracking an opportunity click.
+        API only verifies existence and enqueues the heavy lifting.
+        """
+        try:
+            # 1. Just verify opportunity exists
+            opportunity = await self.opportunity_repository.get_by_id(int(opportunity_id), session=session)
+            if not opportunity:
+                raise ValueError("Opportunity not found")
+
+            # 2. Trigger background processing (Source of Truth for interactions)
+            background_tasks.add_task(
+                self.queue_publisher.publish_feedback_job,
+                user_id=user_id,
+                opportunity_id=int(opportunity_id),
+                interaction_type="click",
+                skip_persistence=False # BG task will handle it
+            )
+
+            # Return optimistic state
+            return "click"
+        except Exception as e:
+            logger.error(f"Error handling click for user {user_id}, opportunity {opportunity_id}: {e}")
             raise
 
     async def get_user_interactions_for_opportunities(

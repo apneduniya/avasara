@@ -750,4 +750,36 @@ export class OpportunitiesService {
       });
     }
   }
+
+  async viewOpportunity(
+    slugOrId: string,
+  ): Promise<ApiResponse<void>> {
+    try {
+      const response = await callBackendApi<void>({
+        endpoint: `/opportunities/${slugOrId}/view`,
+        method: "POST",
+      });
+
+      if (!response.success) {
+        return buildApiResponse({
+          success: false,
+          error: response.error || "Failed to view opportunity",
+        });
+      }
+
+      return buildApiResponse({ 
+        success: true, 
+        data: response.data
+      });
+    } catch (error) {
+      return buildApiResponse({
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Network error. Please try again.",
+        message: "Failed to view opportunity",
+      });
+    }
+  }
 }

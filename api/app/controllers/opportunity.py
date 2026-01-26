@@ -449,6 +449,7 @@ class OpportunityController:
     @public_rate_limit(requests=60, period=60)
     async def track_opportunity_click(
         self,
+        background_tasks: BackgroundTasks,
         slug_or_id: str,
         request: Request,
         response: Response,
@@ -465,16 +466,17 @@ class OpportunityController:
                 logger.warning(f"Opportunity not found for click tracking, slug_or_id: {slug_or_id}")
                 raise HTTPException(status_code=404, detail="Opportunity not found")
 
-            # Track view in database for ranking boost using shared session
+            # Track click in database for ranking boost using background tasks
             if authenticated_user_id:
                 try:
-                    await self.interaction_service.track_opportunity_view(
+                    await self.interaction_service.track_opportunity_click(
                         user_id=authenticated_user_id,
                         opportunity_id=str(opportunity.id),
+                        background_tasks=background_tasks,
                         session=db
                     )
                 except Exception as e:
-                    logger.warning(f"Error tracking view in database: {e}, continuing")
+                    logger.warning(f"Error tracking click in database: {e}, continuing")
             
             # Redirect to frontend opportunity page with slug
             frontend_opportunity_url = get_custom_opportunity_link(
@@ -494,10 +496,11 @@ class OpportunityController:
                 return RedirectResponse(url=auth_url, status_code=307)
             raise HTTPException(status_code=500, detail="Internal server error")
     
-    @opportunity_router.post("/{slug_or_id}/view", status_code=200)
+    @opportunity_router.post("/{slug_or_id}/view", response_model=BackendAPIResponse, status_code=200)
     @authenticated_rate_limit(requests=100, period=60)
     async def track_opportunity_view(
         self,
+        background_tasks: BackgroundTasks,
         request: Request,
         response: Response,
         slug_or_id: str,
@@ -510,32 +513,45 @@ class OpportunityController:
         This endpoint stores the view in the database so the ranker can boost
         opportunities the user has viewed before.
         """
+        logger.info(f"User {authenticated_user_id} viewed opportunity {slug_or_id}")
+        
         try:
+            # Resolve slug_or_id to opportunity ID
             opportunity = await self.opportunity_service.get(slug_or_id, session=db)
             if not opportunity:
                 logger.warning(f"Opportunity not found for view tracking, slug_or_id: {slug_or_id}")
                 raise HTTPException(status_code=404, detail="Opportunity not found")
             
-            # Track view in database using shared session
-            try:
-                await self.interaction_service.track_opportunity_view(
-                    user_id=authenticated_user_id,
-                    opportunity_id=cast(str, opportunity.id),
-                    session=db
-                )
-                logger.debug(f"Tracked view: user={authenticated_user_id}, opportunity={opportunity.id}")
-            except Exception as e:
-                logger.warning(f"Error tracking view: {e}")
-                # Don't fail the request if tracking fails
-                raise HTTPException(status_code=500, detail="Failed to track view")
+            # Use service layer for domain logic
+            new_interaction = await self.interaction_service.track_opportunity_view(
+                user_id=authenticated_user_id,
+                opportunity_id=str(opportunity.id),
+                background_tasks=background_tasks,
+                session=db
+            )
             
-            return {"success": True, "message": "View tracked"}
+            # Track metrics
+            if config.METRICS_ENABLED:
+                track_opportunity_interaction(str(opportunity.id), authenticated_user_id, "view")
             
+            return BackendAPIResponse(
+                success=True,
+                message="View tracked successfully",
+                data={"interaction": new_interaction}
+            )
+
         except HTTPException:
             raise
+        except ValueError as e:
+            logger.warning(f"Invalid view request for opportunity {slug_or_id}: {e}")
+            raise HTTPException(
+                status_code=404,
+                detail="Opportunity not found"
+            )
         except Exception as e:
+            logger.error(f"Error tracking view for opportunity {slug_or_id} for user {authenticated_user_id}: {e}", exc_info=True)
             raise HTTPException(
                 status_code=500,
-                detail="Error tracking click"
+                detail=f"Error tracking view: {e}"
             )
     
