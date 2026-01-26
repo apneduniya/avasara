@@ -12,7 +12,7 @@ from infra.postgres import get_db
 from app.core.logging import logger
 from app.core.auth import get_current_user_id, get_optional_user_id
 from app.core.rate_limit import authenticated_rate_limit, public_rate_limit
-from app.core.cache import cached
+from app.core.cache import cached, invalidate_cache
 from app.core.metrics import (
     track_opportunities_fetched,
     track_opportunity_interaction,
@@ -249,6 +249,10 @@ class OpportunityController:
             if config.METRICS_ENABLED:
                 track_opportunity_interaction(opportunity_id, authenticated_user_id, "like")
             
+            # Invalidate cache for this user
+            background_tasks.add_task(invalidate_cache, f"opportunities*:{authenticated_user_id}:*")
+            background_tasks.add_task(invalidate_cache, f"opportunity:detail:{authenticated_user_id}:*")
+            
             return BackendAPIResponse(
                 success=True,
                 message="Like toggle successful",
@@ -296,6 +300,10 @@ class OpportunityController:
             # Track metrics
             if config.METRICS_ENABLED:
                 track_opportunity_interaction(opportunity_id, authenticated_user_id, "dislike")
+                
+            # Invalidate cache for this user
+            background_tasks.add_task(invalidate_cache, f"opportunities*:{authenticated_user_id}:*")
+            background_tasks.add_task(invalidate_cache, f"opportunity:detail:{authenticated_user_id}:*")
                 
             return BackendAPIResponse(
                 success=True,
@@ -370,6 +378,10 @@ class OpportunityController:
             if config.METRICS_ENABLED:
                 track_opportunity_interaction(opportunity_id, user_id, "feedback")
             
+            # Invalidate cache for this user
+            background_tasks.add_task(invalidate_cache, f"opportunities*:{user_id}:*")
+            background_tasks.add_task(invalidate_cache, f"opportunity:detail:{user_id}:*")
+
             return BackendAPIResponse(
                 success=True,
                 message="Feedback submitted successfully",

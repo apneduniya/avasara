@@ -94,6 +94,11 @@ class PersonalizedOpportunityService:
                 page_response.data, effective_currency
             )
 
+            # Populate interaction status
+            await self.opportunity_service._populate_user_interactions(
+                page_response.data, user_id, session
+            )
+
             return page_response
             
         except UserProfileNotFoundError:

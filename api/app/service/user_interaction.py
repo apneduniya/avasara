@@ -135,3 +135,28 @@ class UserInteractionService:
         except Exception as e:
             logger.error(f"Error tracking opportunity view for user {user_id}, opportunity {opportunity_id}: {e}")
             raise
+
+    async def get_user_interactions_for_opportunities(
+        self,
+        user_id: str,
+        opportunity_ids: list[str],
+        session: AsyncSession | None = None
+    ) -> dict[str, dict[str, str | None]]:
+        """Fetch interaction details (like/dislike, reason) for a list of opportunities."""
+        try:
+            interactions = await self.interaction_repository.get_user_interactions_for_opportunities(
+                user_id=user_id,
+                opportunity_ids=opportunity_ids,
+                session=session
+            )
+            # Map opportunity_id -> {interaction_type, dislike_reason}
+            return {
+                opp_id: {
+                    "interaction_type": cast(str | None, inter.interaction_type),
+                    "dislike_reason": cast(str | None, inter.dislike_reason)
+                } 
+                for opp_id, inter in interactions.items()
+            }
+        except Exception as e:
+            logger.error(f"Error fetching interactions for user {user_id}: {e}")
+            return {}

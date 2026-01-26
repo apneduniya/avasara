@@ -12,6 +12,7 @@ from shared.models.user_rank_snapshot import UserRankSnapshot
 from shared.models.user_opportunity_ranking import UserOpportunityRanking
 from app.repository.base import GenericRepository
 from infra.postgres.session import get_db_session
+from infra.config import config
 
 
 class RankingRepository(GenericRepository[UserRankSnapshot]):
@@ -38,7 +39,7 @@ class RankingRepository(GenericRepository[UserRankSnapshot]):
     async def get_user_ranked_opportunities(
         self, 
         user_id: str, 
-        limit: int = 200,
+        limit: int = config.RANKING_RECENT_OPPORTUNITIES_LIMIT,
         session: AsyncSession | None = None
     ) -> List[UserOpportunityRanking]:
         """Get ranked opportunities for a user, ordered by rank position."""

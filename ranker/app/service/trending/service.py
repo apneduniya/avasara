@@ -27,7 +27,7 @@ class TrendingService:
     
     async def get_trending_opportunities(
         self,
-        limit: int = 200,
+        limit: int = config.RANKING_RECENT_OPPORTUNITIES_LIMIT,
         time_window_hours: int = 168,  # 1 week
         session: AsyncSession | None = None
     ) -> List[OpportunitySchema]:

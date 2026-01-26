@@ -11,6 +11,7 @@ from app.repository.ranking import RankingRepository
 from app.repository.opportunity import OpportunityRepository
 from app.service.opportunity.data import OpportunityService
 from shared.constants.timestamp import utc_now
+from infra.config import config
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +27,7 @@ class RankingReadService:
     async def get_user_ranked_opportunities(
         self,
         user_id: str,
-        limit: int = 200,
+        limit: int = config.RANKING_RECENT_OPPORTUNITIES_LIMIT,
         session: AsyncSession | None = None
     ) -> Optional[List[OpportunitySchema]]:
         """

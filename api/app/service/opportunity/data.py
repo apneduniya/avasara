@@ -15,6 +15,7 @@ from shared.utils.currency import CurrencyFormatter
 from app.service.users.profile import UsersProfileService
 from shared.utils.slug import generate_slug
 from infra.config import config
+from app.service.user_interaction import UserInteractionService
 
 # Type alias for deadline filter
 DeadlineType = Literal['day', 'week', 'month', 'year']
@@ -29,6 +30,7 @@ class OpportunityService:
     def __init__(self):
         self.opportunity_repository = OpportunityRepository()
         self.users_profile_service = UsersProfileService()
+        self.interaction_service = UserInteractionService()
         logger.debug("Initialized OpportunityService")
 
     def _orm_to_schema(self, opportunity: t.Any) -> OpportunitySchema:
@@ -65,6 +67,11 @@ class OpportunityService:
         effective_currency = await self._get_effective_currency(user_id, None, session) if user_id else "usd"
         
         formatted = await self._convert_and_format_opportunities([schema], effective_currency)
+        
+        # Populate interaction status if user_id is provided
+        if user_id:
+            await self._populate_user_interactions(formatted, user_id, session)
+            
         return formatted[0]
 
     async def get_multiple(
@@ -123,6 +130,10 @@ class OpportunityService:
             opportunities_schema_list = await self._convert_and_format_opportunities(
                 opportunities_schema_list, effective_currency
             )
+            
+            # Populate interaction status if user_id is provided
+            if user_id:
+                await self._populate_user_interactions(opportunities_schema_list, user_id, session)
             
             # Calculate pagination
             page_size = pageable.size or 25
@@ -207,3 +218,36 @@ class OpportunityService:
                 opp.formatted_reward_amount = None
         
         return opportunities
+
+    async def _populate_user_interactions(
+        self,
+        opportunities: List[OpportunitySchema],
+        user_id: str,
+        session: AsyncSession | None = None
+    ) -> List[OpportunitySchema]:
+        """Fetch and populate user interaction status for a list of opportunities."""
+        if not opportunities or not user_id:
+            return opportunities
+            
+        try:
+            opportunity_ids = [str(opp.id) for opp in opportunities if opp.id]
+            if not opportunity_ids:
+                return opportunities
+                
+            interactions = await self.interaction_service.get_user_interactions_for_opportunities(
+                user_id=user_id,
+                opportunity_ids=opportunity_ids,
+                session=session
+            )
+            
+            for opp in opportunities:
+                opp_id_str = str(opp.id)
+                if opp_id_str in interactions:
+                    interaction_data = interactions[opp_id_str]
+                    opp.user_interaction = t.cast(t.Any, interaction_data.get("interaction_type"))
+                    opp.user_dislike_reason = interaction_data.get("dislike_reason")
+                    
+            return opportunities
+        except Exception as e:
+            logger.error(f"Error populating user interactions: {e}")
+            return opportunities

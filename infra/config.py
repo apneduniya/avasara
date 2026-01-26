@@ -127,6 +127,7 @@ class Config(BaseSettings):
     FOR_YOU_RANKING_LIMIT: int = 1000  # Maximum number of opportunities to rank before pagination (improves performance)
     REDIS_STATS_TTL: int = 60 * 60 * 2  # 2 hours
     REDIS_USER_PROFILE_TTL: int = 60 * 30  # 30 minutes
+    RANKING_RECENT_OPPORTUNITIES_LIMIT: int = 200  # Maximum number of recent opportunities to rank
     
     # Location Filter Configuration
     GEOAPIFY_API_KEY: str = ""  # API key for Geoapify geocoding service (3k requests/day, 5 req/s free tier)

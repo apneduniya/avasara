@@ -241,20 +241,23 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
         opportunity_ids: List[str],
         session: AsyncSession | None = None
     ) -> Dict[str, UserOpportunityInteractionOrm]:
-        """Get user interactions for multiple opportunities."""
+        """Get user interactions (like/dislike only) for multiple opportunities."""
         if not opportunity_ids:
             return {}
         
+        # Only fetch like/dislike interactions, not view interactions
         stmt = select(UserOpportunityInteractionOrm).where(
             and_(
                 UserOpportunityInteractionOrm.user_id == user_id,
-                UserOpportunityInteractionOrm.opportunity_id.in_(opportunity_ids)
+                UserOpportunityInteractionOrm.opportunity_id.in_(opportunity_ids),
+                UserOpportunityInteractionOrm.interaction_type.in_(['like', 'dislike'])
             )
         )
         async with AsyncExitStack() as stack:
             s = session or await stack.enter_async_context(get_db_session())
             interactions = (await s.execute(stmt)).scalars().all()
             return {cast(str, interaction.opportunity_id): interaction for interaction in interactions}
+
     
     async def save_feedback(
         self,

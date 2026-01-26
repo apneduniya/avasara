@@ -18,6 +18,7 @@ from app.repository.ranking import RankingRepository
 from app.repository.opportunity import OpportunityRepository
 from app.repository.users_profile import UsersProfileRepository
 from app.service.trending.service import TrendingService
+from infra.config import config
 
 logger = logging.getLogger(__name__)
 
@@ -66,13 +67,13 @@ class RankingService:
             # Handle cold start users (no skills)
             if not user_skills or len(user_skills) == 0:
                 logger.info(f"Cold start user {user_id}, using trending opportunities")
-                trending_opportunities = await self.trending_service.get_trending_opportunities(limit=200, session=session)
+                trending_opportunities = await self.trending_service.get_trending_opportunities(limit=config.RANKING_RECENT_OPPORTUNITIES_LIMIT, session=session)
                 ranked_tuples = [(opp.id, 0.5) for opp in trending_opportunities if opp.id is not None]  # Equal scores for trending
             else:
                 # Get matching opportunities
                 matched_opportunities = await self.matcher.get_opportunities_for_user_skills(
                     user_skills,
-                    limit=1000,  # Get large pool for ranking
+                    limit=config.FOR_YOU_RANKING_LIMIT,  # Get large pool for ranking
                     session=session
                 )
 
@@ -80,7 +81,7 @@ class RankingService:
                     logger.info(f"No opportunities found for user {user_id}, using fallback")
                     # Use multi-layered fallback
                     fallback_opportunities = await self._get_fallback_opportunities(
-                        user_skills, limit=200, session=session
+                        user_skills, limit=config.RANKING_RECENT_OPPORTUNITIES_LIMIT, session=session
                     )
                     # Apply location filtering to fallback opportunities
                     filtered_fallback = await self._filter_opportunities_by_location(
@@ -97,7 +98,7 @@ class RankingService:
                         logger.info(f"No location-matched opportunities found for user {user_id}, using fallback")
                         # Use multi-layered fallback
                         fallback_opportunities = await self._get_fallback_opportunities(
-                            user_skills, limit=200, session=session
+                            user_skills, limit=config.RANKING_RECENT_OPPORTUNITIES_LIMIT, session=session
                         )
                         filtered_fallback = await self._filter_opportunities_by_location(
                             fallback_opportunities, user_profile
@@ -111,7 +112,7 @@ class RankingService:
                         )
 
                         # Convert to (opportunity_id, score) tuples
-                        ranked_tuples = [(opp.id, getattr(opp, '_relevance_score', 0.0)) for opp in ranked_opportunities[:200] if opp.id is not None]  # Limit to top 200
+                        ranked_tuples = [(opp.id, getattr(opp, '_relevance_score', 0.0)) for opp in ranked_opportunities[:config.RANKING_RECENT_OPPORTUNITIES_LIMIT] if opp.id is not None]  # Limit to configured limit
             
             # Persist ranking
             await self.ranking_repo.save_user_ranking(
@@ -131,7 +132,7 @@ class RankingService:
     async def _get_fallback_opportunities(
         self,
         user_skills: List[str],
-        limit: int = 200,
+        limit: int = config.RANKING_RECENT_OPPORTUNITIES_LIMIT,
         session: AsyncSession | None = None
     ) -> List[OpportunitySchema]:
         """Get fallback opportunities using multi-layered strategy."""

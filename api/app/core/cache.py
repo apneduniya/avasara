@@ -43,17 +43,16 @@ def cached(ttl: int = 1800, key_prefix: str = "cache"):
             # Add authenticated user ID to cache key if available
             user_id = kwargs.get("authenticated_user_id") or "anonymous"
             
-            # Create unique hash including path, params, and user_id
+            # Create unique hash including path and params
             key_data = {
                 "path": request.url.path,
-                "params": cache_params,
-                "user_id": str(user_id)
+                "params": cache_params
             }
             
             param_hash = hashlib.md5(
                 json.dumps(key_data, sort_keys=True).encode()
             ).hexdigest()
-            cache_key = f"{key_prefix}:{param_hash}"
+            cache_key = f"{key_prefix}:{user_id}:{param_hash}"
             
             redis = await get_redis_client()
             if redis:
