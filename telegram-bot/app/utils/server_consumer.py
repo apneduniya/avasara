@@ -31,9 +31,9 @@ class ServerConsumer:
 
     async def _process_message(self, message: dict) -> None:
         """Process a single notification message
-        
+
         Args:
-            message (dict): Message containing username, message, timestamp, and optional enriched data
+            message (dict): Message containing user_id, username (optional), message, and enriched data
         """
         try:
             logger.debug(f"Received message from queue: {message}")
@@ -41,34 +41,45 @@ class ServerConsumer:
             # Convert the message dictionary to an OpportunityNotificationPayload object
             data = OpportunityNotificationPayload(**message)
 
+            user_id = data.user_id
             username = data.username
             text = data.message
 
-            logger.info(f"Processing notification for username: {username}")
+            logger.info(f"Processing notification for user_id: {user_id} (username: {username})")
+
+            # First check if user is connected (has chat_id) - this is faster than checking preferences
+            if not self.user_service.check_user_connected(telegram_username=username, user_id=user_id):
+                logger.warning(f"Skipping notification for {user_id}: User hasn't started the bot. Message will be discarded.")
+                return
 
             # Check user notification preferences before sending
-            preferences = self.user_service.get_notification_preferences(username)
+            # Since we already verified the user is connected, preferences lookup should work,
+            # but we handle failures gracefully by proceeding with default preferences
+            preferences = self.user_service.get_notification_preferences(telegram_username=username, user_id=user_id)
             if preferences:
                 if preferences.get("notifications_paused", False):
-                    logger.info(f"Notifications paused for {username}, skipping notification")
+                    logger.info(f"Notifications paused for {user_id}, skipping notification")
                     return
-                
+
                 # For daily/weekly frequencies, we would queue for batch sending
                 # For now, we'll still send realtime but log the preference
                 frequency = preferences.get("notification_frequency", "realtime")
                 if frequency != "realtime":
-                    logger.debug(f"User {username} has {frequency} frequency preference, but sending immediately (batch not implemented yet)")
+                    logger.debug(f"User {user_id} has {frequency} frequency preference, but sending immediately (batch not implemented yet)")
+            else:
+                # If preferences lookup failed for a connected user, log it but continue with defaults
+                logger.debug(f"Could not retrieve preferences for connected user {user_id}, proceeding with defaults")
 
             # Log enriched notification metadata if available
             if data.matched_skills or data.opportunity_type or data.location_match is not None:
                 logger.info(
-                    f"Processing enriched notification for {username} | "
+                    f"Processing enriched notification for {user_id} | "
                     f"Type: {data.opportunity_type} | "
                     f"Matched skills: {len(data.matched_skills) if data.matched_skills else 0} | "
                     f"Location match: {data.location_match}"
                 )
 
-            telegram_notification_service = TelegramNotificationService(username=username)
+            telegram_notification_service = TelegramNotificationService(username=username, user_id=user_id)
             await telegram_notification_service.initialize()
             
             await telegram_notification_service.send_notification(
@@ -77,20 +88,8 @@ class ServerConsumer:
                 application_url=get_custom_opportunity_link(opportunity_id=data.opportunity_id)
             )
             await telegram_notification_service.end()
-            logger.info(f"✅ Successfully sent notification to {username} (opportunity: {data.opportunity_id})")
+            logger.info(f"✅ Successfully sent notification to {user_id} (opportunity: {data.opportunity_id})")
             
-        except ValueError as e:
-            # ValueError is raised when chat_id not found - user hasn't started the bot
-            # Don't retry these messages, just log and skip (message will be acked)
-            error_msg = str(e)
-            if "Chat ID not found" in error_msg:
-                logger.warning(f"Skipping notification for {message.get('username', 'unknown')}: User hasn't started the bot. Message will be discarded.")
-                return  # Don't re-raise - message will be acknowledged and removed
-            else:
-                # Other ValueError - still re-raise
-                logger.error(f"Error processing message: {error_msg}", exc_info=True)
-                logger.error(f"Message that failed: {message}")
-                raise
         except Exception as e:
             logger.error(f"Error processing message: {str(e)}", exc_info=True)
             logger.error(f"Message that failed: {message}")
