@@ -99,15 +99,18 @@ class NotificationConsumer:
             if user.opportunity_delivery_channel:
                 telegram_username = user.opportunity_delivery_channel.telegram_username
             
+            # Only send to telegram bot if user has telegram username
             if not telegram_username:
-                logger.debug(f"User {payload.user_id} has no telegram username")
-                # Still publish to the notifications queue for other handlers
+                logger.debug(f"User {payload.user_id} has no telegram username, skipping telegram notification")
+                return
             
             # Publish to opportunity_notifications queue (for Telegram bot to handle)
             notification = OpportunityNotificationPayload(
-                username=telegram_username or payload.user_id,
+                username=telegram_username,
                 message=message_text,
                 opportunity_id=payload.opportunity_id,
+                slug=opportunity.slug,
+                title=opportunity.title,
                 matched_skills=payload.matched_skills,
                 opportunity_type=payload.opportunity_type,
                 location_match=payload.location_match,

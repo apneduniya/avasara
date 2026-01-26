@@ -142,6 +142,25 @@ class UsersProfileService:
             logger.error(f"Error getting chat_id by Telegram username {telegram_username}: {e}", exc_info=True)
             raise
 
+    async def get_chat_id_by_user_id(self, user_id: str, session: AsyncSession | None = None) -> int | None:
+        """Get chat_id by User ID."""
+        try:
+            user_profile = await self.users_profile_repository.get_by_user_id(user_id, session=session)
+            if not user_profile:
+                raise UserProfileNotFoundError(f"User profile not found for user_id: {user_id}")
+            
+            # Check opportunity_delivery_channel for telegram_chat_id
+            channel = user_profile.opportunity_delivery_channel
+            if isinstance(channel, dict) and channel is not None:
+                chat_id = channel.get('telegram_chat_id')
+                if chat_id:
+                    return chat_id
+            
+            raise UserProfileNotFoundError(f"Chat ID not found for user_id: {user_id}")
+        except Exception as e:
+            logger.error(f"Error getting chat_id by user_id {user_id}: {e}", exc_info=True)
+            raise
+
     async def update_chat_id_by_telegram_username(self, telegram_username: str, chat_id: int, session: AsyncSession | None = None) -> bool:
         """Update chat_id by Telegram username."""
         try:

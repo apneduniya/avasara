@@ -46,8 +46,8 @@ def signal_handler(signum, frame):
 
 
 RESOURCE_HUBS_REGISTRY: dict[str, ResourceHub] = {
-    "superteam": SuperteamBountyListingResourceHub(),
-    # "luma": LumaCalendarResourceHub(),
+    # "superteam": SuperteamBountyListingResourceHub(),
+    "luma": LumaCalendarResourceHub(),
     # "karma": KarmaGrantsResourceHub(),
 }
 

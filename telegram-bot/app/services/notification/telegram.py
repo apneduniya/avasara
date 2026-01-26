@@ -44,15 +44,12 @@ class TelegramNotificationService(BaseNotificationService):
         Initialize the service by retrieving the user's chat_id.
 
         Steps:
-        1. Stops bot controller to prevent message conflicts
-        2. Fetches chat_id from backend (stored in user profile)
-        3. Raises error if chat_id not found (user hasn't started bot)
+        1. Fetches chat_id from backend (stored in user profile)
+        2. Raises error if chat_id not found (user hasn't started bot)
 
         Raises:
             ValueError: If chat_id not found - user must start the bot first
         """
-        await self._bot_controller.close()
-
         self.telegram_api = APIService[TelegramAPIRoutes](
             service_name="telegram",
             base_url=TelegramAPIRoutes.BASE  # pyright: ignore[reportArgumentType]
@@ -62,7 +59,7 @@ class TelegramNotificationService(BaseNotificationService):
             base_url=UserAPIRoutes.BASE  # pyright: ignore[reportArgumentType]
         )
 
-        self.chat_id = await self._get_chat_id_from_backend(self.username)
+        self.chat_id = await self._get_chat_id_from_backend()
         if self.chat_id is None:
             logger.error(
                 f"Chat ID not found for username: {self.username}. "
@@ -123,15 +120,12 @@ class TelegramNotificationService(BaseNotificationService):
         )
         logger.info(f"Sent notification to {self.username} (chat_id: {self.chat_id}, opportunity_id: {opportunity_id})")
     
-    async def _get_chat_id_from_backend(self, username: str) -> t.Optional[int]:
+    async def _get_chat_id_from_backend(self) -> t.Optional[int]:
         """
         Retrieve chat_id from backend API.
         
         The chat_id is stored in the user's profile when they start the bot
         with /start connect_telegram command.
-
-        Args:
-            username: Telegram username
 
         Returns:
             Chat ID if found, None otherwise
@@ -140,26 +134,24 @@ class TelegramNotificationService(BaseNotificationService):
             if self.user_api is None:
                 logger.error("User API not initialized")
                 return None
+            
             response = self.user_api.get(
                 UserAPIRoutes.GET_CHAT_ID_BY_USERNAME,
-                params={"telegram_username": username}
+                params={"telegram_username": self.username}
             )
             chat_id = response.get("data")
             if chat_id:
-                logger.debug(f"Retrieved chat_id {chat_id} for username {username}")
+                logger.debug(f"Retrieved chat_id {chat_id} for username {self.username}")
             return chat_id
         except Exception as e:
-            logger.error(f"Error getting chat_id for {username}: {e}")
+            logger.error(f"Error getting chat_id for {self.username}: {e}")
             return None
     
     async def end(self) -> None:
         """
         Called after sending notifications.
-        
-        Note: No need to restart polling - start_bot() task in main.py
-        automatically restarts polling when stop_polling() returns.
         """
-        logger.debug("Notification sent, bot controller will automatically resume polling")
+        logger.debug(f"Finished processing notification for {self.username}")
 
 
 if __name__ == "__main__":

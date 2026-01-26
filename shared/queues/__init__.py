@@ -52,11 +52,13 @@ class OpportunityNotificationPayload(BaseModel):
     """Payload for opportunity_notifications queue.
 
     Ready-to-send notification message.
+    Telegram bot only works with telegram username.
     """
-    user_id: Optional[str] = None  # Made optional for backward compatibility
-    username: Optional[str] = None
+    username: str  # Telegram username (required)
     message: str
     opportunity_id: Optional[int] = None
+    slug: Optional[str] = None  # SEO-friendly slug for opportunity URL
+    title: Optional[str] = None  # Opportunity title (for slug generation fallback)
     matched_skills: Optional[list[str]] = None
     opportunity_type: Optional[str] = None
     location_match: Optional[bool] = None

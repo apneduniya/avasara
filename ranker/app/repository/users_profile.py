@@ -62,17 +62,70 @@ class UsersProfileRepository:
         
         return profiles
     
+    async def get_users_matching_any_skills(
+        self,
+        skills: List[str],
+        session: AsyncSession | None = None
+    ) -> List[UserProfileSchema]:
+        """Get users that have any of the specified skills.
+
+        Args:
+            skills: List of skills to search for
+            session: Optional database session
+
+        Returns:
+            List of matching user profiles
+        """
+        if session is None:
+            async with get_db_session() as session:
+                return await self._get_users_matching_any_skills_with_session(session, skills)
+        else:
+            return await self._get_users_matching_any_skills_with_session(session, skills)
+
+    async def _get_users_matching_any_skills_with_session(
+        self,
+        session: AsyncSession,
+        skills: List[str]
+    ) -> List[UserProfileSchema]:
+        """Internal method to get users matching any skills with provided session."""
+        if not skills:
+            return []
+
+        # Normalize skills for matching
+        normalized_skills = [s.lower().strip() for s in skills if s]
+
+        # Build OR conditions for ILIKE matching
+        from sqlalchemy import or_
+        conditions = []
+        for skill in normalized_skills:
+            skill_pattern = f"%{skill}%"
+            conditions.append(UserProfileOrm.key_skills.ilike(skill_pattern))
+
+        stmt = select(UserProfileOrm).where(or_(*conditions))
+        result = await session.execute(stmt)
+        orm_objs = result.scalars().all()
+
+        profiles = []
+        for orm_obj in orm_objs:
+            try:
+                profiles.append(UserProfileSchema.from_orm_entity(orm_obj))
+            except Exception as e:
+                logger.warning(f"Error converting user profile {orm_obj.user_id} to schema: {e}")
+                continue
+
+        return profiles
+
     async def get_by_user_id(
-        self, 
-        user_id: str, 
+        self,
+        user_id: str,
         session: AsyncSession | None = None
     ) -> Optional[UserProfileSchema]:
         """Get a user profile by user ID (auth ID).
-        
+
         Args:
             user_id: The auth user ID
             session: Optional database session
-            
+
         Returns:
             UserProfileSchema if found, None otherwise
         """

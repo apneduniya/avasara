@@ -51,17 +51,26 @@ class UsersProfileController:
         self,
         request: Request,
         response: Response,
-        telegram_username: str = Query(..., description="Telegram username"),
+        telegram_username: str | None = Query(None, description="Telegram username"),
+        user_id: str | None = Query(None, description="User ID"),
         db: AsyncSession = Depends(get_db)
     ):
         """
-        Get chat_id by Telegram username.
+        Get chat_id by Telegram username or User ID.
         """
+        if user_id:
+            logger.info(f"Fetching chat_id for user_id: {user_id}")
+            try:
+                chat_id = await self.users_profile_service.get_chat_id_by_user_id(user_id, session=db)
+                return BackendAPIResponse(success=True, message="Chat ID fetched successfully", data=chat_id)
+            except UserProfileNotFoundError:
+                raise HTTPException(status_code=404, detail="Chat ID not found for this user.")
+
         logger.info(f"Fetching chat_id for telegram username: {telegram_username}")
         
         if not telegram_username or not telegram_username.strip():
-            logger.warning("Empty telegram username provided")
-            raise HTTPException(status_code=400, detail="Telegram username cannot be empty")
+            logger.warning("Neither user_id nor telegram username provided")
+            raise HTTPException(status_code=400, detail="Either user_id or telegram_username must be provided")
         
         try:
             chat_id = await self.users_profile_service.get_chat_id_by_telegram_username(telegram_username, session=db)
@@ -300,21 +309,26 @@ class UsersProfileController:
         self,
         request: Request,
         response: Response,
-        telegram_username: str = Query(..., description="Telegram username"),
+        telegram_username: str | None = Query(None, description="Telegram username"),
+        user_id: str | None = Query(None, description="User ID"),
         db: AsyncSession = Depends(get_db)
     ):
         """Get notification preferences for a user."""
         try:
-            await self.users_profile_service.get_chat_id_by_telegram_username(telegram_username, session=db)
+            if user_id:
+                user_profile = await self.users_profile_service.get_user_profile(user_id, session=db)
+            elif telegram_username:
+                user_profile = await self.users_profile_service.get_user_profile_by_telegram_username(telegram_username, session=db)
+            else:
+                raise HTTPException(status_code=400, detail="Either user_id or telegram_username must be provided")
             
-            user_profile = await self.users_profile_service.get_user_profile_by_telegram_username(telegram_username, session=db)
             preferences = NotificationPreferencesResponse(
                 notifications_paused=user_profile.notifications_paused or False,
                 notification_frequency=user_profile.notification_frequency or "realtime"
             )
             return BackendAPIResponse(success=True, message="Notification preferences fetched successfully", data=preferences)
         except UserProfileNotFoundError:
-            raise HTTPException(status_code=404, detail="User profile not found with this Telegram username")
+            raise HTTPException(status_code=404, detail="User profile not found")
         except HTTPException:
             raise
         except Exception as e:

@@ -285,11 +285,13 @@ class RankingService:
         try:
             logger.info(f"Computing rankings for opportunity {opportunity_id} from {platform_name}")
             
-            # Load opportunity
-            opportunity = await self.opportunity_repo.get_by_id(opportunity_id, session=session)
-            if not opportunity:
+            # Load opportunity and convert to schema
+            orm_opportunity = await self.opportunity_repo.get_by_id(opportunity_id, session=session)
+            if not orm_opportunity:
                 logger.error(f"Opportunity {opportunity_id} not found")
                 return 0
+            
+            opportunity = OpportunitySchema.from_orm_entity(orm_opportunity)
             
             # Find users who match this opportunity
             matched_users = await self.matcher.match_opportunity_with_users_and_skills(
@@ -305,7 +307,7 @@ class RankingService:
             
             # Recompute ranking for each matched user
             updated_count = 0
-            for user, matched_skills in matched_users:
+            for user, _, _ in matched_users:
                 try:
                     success = await self.compute_and_persist_user_ranking(
                         user_id=user.user_id,

@@ -8,8 +8,8 @@ from shared.utils.slug import generate_slug
 
 def get_custom_opportunity_link(
     opportunity_id: int | None = None,
-    title: str = "",
-    slug: str = "",
+    title: str | None = None,
+    slug: str | None = None,
     tracking_params: dict[str, str] | None = None
 ) -> str:
     """

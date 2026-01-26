@@ -164,7 +164,7 @@ class APIService(BaseAPIService[ApiRoute]):
             logger.error(f"Connection error for {self.service_name}")
             return ApiError("CONNECTION_ERROR", "Connection error")
             
-        if error.response:
+        if error.response is not None:
             status = error.response.status_code
             error_mapping = {
                 429: ("RATE_LIMIT_EXCEEDED", "Rate limit exceeded", {"retry_after": error.response.headers.get("Retry-After", "60")}),
@@ -174,16 +174,23 @@ class APIService(BaseAPIService[ApiRoute]):
             }
             
             if status in error_mapping:
-                code, message, *extra = error_mapping[status]
-                logger.warning(f"{message} for {self.service_name}")
-                return ApiError(code, message, *extra)
+                mapping = error_mapping[status]
+                code = mapping[0]
+                message = mapping[1]
+                details = mapping[2] if len(mapping) > 2 else None
+                
+                logger.warning(f"{message} (HTTP {status}) for {self.service_name}")
+                return ApiError(code, message, details)
                 
             if status >= 500:
-                logger.error(f"Server error for {self.service_name}: {status}")
-                return ApiError("SERVER_ERROR", "Internal server error")
+                logger.error(f"Server error (HTTP {status}) for {self.service_name}")
+                return ApiError("SERVER_ERROR", f"Internal server error (HTTP {status})")
+                
+            logger.error(f"Unhandled HTTP error {status} for {self.service_name}: {str(error)}")
+            return ApiError("HTTP_ERROR", f"HTTP error {status}", {"status_code": status})
                 
         logger.error(f"Unknown error for {self.service_name}: {str(error)}")
-        return ApiError("UNKNOWN_ERROR", "An unexpected error occurred")
+        return ApiError("UNKNOWN_ERROR", f"An unexpected error occurred: {str(error)}")
 
     def _make_request(self, method: str, url: t.Union[ApiRoute, str], **kwargs) -> dict:
         """

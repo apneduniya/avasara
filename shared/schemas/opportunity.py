@@ -40,6 +40,7 @@ class OpportunitySchema(BaseSchema):
     like_count: t.Optional[int] = 0
     view_count: t.Optional[int] = 0
     dislike_count: t.Optional[int] = 0
+    click_count: t.Optional[int] = 0
 
     def to_orm(self) -> OpportunityOrm:
         """Convert schema to ORM model."""
@@ -58,12 +59,14 @@ class OpportunitySchema(BaseSchema):
         setattr(orm, 'currency', self.currency or "USD")
         setattr(orm, 'know_more_link', self.know_more_link)
         setattr(orm, 'platform_id', self.platform_id)
+        setattr(orm, 'slug', self.slug)
         setattr(orm, 'exclusive', self.exclusive or False)
         setattr(orm, 'active', self.active if self.active is not None else True)
         setattr(orm, 'is_verified', self.is_verified or False)
         setattr(orm, 'is_featured', self.is_featured or False)
         setattr(orm, 'is_big', self.is_big or False)
-
+        setattr(orm, 'click_count', self.click_count or 0)
+        
         # Remove formatted reward amount from the schema
         self.formatted_reward_amount = None
         
@@ -93,6 +96,7 @@ class OpportunitySchema(BaseSchema):
             currency=cast(str | None, orm.currency) or "USD",
             know_more_link=cast(str, orm.know_more_link),
             platform_id=cast(str | None, orm.platform_id),
+            slug=cast(str | None, orm.slug),
             exclusive=cast(bool | None, orm.exclusive) or False,
             active=cast(bool | None, orm.active) if orm.active is not None else True,
             is_verified=cast(bool | None, orm.is_verified) or False,
@@ -106,5 +110,6 @@ class OpportunitySchema(BaseSchema):
             like_count=cast(int | None, orm.like_count) or 0,
             view_count=cast(int | None, orm.view_count) or 0,
             dislike_count=cast(int | None, orm.dislike_count) or 0,
+            click_count=cast(int | None, orm.click_count) or 0,
         )
 

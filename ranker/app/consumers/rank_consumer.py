@@ -6,12 +6,14 @@ import logging
 from typing import Any
 
 from shared.queues import RankOpportunityPayload, NotificationIntentPayload, RecomputeForUserPayload
+from shared.schemas.opportunity import OpportunitySchema
 from shared.events import NOTIFICATION_INTENT
 from infra.rabbitmq import RabbitMQClient, RabbitMQMessage
 
 from app.service.ranking import RankingService
 from app.service.matcher import OpportunityMatcher
 from app.repository.opportunity import OpportunityRepository
+from infra.config import config
 
 logger = logging.getLogger(__name__)
 
@@ -84,44 +86,57 @@ class RankConsumer:
     async def _emit_notification_intents(self, opportunity_id: int, platform_name: str):
         """Emit notification intents for users who match the opportunity."""
         try:
-            # Load opportunity
-            opportunity = await self.opportunity_repo.get_by_id(opportunity_id)
-            if not opportunity:
+            # Load opportunity and convert to schema
+            orm_opportunity = await self.opportunity_repo.get_by_id(opportunity_id)
+            if not orm_opportunity:
                 logger.error(f"Opportunity {opportunity_id} not found for notifications")
                 return
             
-            # Find users who match this opportunity
+            opportunity = OpportunitySchema.from_orm_entity(orm_opportunity)
+            
+            # Find users who match this opportunity (now includes scores and location filtering)
             matched_users = await self.matcher.match_opportunity_with_users_and_skills(
                 opportunity,
                 min_skill_overlap=1,
                 rank_by_relevance=True
             )
-            
+
             if not matched_users:
                 logger.info(f"No users matched opportunity {opportunity_id} for notifications")
                 return
-            
+
             # Emit notification intent for each matched user
             notification_count = 0
-            for user, matched_skills in matched_users:
+            filtered_out_count = 0
+
+            for user, matched_skills, match_score in matched_users:
                 try:
-                    # Calculate relevance score
-                    relevance_score = len(matched_skills) / max(len(opportunity.key_skills or []), 1) if isinstance(opportunity.key_skills, list) else 0
-                    
-                    # Only notify if relevance score is above threshold
-                    if relevance_score < 0.3:
+                    # Use the enhanced match score from the matcher (already includes location check)
+                    relevance_score = match_score
+
+                    # Configurable threshold for notification relevance
+                    threshold = config.NOTIFICATION_RELEVANCE_THRESHOLD
+                    if relevance_score < threshold:
+                        opp_skills = opportunity.key_skills or []
+                        if not isinstance(opp_skills, list):
+                            opp_skills = []
+                        logger.debug(
+                            f"User {user.user_id} filtered out: score {relevance_score:.3f} < {threshold} "
+                            f"(matched {len(matched_skills)}/{len(opp_skills)} skills)"
+                        )
+                        filtered_out_count += 1
                         continue
-                    
-                    # Create notification intent
+
+                    # Create notification intent with enhanced data
                     intent = NotificationIntentPayload(
                         user_id=user.user_id,
                         opportunity_id=opportunity_id,
                         relevance_score=min(relevance_score, 1.0),
                         matched_skills=matched_skills,
                         opportunity_type=opportunity.opportunity_type or "" if isinstance(opportunity.opportunity_type, str) else "",
-                        location_match=True  # Simplified for now
+                        location_match=True  # Already verified by matcher
                     )
-                    
+
                     # Publish notification intent
                     await self.rabbitmq.publish(
                         RabbitMQMessage(
@@ -130,13 +145,21 @@ class RankConsumer:
                         )
                     )
                     notification_count += 1
-                    
+
+                    logger.debug(
+                        f"Emitted notification for user {user.user_id}: "
+                        f"score {relevance_score:.3f}, matched skills: {matched_skills}"
+                    )
+
                 except Exception as e:
                     logger.error(f"Error emitting notification intent for user {user.user_id}: {e}")
                     continue
-            
-            logger.info(f"📤 Emitted {notification_count} notification intents for opportunity {opportunity_id}")
-            
+
+            logger.info(
+                f"📤 Emitted {notification_count} notification intents for opportunity {opportunity_id} "
+                f"({filtered_out_count} users filtered out by threshold)"
+            )
+
         except Exception as e:
             logger.error(f"Error emitting notification intents for opportunity {opportunity_id}: {e}")
             # Don't raise - notification failure shouldn't break ranking
