@@ -37,12 +37,23 @@ class ServerConsumer:
         """
         try:
             logger.debug(f"Received message from queue: {message}")
-            
+
             # Convert the message dictionary to an OpportunityNotificationPayload object
             data = OpportunityNotificationPayload(**message)
 
+            # Handle backward compatibility: prioritize user_id, fall back to username
             user_id = data.user_id
             username = data.username
+
+            if not user_id and username:
+                # Old format or missing user_id: use username as user_id for backward compatibility
+                user_id = username
+                logger.debug(f"Using username '{username}' as user_id for backward compatibility")
+
+            if not user_id:
+                logger.error(f"Message missing both user_id and username: {message}")
+                raise ValueError("Message must contain either user_id or username")
+
             text = data.message
 
             logger.info(f"Processing notification for user_id: {user_id} (username: {username})")

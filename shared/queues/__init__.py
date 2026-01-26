@@ -53,7 +53,8 @@ class OpportunityNotificationPayload(BaseModel):
 
     Ready-to-send notification message.
     """
-    username: str
+    user_id: Optional[str] = None  # Made optional for backward compatibility
+    username: Optional[str] = None
     message: str
     opportunity_id: Optional[int] = None
     matched_skills: Optional[list[str]] = None
