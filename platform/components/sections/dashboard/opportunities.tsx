@@ -11,6 +11,8 @@ import { trackGA4Event } from "@/lib/analytics";
 import TransparentButton from "@/components/common/buttons/transparent";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
+import { useRouter, useSearchParams } from "next/navigation";
+
 interface DashboardOpportunitiesProps {
   type?: OpportunityTypeFilter;
   heading?: string;
@@ -20,8 +22,15 @@ export default function DashboardOpportunities({
   type,
   heading,
 }: DashboardOpportunitiesProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { userId, isLoading: isAuthLoading } = useAuth();
-  const [currentPage, setCurrentPage] = useState(1);
+  
+  // Initialize page from URL or default to 1
+  const [currentPage, setCurrentPage] = useState(() => {
+    const page = searchParams.get("page");
+    return page ? parseInt(page, 10) : 1;
+  });
   
   const {
     opportunities,
@@ -38,17 +47,36 @@ export default function DashboardOpportunities({
   const sessionStartRef = useRef<number>(Date.now());
   const opportunitiesViewedRef = useRef<Set<string>>(new Set());
 
+  // Sync state with URL changes (e.g., back button)
+  useEffect(() => {
+    const page = searchParams.get("page");
+    const pageNum = page ? parseInt(page, 10) : 1;
+    if (pageNum !== currentPage) {
+      setCurrentPage(pageNum);
+    }
+  }, [searchParams]);
+
+  // Update URL when page changes
+  const handlePageChange = (newPage: number) => {
+    setCurrentPage(newPage);
+    const params = new URLSearchParams(searchParams.toString());
+    if (newPage === 1) {
+      params.delete("page");
+    } else {
+      params.set("page", newPage.toString());
+    }
+    const query = params.toString();
+    router.push(query ? `?${query}` : window.location.pathname, { scroll: false });
+  };
+
   // Reset to page 1 when type changes
   useEffect(() => {
-    setCurrentPage(1);
+    handlePageChange(1);
   }, [type]);
 
   // Scroll to top when page changes
   useEffect(() => {
-    const section = document.getElementById("dashboard-opportunities");
-    if (section) {
-      section.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }, [currentPage]);
 
   // Track dashboard section view
@@ -149,7 +177,7 @@ export default function DashboardOpportunities({
               <TransparentButton
                 onClick={() => {
                   if (currentPage > 1) {
-                    setCurrentPage((prev) => prev - 1);
+                    handlePageChange(currentPage - 1);
                   }
                 }}
                 className={
@@ -172,7 +200,7 @@ export default function DashboardOpportunities({
               <TransparentButton
                 onClick={() => {
                   if (hasNextPage) {
-                    setCurrentPage((prev) => prev + 1);
+                    handlePageChange(currentPage + 1);
                   }
                 }}
                 className={
