@@ -135,7 +135,7 @@ export default function OpportunityCard({
     trackGA4Event("opportunity_click", {
       opportunity_id: opportunity.id.toString(),
       opportunity_type: opportunity.opportunity_type,
-      link_url: opportunity.view_link,
+      link_url: `${opportunity.view_link}?redirect=true`,
       link_text: "View",
     });
   };
@@ -179,7 +179,7 @@ export default function OpportunityCard({
               className={cn(isMobile && "w-full flex flex-row justify-between")}
             >
               <Link
-                href={opportunity.view_link}
+                href={`${opportunity.view_link}?redirect=true`}
                 target="_blank"
                 onClick={handleViewClick}
               >
@@ -498,7 +498,7 @@ export function MiniOpportunityCard({
     trackGA4Event("opportunity_click", {
       opportunity_id: opportunity.id.toString(),
       opportunity_type: opportunity.opportunity_type,
-      link_url: opportunity.view_link,
+      link_url: `${opportunity.view_link}?redirect=true`,
       link_text: "View",
     });
   };
@@ -506,7 +506,7 @@ export function MiniOpportunityCard({
   return (
     <>
       <Link
-        href={opportunity.view_link}
+        href={`${opportunity.view_link}?redirect=true`}
         target="_blank"
         onClick={handleMiniCardClick}
       >
