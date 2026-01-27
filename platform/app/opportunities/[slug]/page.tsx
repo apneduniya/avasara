@@ -192,20 +192,21 @@ export default async function OpportunityPage({
   };
 
   // Structured Data (JSON-LD) for SEO
+  const isJob = opportunity.opportunity_type === "job";
+  const isGrant = opportunity.opportunity_type === "grant" || opportunity.opportunity_type === "scholarship";
+  const isEvent = opportunity.opportunity_type === "events" || opportunity.opportunity_type === "hackathon";
+
   const structuredData = {
     "@context": "https://schema.org",
-    "@type": opportunity.opportunity_type === "job" 
-      ? "JobPosting" 
-      : opportunity.opportunity_type === "grant" || opportunity.opportunity_type === "scholarship"
-      ? "Grant"
-      : "Event",
+    "@type": isJob ? "JobPosting" : isGrant ? "Grant" : isEvent ? "Event" : "Event",
+    name: opportunity.title,
     title: opportunity.title,
     description: opportunity.description,
     datePosted: opportunity.created_at,
     dateModified: opportunity.updated_at,
     validThrough: opportunity.deadline,
-    ...(opportunity.opportunity_type === "job" && {
-      employmentType: "FULL_TIME", // Default to FULL_TIME for Google Jobs
+    ...(isJob && {
+      employmentType: "FULL_TIME",
       hiringOrganization: {
         "@type": "Organization",
         name: opportunity.company_name || basicInfo.name,
@@ -217,17 +218,44 @@ export default async function OpportunityPage({
           "@type": "PostalAddress",
           addressLocality: opportunity.location || "Remote",
           addressRegion: "Global",
-          addressCountry: "US", // Default country
+          addressCountry: "US",
         },
       },
     }),
-    ...((opportunity.opportunity_type !== "job" && opportunity.company_name) && {
+    ...(isEvent && {
+      startDate: opportunity.created_at, // Fallback to created_at if no start date
+      endDate: opportunity.deadline,
+      eventStatus: "https://schema.org/EventScheduled",
+      eventAttendanceMode: opportunity.location?.toLowerCase().includes("remote") || !opportunity.location
+        ? "https://schema.org/OnlineEventAttendanceMode"
+        : "https://schema.org/OfflineEventAttendanceMode",
+      location: opportunity.location?.toLowerCase().includes("remote") || !opportunity.location
+        ? {
+            "@type": "VirtualLocation",
+            url: `${basicInfo.website}/opportunities/${slug}`,
+          }
+        : {
+            "@type": "Place",
+            name: opportunity.location,
+            address: {
+              "@type": "PostalAddress",
+              addressLocality: opportunity.location,
+            },
+          },
+      organizer: {
+        "@type": "Organization",
+        name: opportunity.company_name || basicInfo.name,
+        url: basicInfo.website,
+      },
+      image: `${basicInfo.website}/api/og/opportunity/image?title=${encodeURIComponent(opportunity.title)}`,
+    }),
+    ...((!isJob && !isEvent && opportunity.company_name) && {
       hiringOrganization: {
         "@type": "Organization",
         name: opportunity.company_name,
       },
     }),
-    ...((opportunity.opportunity_type !== "job" && opportunity.location) && {
+    ...((!isJob && !isEvent && opportunity.location) && {
       jobLocation: {
         "@type": "Place",
         address: {
