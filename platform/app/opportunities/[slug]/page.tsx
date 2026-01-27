@@ -86,7 +86,10 @@ export async function generateMetadata({
         opportunity.location && `Location: ${opportunity.location}`,
     ].filter(Boolean);
 
-    const description = descriptionParts.join(" • ").substring(0, 160);
+    const description = descriptionParts.join(" • ");
+    const finalDescription = description.length > 160 
+        ? description.substring(0, 157).split(" ").slice(0, -1).join(" ") + "..."
+        : description;
 
     // Build canonical URL
     const canonicalUrl = `${basicInfo.website}/opportunities/${slug}`;
@@ -121,7 +124,7 @@ export async function generateMetadata({
 
     return constructMetaData({
         title,
-        description,
+        description: finalDescription,
         ogImage: ogImageUrl,
         url: canonicalUrl,
         keywords,
@@ -176,7 +179,7 @@ export default async function OpportunityPage({
         "@type": "ListItem",
         position: 2,
         name: "Opportunities",
-        item: basicInfo.website,
+        item: `${basicInfo.website}/opportunities`,
       },
       {
         "@type": "ListItem",
@@ -200,13 +203,30 @@ export default async function OpportunityPage({
     datePosted: opportunity.created_at,
     dateModified: opportunity.updated_at,
     validThrough: opportunity.deadline,
-    ...(opportunity.company_name && {
+    ...(opportunity.opportunity_type === "job" && {
+      employmentType: "FULL_TIME", // Default to FULL_TIME for Google Jobs
+      hiringOrganization: {
+        "@type": "Organization",
+        name: opportunity.company_name || basicInfo.name,
+        sameAs: basicInfo.website,
+      },
+      jobLocation: {
+        "@type": "Place",
+        address: {
+          "@type": "PostalAddress",
+          addressLocality: opportunity.location || "Remote",
+          addressRegion: "Global",
+          addressCountry: "US", // Default country
+        },
+      },
+    }),
+    ...((opportunity.opportunity_type !== "job" && opportunity.company_name) && {
       hiringOrganization: {
         "@type": "Organization",
         name: opportunity.company_name,
       },
     }),
-    ...(opportunity.location && {
+    ...((opportunity.opportunity_type !== "job" && opportunity.location) && {
       jobLocation: {
         "@type": "Place",
         address: {
@@ -251,7 +271,6 @@ export default async function OpportunityPage({
 
             {/* Visible SEO-friendly content - NOT hidden (Google penalizes hidden content) */}
             <div className="sr-only">
-                <h1>{opportunity.title}</h1>
                 <p>{opportunity.description}</p>
                 {opportunity.company_name && <p>Company: {opportunity.company_name}</p>}
                 <p>Platform: {opportunity.platform_name}</p>

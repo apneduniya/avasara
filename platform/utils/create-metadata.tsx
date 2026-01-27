@@ -81,7 +81,7 @@ export function constructMetaData({
     },
     verification: {
       // Add Google Search Console verification if needed
-      // google: "your-verification-code",
+      google: process.env.NEXT_PUBLIC_GA_ID || "G-BYRYQ8Q52L",
     },
   };
 }
