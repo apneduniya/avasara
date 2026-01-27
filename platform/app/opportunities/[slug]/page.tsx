@@ -4,6 +4,7 @@ import basicInfo from "@/data/basic.json";
 import OpportunityClient from "./client";
 import StatusSection from "@/components/sections/status";
 import { ISingleOpportunity } from "@/types/opportunities";
+import { Suspense } from "react";
 
 
 async function getOpportunity(slug: string): Promise<{ opportunity: ISingleOpportunity | null; error: string | null }> {
@@ -288,11 +289,17 @@ export default async function OpportunityPage({
             </div>
 
             {/* Client component handles redirect */}
-            <OpportunityClient
-                slug={slug}
-                opportunity={opportunity}
-                telegramUsername={resolvedSearchParams.telegram_username}
-            />
+            <Suspense fallback={
+                <StatusSection title="Loading opportunity..." success={true}>
+                    <p>Please wait while we load the details.</p>
+                </StatusSection>
+            }>
+                <OpportunityClient
+                    slug={slug}
+                    opportunity={opportunity}
+                    telegramUsername={resolvedSearchParams.telegram_username}
+                />
+            </Suspense>
         </>
     );
 }

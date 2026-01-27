@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useOpportunitiesForYou } from "@/hooks/use-opportunities";
 import OpportunityCard, { OpportunityCardSkeleton } from "@/components/common/cards/opportunity";
@@ -18,7 +18,7 @@ interface DashboardOpportunitiesProps {
   heading?: string;
 }
 
-export default function DashboardOpportunities({
+function DashboardOpportunitiesContent({
   type,
   heading,
 }: DashboardOpportunitiesProps) {
@@ -217,5 +217,31 @@ export default function DashboardOpportunities({
         )}
       </section>
     </>
+  );
+}
+
+export default function DashboardOpportunities(
+  props: DashboardOpportunitiesProps
+) {
+  return (
+    <Suspense
+      fallback={
+        <section
+          id="dashboard-opportunities"
+          className="w-[70%] flex-1 flex flex-col"
+        >
+          <h1 className="font-semibold my-4 md:my-7 text-2xl md:text-4xl text-black">
+            {props.heading || "Opportunities handpicked for you"}
+          </h1>
+          <div className="flex flex-col gap-3">
+            <OpportunityCardSkeleton />
+            <OpportunityCardSkeleton />
+            <OpportunityCardSkeleton />
+          </div>
+        </section>
+      }
+    >
+      <DashboardOpportunitiesContent {...props} />
+    </Suspense>
   );
 }
