@@ -1,5 +1,5 @@
 from shared.models.core.pageable import PageResponseSchema
-from schema.opportunity import ForYouOpportunityResponse
+from app.schema.opportunity import ForYouOpportunityResponse
 import typing as t
 from typing import cast, Literal
 
