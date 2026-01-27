@@ -24,6 +24,7 @@ class PublicOpportunityResponse(BaseModel):
     user_dislike_reason: str | None = None
     created_at: UTCDateTime | None = None
     updated_at: UTCDateTime | None = None
+    slug: str | None = None
 
 class ForYouOpportunityResponse(PublicOpportunityResponse):
     ...
