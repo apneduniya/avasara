@@ -6,6 +6,7 @@ from typing import Any, Callable, Optional, TypeVar
 from fastapi import Request
 
 from app.core.logging import logger
+from infra.config import config
 from infra.redis_client.client import get_redis_client
 
 T = TypeVar("T")
@@ -36,6 +37,7 @@ def cached(ttl: int = 1800, key_prefix: str = "cache"):
 
             # Build cache key from query params and user ID if available
             # We include the path to prevent key collisions across different endpoints
+            # We also include the Redis version from config
             cache_params = {
                 k: v for k, v in request.query_params.items()
             }
@@ -46,13 +48,14 @@ def cached(ttl: int = 1800, key_prefix: str = "cache"):
             # Create unique hash including path and params
             key_data = {
                 "path": request.url.path,
-                "params": cache_params
+                "params": cache_params,
+                "version": config.REDIS_DEFAULT_VERSION
             }
             
             param_hash = hashlib.md5(
                 json.dumps(key_data, sort_keys=True).encode()
             ).hexdigest()
-            cache_key = f"{key_prefix}:{user_id}:{param_hash}"
+            cache_key = f"{config.REDIS_DEFAULT_VERSION}:{key_prefix}:{user_id}:{param_hash}"
             
             redis = await get_redis_client()
             if redis:
@@ -62,6 +65,8 @@ def cached(ttl: int = 1800, key_prefix: str = "cache"):
                         logger.info(f"🚀 Cache HIT | {request.url.path} | Key: {cache_key}")
                         data = json.loads(cached_data.decode('utf-8'))
                         return data
+                    else:
+                        logger.debug(f"Cache MISS | {request.url.path} | Key: {cache_key}")
                 except Exception as e:
                     logger.debug(f"Cache read error: {e}")
 

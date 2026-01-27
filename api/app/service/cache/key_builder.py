@@ -8,6 +8,9 @@ from typing import List
 from app.service.cache.types import CacheType
 
 
+from infra.config import config
+
+
 class CacheKeyBuilder:
     """
     Utility class for building consistent cache keys.
@@ -25,7 +28,7 @@ class CacheKeyBuilder:
     def build_key(
         cache_type: CacheType | str,
         *parts: str,
-        version: str = "v1"
+        version: str | None = None
     ) -> str:
         """
         Build a cache key from cache type and parts.
@@ -33,7 +36,7 @@ class CacheKeyBuilder:
         Args:
             cache_type: Cache type enum or string
             *parts: Variable number of string parts to include in key
-            version: Version suffix (default: "v1")
+            version: Version suffix (uses config.REDIS_DEFAULT_VERSION if None)
             
         Returns:
             Formatted cache key string
@@ -50,8 +53,11 @@ class CacheKeyBuilder:
         # Filter out empty parts
         valid_parts = [str(part) for part in parts if part]
         
+        # Use provided version or default from config
+        version_str = version or config.REDIS_DEFAULT_VERSION
+        
         # Build key: type:part1:part2:...:version
-        key_parts: List[str] = [cache_type_str] + valid_parts + [version]
+        key_parts: List[str] = [cache_type_str] + valid_parts + [version_str]
         
         return ":".join(key_parts)
     
@@ -59,7 +65,7 @@ class CacheKeyBuilder:
     def build_pattern(
         cache_type: CacheType | str,
         *parts: str,
-        version: str = "v1"
+        version: str | None = None
     ) -> str:
         """
         Build a cache key pattern for bulk operations (e.g., SCAN, invalidate).
@@ -69,7 +75,7 @@ class CacheKeyBuilder:
         Args:
             cache_type: Cache type enum or string
             *parts: Variable number of string parts (can include wildcards)
-            version: Version suffix (default: "v1")
+            version: Version suffix (uses config.REDIS_DEFAULT_VERSION if None)
             
         Returns:
             Formatted cache key pattern string
@@ -82,7 +88,10 @@ class CacheKeyBuilder:
         
         valid_parts = [str(part) for part in parts if part]
         
-        key_parts: List[str] = [cache_type_str] + valid_parts + [version]
+        # Use provided version or default from config
+        version_str = version or config.REDIS_DEFAULT_VERSION
+        
+        key_parts: List[str] = [cache_type_str] + valid_parts + [version_str]
         
         return ":".join(key_parts)
 
