@@ -5,7 +5,7 @@ export interface IOpportunity {
   title: string;
   description: string;
   company_name: string;
-  company_logo: string;
+  company_logo: string | undefined;
   platform_name: string;
   deadline: string;
   key_skills: string[];
@@ -28,6 +28,27 @@ export interface IOpportunity {
   platform_logo: IPlatformLogo;
   user_interaction?: "like" | "dislike" | null;
   user_dislike_reason?: string | null;
+}
+
+export interface ISingleOpportunity {
+  id: number;
+  title: string;
+  description: string;
+  company_name: string | null;
+  company_logo: string | null;
+  deadline: string;
+  key_skills: string[];
+  opportunity_type: "job" | "internship" | "freelance" | "hackathon" | "scholarship" | "fellowship" | "grant" | "events" | "other";
+  location: string | null;
+  formatted_reward_amount: string | null;
+  know_more_link: string;
+  platform_name: string;
+  is_verified?: boolean;
+  is_featured?: boolean;
+  currency: string;
+  reward_amount: number;
+  created_at: string;
+  updated_at: string;
 }
 
 export type OpportunityDeadlineFilter = "day" | "week" | "month" | "year";

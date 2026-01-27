@@ -1,34 +1,12 @@
 import { Metadata } from "next";
 import { constructMetaData } from "@/utils/create-metadata";
 import basicInfo from "@/data/basic.json";
-import OpportunityRedirectClient from "./client";
+import OpportunityClient from "./client";
 import StatusSection from "@/components/sections/status";
+import { ISingleOpportunity } from "@/types/opportunities";
 
 
-interface Opportunity {
-    id: number;
-    title: string;
-    description: string;
-    company_name: string | null;
-    platform_name: string;
-    deadline: string;
-    key_skills: string[];
-    opportunity_type: string;
-    location: string | null;
-    reward_amount: number | null;
-    currency: string | null;
-    formatted_reward_amount: string | null;
-    know_more_link: string;
-    platform_id: string | null;
-    exclusive: boolean;
-    active: boolean;
-    is_verified: boolean;
-    is_featured: boolean;
-    created_at: string;
-    updated_at: string;
-}
-
-async function getOpportunity(slug: string): Promise<{ opportunity: Opportunity | null; error: string | null }> {
+async function getOpportunity(slug: string): Promise<{ opportunity: ISingleOpportunity | null; error: string | null }> {
     try {
         const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
         if (!apiUrl) {
@@ -113,8 +91,17 @@ export async function generateMetadata({
     // Build canonical URL
     const canonicalUrl = `${basicInfo.website}/opportunities/${slug}`;
 
-    // OG Image URL
-    const ogImageUrl = `${basicInfo.website}/api/og/opportunity/${slug}`;
+    // Construct OG image URL with parameters
+    const ogParams = new URLSearchParams({
+        title: opportunity.title.length > 60 ? opportunity.title.substring(0, 57) + "..." : opportunity.title,
+        reward: rewardText,
+        deadline: deadlineText,
+        type: opportunity.opportunity_type,
+        company: opportunity.company_name || '',
+        location: opportunity.location || ''
+    });
+
+    const ogImageUrl = `${basicInfo.website}/api/og/opportunity/image?${ogParams.toString()}`;
 
     // Keywords from skills
     const keywords = [
@@ -282,14 +269,9 @@ export default async function OpportunityPage({
             </div>
 
             {/* Client component handles redirect */}
-            <OpportunityRedirectClient
+            <OpportunityClient
                 slug={slug}
-                opportunity={{
-                    id: opportunity.id,
-                    title: opportunity.title,
-                    know_more_link: opportunity.know_more_link,
-                    type: opportunity.opportunity_type,
-                }}
+                opportunity={opportunity}
                 telegramUsername={resolvedSearchParams.telegram_username}
             />
         </>
