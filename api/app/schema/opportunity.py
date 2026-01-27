@@ -22,6 +22,8 @@ class PublicOpportunityResponse(BaseModel):
     is_featured: bool | None = False
     user_interaction: Literal["like", "dislike", None] | None = None
     user_dislike_reason: str | None = None
+    created_at: UTCDateTime | None = None
+    updated_at: UTCDateTime | None = None
 
 class ForYouOpportunityResponse(PublicOpportunityResponse):
     ...
@@ -44,5 +46,5 @@ class SingleOpportunityResponse(BaseModel):
     is_featured: bool | None = False
     currency: str | None
     reward_amount: float | None = None
-    created_at: UTCDateTime
-    updated_at: UTCDateTime
+    created_at: UTCDateTime | None = None
+    updated_at: UTCDateTime | None = None
