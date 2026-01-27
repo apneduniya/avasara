@@ -28,7 +28,7 @@ from app.type_defs.base import BackendAPIResponse
 from shared.schemas.opportunity import OpportunitySchema
 from shared.schemas.dislike_request import DislikeRequestSchema
 from shared.utils.opportunity_link import get_custom_opportunity_link
-from app.schema.opportunity import ForYouOpportunityResponse, PublicOpportunityResponse
+from app.schema.opportunity import ForYouOpportunityResponse, PublicOpportunityResponse, SingleOpportunityResponse
 
 
 opportunity_router = APIRouter()
@@ -400,7 +400,7 @@ class OpportunityController:
                 detail=f"Error submitting feedback: {e}"
             )
     
-    @opportunity_router.get("/{slug_or_id}", response_model=BackendAPIResponse[OpportunitySchema], status_code=200)
+    @opportunity_router.get("/{slug_or_id}", response_model=BackendAPIResponse[SingleOpportunityResponse], status_code=200)
     @public_rate_limit(requests=100, period=60)
     @cached(key_prefix="opportunity:detail")
     async def get_opportunity(
@@ -430,11 +430,13 @@ class OpportunityController:
             if not opportunity:
                 logger.warning(f"Opportunity not found for slug_or_id: {slug_or_id}")
                 raise HTTPException(status_code=404, detail="Opportunity not found")
+
+            opportunity_schema = SingleOpportunityResponse.model_validate(opportunity.model_dump())
             
             return BackendAPIResponse(
                 success=True,
                 message="Opportunity fetched successfully",
-                data=opportunity
+                data=opportunity_schema
             )
         except HTTPException:
             raise

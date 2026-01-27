@@ -27,3 +27,22 @@ class ForYouOpportunityResponse(PublicOpportunityResponse):
     ...
 
 
+class SingleOpportunityResponse(BaseModel):
+    id: int
+    title: str
+    description: str
+    company_name: str | None = None
+    company_logo: str | None = None
+    deadline: UTCDateTime
+    key_skills: list[str]
+    opportunity_type: Literal["job", "internship", "freelance", "hackathon", "scholarship", "fellowship", "grant", "events", "other"]
+    location: str | None = "remote"
+    formatted_reward_amount: str | None = None
+    know_more_link: str
+    platform_name: str
+    is_verified: bool | None = False
+    is_featured: bool | None = False
+    currency: str | None
+    reward_amount: float | None = None
+    created_at: UTCDateTime
+    updated_at: UTCDateTime
