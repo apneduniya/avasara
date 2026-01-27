@@ -68,6 +68,14 @@ export function constructMetaData({
       creator: basicInfo.socials.twitter_handle,
       site: basicInfo.socials.twitter_handle,
     },
+    appleWebApp: {
+      title: basicInfo.name,
+      statusBarStyle: "default",
+      capable: true,
+    },
+    other: {
+      "whatsapp-author": basicInfo.name,
+    },
     robots: {
       index: true,
       follow: true,

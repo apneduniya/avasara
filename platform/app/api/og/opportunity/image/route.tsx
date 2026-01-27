@@ -61,7 +61,8 @@ export async function GET(request: NextRequest) {
                   gap: "16px",
                 }}
               >
-                <img src={`${baseUrl}${basicInfo.logo}`} alt={basicInfo.name} width={64} height={64} />
+                {/* Using PNG logo for OG image as SVGs are not supported in Satori <img> tags */}
+                <img src={`${baseUrl}/assets/logo.png`} alt={basicInfo.name} width={64} height={64} />
               </div>
               <div
                 style={{
@@ -118,61 +119,61 @@ export async function GET(request: NextRequest) {
                       gap: "12px",
                     }}
                   >
+                    <div
+                      style={{
+                        display: "flex",
+                        fontSize: "24px",
+                        fontWeight: "700",
+                        color: "#059669",
+                      }}
+                    >
+                      {`💰 ${rewardText}`}
+                    </div>
+                  </div>
+                )}
+
+                {/* Deadline */}
                 <div
                   style={{
                     display: "flex",
-                    fontSize: "24px",
-                    fontWeight: "700",
-                    color: "#059669",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: "12px",
                   }}
                 >
-                  {`💰 ${rewardText}`}
+                  <div
+                    style={{
+                      display: "flex",
+                      fontSize: "24px",
+                      fontWeight: "600",
+                      color: "#dc2626",
+                    }}
+                  >
+                    {`📅 ${deadlineText}`}
+                  </div>
                 </div>
-              </div>
-            )}
 
-            {/* Deadline */}
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "row",
-                alignItems: "center",
-                gap: "12px",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  fontSize: "24px",
-                  fontWeight: "600",
-                  color: "#dc2626",
-                }}
-              >
-                {`📅 ${deadlineText}`}
-              </div>
-            </div>
-
-            {/* Location */}
-            {location && (
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: "12px",
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    fontSize: "24px",
-                    fontWeight: "600",
-                    color: "#64748b",
-                    textTransform: "capitalize",
-                  }}
-                >
-                  {`📍 ${location}`}
-                </div>
+                {/* Location */}
+                {location && (
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: "12px",
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        fontSize: "24px",
+                        fontWeight: "600",
+                        color: "#64748b",
+                        textTransform: "capitalize",
+                      }}
+                    >
+                      {`📍 ${location}`}
+                    </div>
                   </div>
                 )}
               </div>
@@ -191,15 +192,17 @@ export async function GET(request: NextRequest) {
                 borderTop: "2px solid #e2e8f0",
               }}
             >
-              <div
-                style={{
-                  fontSize: "20px",
-                  color: "#64748b",
-                  fontWeight: "500",
-                }}
-              >
-                {companyName}
-              </div>
+              {companyName && (
+                <div
+                  style={{
+                    fontSize: "20px",
+                    color: "#64748b",
+                    fontWeight: "500",
+                  }}
+                >
+                  {companyName}
+                </div>
+              )}
               <div
                 style={{
                   fontSize: "20px",
