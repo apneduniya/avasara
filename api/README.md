@@ -1,12 +1,13 @@
 # Avasara API Service
 
-Thin API gateway that handles HTTP requests and enqueues jobs to other services.
+Thin API gateway that handles HTTP requests and serves precomputed data. Never blocks on ranking computation.
 
 ## Responsibilities
 
 - **Authentication & Authorization** - Verify user identity
 - **Request Validation** - Validate incoming requests
-- **Read Operations** - Query database for data
+- **Read Operations** - Serve precomputed rankings and opportunity data
+- **Fallback Logic** - Intelligent fallbacks when no precomputed data exists
 - **Job Enqueuing** - Publish messages to queues for async processing
 - **Rate Limiting** - Protect against abuse
 - **Metrics** - Expose Prometheus metrics
@@ -14,21 +15,23 @@ Thin API gateway that handles HTTP requests and enqueues jobs to other services.
 ## Does NOT
 
 - Scrape data
-- Rank opportunities
+- **Compute rankings** (reads precomputed rankings only)
 - Send notifications
 - Process background tasks
+- **Block on async operations**
 
 ## API Endpoints
 
 ### Users
 - `POST /api/v1/users/onboarding` - Create user profile
 - `GET /api/v1/users/profile` - Get user profile
-- `PUT /api/v1/users/profile` - Update user profile
+- `PUT /api/v1/users/profile` - Update user profile (triggers ranking recompute)
 
 ### Opportunities
 - `GET /api/v1/opportunities` - List opportunities (paginated)
-- `POST /api/v1/opportunities/{id}/like` - Like opportunity
-- `POST /api/v1/opportunities/{id}/dislike` - Dislike opportunity
+- `GET /api/v1/opportunities/for-you` - **Personalized feed (precomputed rankings)**
+- `POST /api/v1/opportunities/{id}/like` - Like opportunity (triggers ranking recompute)
+- `POST /api/v1/opportunities/{id}/dislike` - Dislike opportunity (triggers ranking recompute)
 
 ### Invite Codes
 - `POST /api/v1/invite-codes` - Create invite code
@@ -40,11 +43,30 @@ Thin API gateway that handles HTTP requests and enqueues jobs to other services.
 ### Status
 - `GET /api/v1/status` - Health check
 
+## Ranking Architecture
+
+### /for-you Endpoint Behavior
+1. **Read precomputed ranking** from `user_opportunity_rankings` table
+2. **If ranking exists** → return immediately (< 200ms)
+3. **If no ranking** → use intelligent fallback + trigger background recompute
+4. **Never blocks** on ranking computation
+5. **Never returns empty** - always provides opportunities
+
+### Fallback Strategy (Multi-layered)
+1. **Skill-filtered recent** opportunities (primary)
+2. **Popular opportunities** based on interaction counts (secondary)
+3. **Trending opportunities** based on recent creation (tertiary)
+
+### Recompute Triggers
+- **Profile updates** (skills = immediate, preferences = 5min debounce)
+- **User feedback** (15min debounce)
+- **Cache misses** (immediate background trigger)
+
 ## Queue Publishing
 
 ### Background Tasks
 - `background.process_feedback` - Like/dislike processing
-- `background.recompute_for_user` - Trigger re-ranking for user
+- `background.recompute_for_user` - Trigger ranking recomputation with debouncing
 
 ## Environment Variables
 

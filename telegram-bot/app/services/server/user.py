@@ -66,13 +66,15 @@ class UserService:
             # Sign the request data
             signed_data, signature = sign_request_data(request_data)
             
-            # Add signature to data payload
+            # Prepare headers with bot signature
+            headers = {}
             if signature:
-                signed_data["signature"] = signature
+                headers["X-Bot-Signature"] = signature
             
             response = self.api.put(
                 UserAPIRoutes.UPDATE_TELEGRAM_CHAT_ID,
-                data=signed_data
+                data=signed_data,
+                headers=headers
             )
             return response.get("success", False)
         except Exception as e:
@@ -122,9 +124,10 @@ class UserService:
             # Sign the request data
             signed_data, signature = sign_request_data(update_data)
             
-            # Add signature to data payload
+            # Prepare headers with bot signature
+            headers = {}
             if signature:
-                signed_data["signature"] = signature
+                headers["X-Bot-Signature"] = signature
             
             # Call backend API
             # Note: This endpoint will need to be created in the backend
@@ -132,7 +135,8 @@ class UserService:
             # The backend endpoint should accept telegram_username and update preferences
             response = self.api.put(
                 UserAPIRoutes.UPDATE_NOTIFICATION_PREFERENCES,
-                data={**signed_data, "telegram_username": telegram_username}
+                data={**signed_data, "telegram_username": telegram_username},
+                headers=headers
             )
             return response.get("success", False)
         except Exception as e:

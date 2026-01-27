@@ -1,8 +1,8 @@
-import datetime
-import typing as t
-from typing import Literal, Optional, Dict, Tuple
+from datetime import timedelta
+from typing import Literal, Optional, Dict, Tuple, cast
 
 from app.core.logging import logger
+from shared.constants.timestamp import utc_now, UTCDateTime
 
 
 # Type alias for deadline keywords
@@ -17,7 +17,7 @@ DEADLINE_WINDOWS_DAYS: Dict[DeadlineKeyword, int] = {
 }
 
 
-def get_deadline_range(keyword: Optional[DeadlineKeyword]) -> Optional[Tuple[datetime.datetime, datetime.datetime]]:
+def get_deadline_range(keyword: Optional[DeadlineKeyword]) -> Optional[Tuple[UTCDateTime, UTCDateTime]]:
     """
     Resolve a human keyword like 'day', 'week', 'month', 'year' into a
     concrete [now, now+delta] datetime range in UTC.
@@ -28,7 +28,7 @@ def get_deadline_range(keyword: Optional[DeadlineKeyword]) -> Optional[Tuple[dat
     if not keyword:
         return None
 
-    normalized = t.cast(DeadlineKeyword, keyword.lower().strip())
+    normalized = cast(DeadlineKeyword, keyword.lower().strip())
     days = DEADLINE_WINDOWS_DAYS.get(normalized)
 
     if days is None:
@@ -36,8 +36,8 @@ def get_deadline_range(keyword: Optional[DeadlineKeyword]) -> Optional[Tuple[dat
         return None
 
     # Use timezone-aware UTC datetimes so it plays nicely with DB DateTime(timezone=True)
-    now = datetime.datetime.now(datetime.timezone.utc)
-    end = now + datetime.timedelta(days=days)
+    now = utc_now()
+    end = now + timedelta(days=days)
 
     return now, end
 

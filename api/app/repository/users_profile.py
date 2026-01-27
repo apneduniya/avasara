@@ -1,5 +1,4 @@
 from typing import List, cast
-from datetime import datetime, timezone
 from contextlib import AsyncExitStack
 
 from sqlalchemy import select, func
@@ -10,6 +9,7 @@ from shared.models.users_profile import UserProfileOrm
 from app.repository.base import GenericRepository
 from infra.postgres.session import get_db_session
 from app.core.logging import logger
+from shared.constants.timestamp import utc_now
 
 
 class UsersProfileRepository(GenericRepository[UserProfileOrm]):
@@ -126,7 +126,7 @@ class UsersProfileRepository(GenericRepository[UserProfileOrm]):
                 
                 if not cast(bool, user.onboarding_completed):
                     setattr(user, 'onboarding_completed', True)
-                    setattr(user, 'onboarding_completed_at', datetime.now(timezone.utc))
+                    setattr(user, 'onboarding_completed_at', utc_now())
                 
                 s.add(user)
                 await s.flush()

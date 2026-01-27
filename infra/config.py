@@ -32,6 +32,13 @@ class Config(BaseSettings):
     RABBITMQ_EXCHANGE_NAME: str = "default_exchange"
     RABBITMQ_EXCHANGE_TYPE: str = "direct"
     RABBITMQ_URL: str = ""  # For CloudAMQP or other managed services
+    RABBITMQ_QUEUE_MAX_PRIORITY: int = 10 # Maximum priority for RabbitMQ messages (0-255), lower = lower priority
+
+    # Trending Opportunities Ranking Configuration
+    TRENDING_RECENT_UPDATE_MINUTES: int = 60 * 12    # How often to update recent scores (12 hours)
+    TRENDING_FULL_UPDATE_HOURS: int = 24 * 7    # How often to do full recalculation (7 days)
+    TRENDING_RECENT_WINDOW_HOURS: int = 24     # How far back to consider "recent" (24 hours)
+    TRENDING_BATCH_SIZE: int = 100             # Batch size for processing (100 opportunities)
 
     # Bot Configuration
     BOT_USERNAME: str = "avasara_bot"
@@ -120,10 +127,11 @@ class Config(BaseSettings):
     FOR_YOU_RANKING_LIMIT: int = 1000  # Maximum number of opportunities to rank before pagination (improves performance)
     REDIS_STATS_TTL: int = 60 * 60 * 2  # 2 hours
     REDIS_USER_PROFILE_TTL: int = 60 * 30  # 30 minutes
+    RANKING_RECENT_OPPORTUNITIES_LIMIT: int = 1000  # Maximum number of recent opportunities to rank
+    NOTIFICATION_RELEVANCE_THRESHOLD: float = 0.2  # Minimum relevance score (0-1) required for notifications (was 0.3)
     
     # Location Filter Configuration
     GEOAPIFY_API_KEY: str = ""  # API key for Geoapify geocoding service (3k requests/day, 5 req/s free tier)
-    LOCATION_FILTER_MAX_DISTANCE_KM: float = 50.0  # Default maximum distance threshold in kilometers
     LOCATION_FILTER_ENABLED: bool = True  # Feature flag to enable/disable location filtering
     LOCATION_GEOCODE_CACHE_TTL: int = 60 * 60 * 24 * 7  # 7 days cache TTL for geocoding results
 
@@ -169,6 +177,7 @@ class Config(BaseSettings):
         """
         if self.ASYNC_DATABASE_URL:
             return self.ASYNC_DATABASE_URL
+        # return f"postgresql+asyncpg://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}?prepared_statement_cache_size=0" # Disable prepared statement cache to avoid memory leaks
         return f"postgresql+asyncpg://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
 
     @field_validator("LOG_LEVEL")

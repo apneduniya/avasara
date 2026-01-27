@@ -24,14 +24,14 @@ export default function LogoWithText({
         <Image
           src={basicInfo.logo}
           alt={basicInfo.name}
-          width={size === "small" ? 32 : size === "medium" ? 46 : 92}
-          height={size === "small" ? 30 : size === "medium" ? 42 : 84}
+          width={size === "small" ? 52 : size === "medium" ? 76 : 136}
+          height={size === "small" ? 50 : size === "medium" ? 74 : 126}
           className={cn(
             size === "small"
-              ? "w-[32px] h-[30px]"
+              ? "w-[48px] h-[46px]"
               : size === "medium"
-                ? "w-[46px] h-[42px]"
-                : "w-[92px] h-[84px]",
+                ? "w-[68px] h-[66px]"
+                : "w-[122px] h-[114px]",
           )}
           priority
           loading="eager"

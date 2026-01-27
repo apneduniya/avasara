@@ -3,7 +3,6 @@ Repository for user-opportunity interactions.
 """
 
 from typing import List, Dict, cast
-from datetime import datetime, timezone
 from contextlib import AsyncExitStack
 
 from sqlalchemy import select, and_, func
@@ -13,6 +12,7 @@ from shared.models.user_opportunity_interaction import UserOpportunityInteractio
 from app.repository.base import GenericRepository
 from infra.postgres.session import get_db_session
 from app.core.logging import logger
+from shared.constants.timestamp import utc_now, UTCDateTime
 
 
 class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInteractionOrm]):
@@ -101,8 +101,11 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
         dislike_reason: str | None = None,
         dislike_feedback_text: str | None = None,
         session: AsyncSession | None = None
-    ) -> UserOpportunityInteractionOrm | None:
-        """Toggle interaction: if it exists with same type delete; else create/update."""
+    ) -> tuple[UserOpportunityInteractionOrm | None, str | None]:
+        """
+        Toggle interaction: if it exists with same type delete; else create/update.
+        Returns (new_interaction, previous_interaction_type).
+        """
         async with AsyncExitStack() as stack:
             s = session or await stack.enter_async_context(get_db_session())
             return await self._toggle_interaction_internal(
@@ -118,7 +121,7 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
         interaction_type: str,
         dislike_reason: str | None = None,
         dislike_feedback_text: str | None = None
-    ) -> UserOpportunityInteractionOrm | None:
+    ) -> tuple[UserOpportunityInteractionOrm | None, str | None]:
         stmt = select(UserOpportunityInteractionOrm).where(
             and_(
                 UserOpportunityInteractionOrm.user_id == user_id,
@@ -128,17 +131,18 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
         
         result = await session.execute(stmt)
         existing = result.scalar_one_or_none()
+        previous_type = cast(str | None, existing.interaction_type) if existing else None
         
         if existing and cast(str | None, existing.interaction_type) == interaction_type:
             await session.delete(existing)
             await session.flush()
-            return None
+            return None, previous_type
         elif existing:
             setattr(existing, 'interaction_type', interaction_type)
             setattr(existing, 'dislike_reason', dislike_reason)
             setattr(existing, 'dislike_feedback_text', dislike_feedback_text)
             await session.flush()
-            return existing
+            return existing, previous_type
         else:
             interaction = UserOpportunityInteractionOrm(
                 user_id=user_id,
@@ -149,7 +153,7 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
             )
             session.add(interaction)
             await session.flush()
-            return interaction
+            return interaction, None
     
     async def get_user_dislikes(
         self,
@@ -219,10 +223,10 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
                     UserOpportunityInteractionOrm.interaction_type == 'view'
                 )
             ).with_for_update()
-            
+
             existing = (await s.execute(stmt)).scalar_one_or_none()
             if existing:
-                setattr(existing, 'created_at', datetime.now(timezone.utc))
+                setattr(existing, 'created_at', utc_now())
                 await s.flush()
                 return existing
             else:
@@ -234,6 +238,38 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
                 s.add(interaction)
                 await s.flush()
                 return interaction
+
+    async def track_click(
+        self,
+        user_id: str,
+        opportunity_id: str,
+        session: AsyncSession | None = None
+    ) -> UserOpportunityInteractionOrm:
+        """Track that a user clicked on an opportunity."""
+        async with AsyncExitStack() as stack:
+            s = session or await stack.enter_async_context(get_db_session())
+            stmt = select(UserOpportunityInteractionOrm).where(
+                and_(
+                    UserOpportunityInteractionOrm.user_id == user_id,
+                    UserOpportunityInteractionOrm.opportunity_id == opportunity_id,
+                    UserOpportunityInteractionOrm.interaction_type == 'click'
+                )
+            ).with_for_update()
+
+            existing = (await s.execute(stmt)).scalar_one_or_none()
+            if existing:
+                setattr(existing, 'created_at', utc_now())
+                await s.flush()
+                return existing
+            else:
+                interaction = UserOpportunityInteractionOrm(
+                    user_id=user_id,
+                    opportunity_id=opportunity_id,
+                    interaction_type='click'
+                )
+                s.add(interaction)
+                await s.flush()
+                return interaction
     
     async def get_user_interactions_for_opportunities(
         self,
@@ -241,20 +277,23 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
         opportunity_ids: List[str],
         session: AsyncSession | None = None
     ) -> Dict[str, UserOpportunityInteractionOrm]:
-        """Get user interactions for multiple opportunities."""
+        """Get user interactions (like/dislike only) for multiple opportunities."""
         if not opportunity_ids:
             return {}
         
+        # Only fetch like/dislike interactions, not view interactions
         stmt = select(UserOpportunityInteractionOrm).where(
             and_(
                 UserOpportunityInteractionOrm.user_id == user_id,
-                UserOpportunityInteractionOrm.opportunity_id.in_(opportunity_ids)
+                UserOpportunityInteractionOrm.opportunity_id.in_(opportunity_ids),
+                UserOpportunityInteractionOrm.interaction_type.in_(['like', 'dislike'])
             )
         )
         async with AsyncExitStack() as stack:
             s = session or await stack.enter_async_context(get_db_session())
             interactions = (await s.execute(stmt)).scalars().all()
             return {cast(str, interaction.opportunity_id): interaction for interaction in interactions}
+
     
     async def save_feedback(
         self,
@@ -278,7 +317,7 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
             if existing:
                 setattr(existing, 'feedback_rating', rating)
                 setattr(existing, 'feedback_reason', reason)
-                setattr(existing, 'feedback_timestamp', datetime.now(timezone.utc))
+                setattr(existing, 'feedback_timestamp', utc_now())
                 if rating is not None:
                     if rating >= 4:
                         setattr(existing, 'interaction_type', "like")
@@ -294,7 +333,7 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
                     interaction_type=interaction_type,
                     feedback_rating=rating,
                     feedback_reason=reason,
-                    feedback_timestamp=datetime.now(timezone.utc)
+                    feedback_timestamp=utc_now()
                 )
                 s.add(interaction)
                 await s.flush()
@@ -302,7 +341,7 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
     
     async def get_opportunity_interaction_counts(
         self,
-        threshold_date: datetime | None = None,
+        threshold_date: UTCDateTime | None = None,
         limit: int = 10,
         session: AsyncSession | None = None
     ) -> List[tuple[int, int]]:

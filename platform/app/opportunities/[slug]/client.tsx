@@ -1,29 +1,32 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import posthog from "posthog-js";
 import { trackGA4Event } from "@/lib/analytics";
 import StatusSection from "@/components/sections/status";
+import { OpportunitiesService } from "@/services/opportunities";
+import OpportunitySection from "@/components/sections/opportunity";
+import { ISingleOpportunity } from "@/types/opportunities";
+import Navbar from "@/components/layout/navbar";
+import Footer from "@/components/layout/footer";
 
 interface OpportunityRedirectClientProps {
-  opportunity: {
-    id: number;
-    title: string;
-    know_more_link: string;
-    type: string;
-  };
+  slug: string;
+  opportunity: ISingleOpportunity; // Using any for now to avoid re-defining the whole interface
   telegramUsername?: string | null;
 }
 
-export default function OpportunityRedirectClient({
+export default function OpportunityClient({
+  slug,
   opportunity,
   telegramUsername,
 }: OpportunityRedirectClientProps) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAuth();
+  const url = `${process.env.NEXT_PUBLIC_APP_URL}opportunities/${slug}`;
+
 
   useEffect(() => {
     // Extract UTM and tracking parameters from URL
@@ -32,6 +35,8 @@ export default function OpportunityRedirectClient({
     const utmCampaign = searchParams.get('utm_campaign');
     const matchScore = searchParams.get('match_score');
     const opportunityIdParam = searchParams.get('opportunity_id');
+
+    const opportunityService = new OpportunitiesService();
 
     // Debug logging in development
     if (process.env.NODE_ENV === 'development') {
@@ -80,10 +85,17 @@ export default function OpportunityRedirectClient({
       }
     }
 
+    // View opportunity in the backend
+    try {
+      Promise.resolve(opportunityService.viewOpportunity(slug));
+    } catch (error) {
+      console.error("Failed to track view in the backend:", error);
+    }
+
     // Track GA4 opportunity_view event (SEO/business metric)
     trackGA4Event("opportunity_view", {
       opportunity_id: opportunity.id.toString(),
-      opportunity_type: opportunity.type,
+      opportunity_type: opportunity.opportunity_type,
       opportunity_title: opportunity.title,
       // Include attribution data for GA4
       source,
@@ -92,14 +104,28 @@ export default function OpportunityRedirectClient({
       match_score: parsedMatchScore?.toString(),
     });
 
-    // Redirect to actual opportunity link
-    window.location.href = opportunity.know_more_link;
+    // Redirect to actual opportunity link if redirect=true
+    if (searchParams.get('redirect') === 'true') {
+      window.location.href = opportunity.know_more_link;
+    }
   }, [opportunity, user, telegramUsername, searchParams]);
 
+  if (searchParams.get('redirect') === 'true') {
+    return (
+      <StatusSection title="Redirecting to opportunity" success={true}>
+        <p>Taking you to the opportunity</p>
+      </StatusSection>
+    );
+  }
+
   return (
-    <StatusSection title="Redirecting to opportunity" success={true}>
-      <p>Taking you to the opportunity</p>
-    </StatusSection>
+    <>
+      <Navbar bottomBorder />
+      <div className="flex flex-col gap-32 w-full h-full">
+        <OpportunitySection opportunity={opportunity} url={url} />
+      </div>
+      <Footer />
+    </>
   );
 }
 

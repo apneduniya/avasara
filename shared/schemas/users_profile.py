@@ -1,9 +1,8 @@
 from typing import List, Literal, Optional, Mapping, Any, cast
-import datetime
 from pydantic import BaseModel
 from shared.models.core.base import BaseSchema
-
 from shared.models.users_profile import UserProfileOrm
+from shared.constants.timestamp import UTCDateTime
 
 
 class OpportunityDeliveryChannel(BaseModel):
@@ -85,7 +84,7 @@ class UserProfileSchema(BaseSchema):
     
     # Onboarding status
     onboarding_completed: Optional[bool] = False
-    onboarding_completed_at: Optional[datetime.datetime] = None
+    onboarding_completed_at: Optional[UTCDateTime] = None
     
     # Notification preferences
     notifications_paused: Optional[bool] = False
@@ -155,8 +154,8 @@ class UserProfileSchema(BaseSchema):
 
         return cls(
             id=cast(int | None, orm.id),
-            created_at=cast(datetime.datetime, orm.created_at),
-            updated_at=cast(datetime.datetime, orm.updated_at),
+            created_at=cast(UTCDateTime, orm.created_at),
+            updated_at=cast(UTCDateTime, orm.updated_at),
             user_id=cast(str, orm.user_id),
             full_name=cast(str, orm.full_name),
             email=cast(str, orm.email),
@@ -175,7 +174,7 @@ class UserProfileSchema(BaseSchema):
             preferred_currency=cast(str, orm.preferred_currency) or "USD",
             status=cast(Any, orm.status) or "inactive",  # pyright: ignore[reportArgumentType]
             onboarding_completed=cast(bool, orm.onboarding_completed) or False,
-            onboarding_completed_at=cast(datetime.datetime | None, orm.onboarding_completed_at),
+            onboarding_completed_at=cast(UTCDateTime | None, orm.onboarding_completed_at),
             notifications_paused=cast(bool, orm.notifications_paused) or False,
             notification_frequency=cast(Any, orm.notification_frequency) or "realtime",  # pyright: ignore[reportArgumentType]
         )
@@ -236,7 +235,7 @@ class PartialUserProfileUpdate(BaseModel):
     
     # Onboarding and notification preferences
     onboarding_completed: Optional[bool] = None
-    onboarding_completed_at: Optional[datetime.datetime] = None
+    onboarding_completed_at: Optional[UTCDateTime] = None
     notifications_paused: Optional[bool] = None
     notification_frequency: Optional[Literal["realtime", "daily", "weekly"]] = None
 

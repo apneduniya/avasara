@@ -8,11 +8,11 @@ Answers the three key questions:
 """
 
 import logging
-import datetime
 from typing import Optional, List
 
 from shared.schemas.opportunity import OpportunitySchema
 from shared.schemas.users_profile import UserProfileSchema
+from shared.constants.timestamp import UTCDateTime, utc_now, ensure_utc
 from shared.utils.currency import CurrencyFormatter
 from shared.utils.opportunity_link import get_custom_opportunity_link
 from shared.constants import OPPORTUNITY_TYPE_LABELS, SKILL_TAGS
@@ -72,11 +72,11 @@ async def format_reward_range(opportunity: OpportunitySchema, user_currency: str
         return CurrencyFormatter.format_amount(opportunity.reward_amount, opportunity.currency)
 
 
-def get_deadline_urgency(deadline: datetime.datetime) -> Optional[str]:
+def get_deadline_urgency(deadline: UTCDateTime) -> Optional[str]:
     """Determine deadline urgency context."""
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = utc_now()
     if deadline.tzinfo is None:
-        deadline = deadline.replace(tzinfo=datetime.timezone.utc)
+        deadline = ensure_utc(deadline)
 
     time_left = deadline - now
 
@@ -95,28 +95,18 @@ def get_deadline_urgency(deadline: datetime.datetime) -> Optional[str]:
     return None  # Not urgent enough to mention
 
 
+from notifier.app.service.location_matcher import NotifierLocationMatcher
+
+
 def check_location_match(opportunity: OpportunitySchema, user: UserProfileSchema) -> bool:
-    """Check if opportunity location matches user city (city is used for opportunity filtering)."""
-    if not opportunity.location:
-        return False
-
-    opp_location = opportunity.location.lower().strip()
-
-    # Check for exact match or city name match
-    if opp_location == "remote":
-        return True  # Remote matches everyone
-
-    # Only check city (not country) for opportunity filtering
-    user_city = (user.city or "").lower().strip() if user.city else ""
-
-    if not user_city:
-        return False
-
-    # Simple substring match for city names
-    if user_city in opp_location or opp_location in user_city:
-        return True
-
-    return False
+    """Check if opportunity location matches user based on travel patterns."""
+    return NotifierLocationMatcher.check_location_match(
+        user_city=user.city or "",
+        user_country=user.country or "",
+        opp_location=opportunity.location or "",
+        opp_type=opportunity.opportunity_type or "",
+        is_big=opportunity.is_big or False
+    )
 
 
 def get_opportunity_category_label(opportunity_type: str) -> str:
@@ -253,7 +243,11 @@ async def format_enriched_opportunity(
 
     # Why for me? - Location match
     if check_location_match(opportunity, user):
-        message_parts.append(f"📍 Location match: {opportunity.location}")
+        if opportunity.location and isinstance(opportunity.location, str) and len(opportunity.location) > 0:
+            if len(opportunity.location) > 1:
+                message_parts.append(f"📍 Location match: {opportunity.location[0].upper()}{opportunity.location[1:]}")
+            else:
+                message_parts.append(f"🌍 {opportunity.location.upper()}")
 
     # Why for me? - Opportunity type context
     if opportunity.opportunity_type in ["grant", "scholarship"]:
@@ -278,7 +272,9 @@ async def format_enriched_opportunity(
     if opportunity.company_name:
         message_parts.append(f"🏢 {opportunity.company_name}")
 
-    message_parts.append(f"🌍 {opportunity.location}")
+    if opportunity.location:
+        loc = opportunity.location
+        message_parts.append(f"🌍 {loc[0].upper()}{loc[1:]}" if len(loc) > 1 else f"🌍 {loc.upper()}")
 
     # Deadline (always show)
     deadline_str = opportunity.deadline.strftime("%b %d, %Y")
@@ -301,17 +297,6 @@ async def format_enriched_opportunity(
 
     if telegram_username:
         tracking_params["telegram_username"] = telegram_username
-
-    # Use custom opportunity link format with tracking parameters
-    # Frontend will handle authentication and redirect to actual link
-    custom_link = get_custom_opportunity_link(
-        opportunity_id=opportunity.id or 0,
-        title=opportunity.title,
-        slug=getattr(opportunity, 'slug', None) or "",
-        tracking_params=tracking_params
-    )
-
-    message_parts.append(f"🔗 [Know More]({custom_link})")
 
     formatted_message = "\n".join(message_parts)
 

@@ -18,7 +18,7 @@ from infra.postgres import check_database_connection, shutdown as shutdown_db
 from infra.rabbitmq import RabbitMQClient
 from infra.config import config
 from infra.redis_client.client import set_service_heartbeat
-from datetime import datetime, timezone
+from shared.constants.timestamp import to_iso, utc_now
 
 from app.core.logging import setup_logging
 
@@ -81,7 +81,7 @@ async def main():
             if current_time - last_heartbeat > heartbeat_interval:
                 await set_service_heartbeat(
                     service_name, 
-                    datetime.now(timezone.utc).isoformat()
+                    to_iso(utc_now())
                 )
                 last_heartbeat = current_time
             

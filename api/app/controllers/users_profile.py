@@ -11,7 +11,6 @@ from app.core.bot_auth import verify_bot_signature
 from shared.models.core.pageable import PageRequestSchema
 from shared.schemas.users_profile import UserProfileSchema, RequestUserOnboarding, PartialUserProfileUpdate, UpdateTelegramChatIdRequest
 from pydantic import BaseModel
-from app.service.core.queue_publisher import QueuePublisher
 from app.type_defs.base import BackendAPIResponse
 from app.service.users.profile import UsersProfileService, UserProfileAlreadyExistsError, UserProfileNotFoundError
 from app.utils.country_currency import get_currency_from_country
@@ -45,7 +44,6 @@ class UsersProfileController:
     def __init__(self):
         self.pageable = PageRequestSchema(page=1, size=10, sort='created_at', direction='DESC')
         self.users_profile_service = UsersProfileService()
-        self.queue_publisher = QueuePublisher()
 
     @users_profile_router.get("/get-chat-id-by-username", response_model=BackendAPIResponse[int])
     # @critical_rate_limit(requests=10, period=60)  # Bot endpoint - limit to 10/min
@@ -53,17 +51,26 @@ class UsersProfileController:
         self,
         request: Request,
         response: Response,
-        telegram_username: str = Query(..., description="Telegram username"),
+        telegram_username: str | None = Query(None, description="Telegram username"),
+        user_id: str | None = Query(None, description="User ID"),
         db: AsyncSession = Depends(get_db)
     ):
         """
-        Get chat_id by Telegram username.
+        Get chat_id by Telegram username or User ID.
         """
+        if user_id:
+            logger.info(f"Fetching chat_id for user_id: {user_id}")
+            try:
+                chat_id = await self.users_profile_service.get_chat_id_by_user_id(user_id, session=db)
+                return BackendAPIResponse(success=True, message="Chat ID fetched successfully", data=chat_id)
+            except UserProfileNotFoundError:
+                raise HTTPException(status_code=404, detail="Chat ID not found for this user.")
+
         logger.info(f"Fetching chat_id for telegram username: {telegram_username}")
         
         if not telegram_username or not telegram_username.strip():
-            logger.warning("Empty telegram username provided")
-            raise HTTPException(status_code=400, detail="Telegram username cannot be empty")
+            logger.warning("Neither user_id nor telegram username provided")
+            raise HTTPException(status_code=400, detail="Either user_id or telegram_username must be provided")
         
         try:
             chat_id = await self.users_profile_service.get_chat_id_by_telegram_username(telegram_username, session=db)
@@ -114,18 +121,11 @@ class UsersProfileController:
                 country=user_data.country,
                 preferred_currency=preferred_currency
             )
-            await self.users_profile_service.create_user_profile(data, session=db)
+            await self.users_profile_service.create_user_profile(data, background_tasks, session=db)
             
             # Track metrics
             if config.METRICS_ENABLED:
                 track_user_onboarding("success")
-            
-            # Trigger background recompute
-            background_tasks.add_task(
-                self.queue_publisher.publish_recompute_job,
-                user_id=authenticated_user_id,
-                reason="user_onboarding",
-            )
             
             return BackendAPIResponse(success=True, message="User onboarding successful")
         except UserProfileAlreadyExistsError:
@@ -223,32 +223,23 @@ class UsersProfileController:
     ):
         """Update authenticated user's profile."""
         try:
-            existing_profile = await self.users_profile_service.get_user_profile(authenticated_user_id, session=db)
-            existing_dict = existing_profile.model_dump(exclude={'id', 'created_at', 'updated_at', 'onboarding_status'})
-            update_dict = update_data.model_dump(exclude_unset=True, exclude_none=False)
+            updated_profile = await self.users_profile_service.update_user_profile_with_changes(
+                user_id=authenticated_user_id,
+                update_data=update_data,
+                background_tasks=background_tasks,
+                session=db
+            )
             
-            if 'opportunity_delivery_channel' in update_dict and update_dict['opportunity_delivery_channel'] is not None:
-                existing_channel = existing_dict.get('opportunity_delivery_channel') or {}
-                update_channel = update_dict['opportunity_delivery_channel']
-                if isinstance(existing_channel, dict) and isinstance(update_channel, dict):
-                    update_dict['opportunity_delivery_channel'] = {**existing_channel, **update_channel}
-            
-            merged_dict = {**existing_dict, **update_dict}
-            merged_dict['user_id'] = authenticated_user_id
-            full_update_data = UserProfileSchema(**merged_dict)
-            
-            skills_changed = ('key_skills' in update_dict and set(update_dict.get('key_skills', [])) != set(existing_profile.key_skills))
-            currency_changed = ('preferred_currency' in update_dict and update_dict.get('preferred_currency') != existing_profile.preferred_currency)
-            
-            updated_profile = await self.users_profile_service.update_user_profile(authenticated_user_id, full_update_data, session=db)
-            
+            # Track metrics
             if config.METRICS_ENABLED:
                 track_user_profile_update("partial")
             
-            if skills_changed or currency_changed:
-                background_tasks.add_task(self.queue_publisher.publish_recompute_job, user_id=authenticated_user_id, reason="profile_update")
+            return BackendAPIResponse[UserProfileSchema](
+                success=True, 
+                message="User profile updated successfully", 
+                data=updated_profile
+            )
             
-            return BackendAPIResponse[UserProfileSchema](success=True, message="User profile updated successfully", data=updated_profile)
         except UserProfileNotFoundError:
             raise HTTPException(status_code=404, detail="User profile not found")
         except Exception as e:
@@ -294,19 +285,20 @@ class UsersProfileController:
     ):
         """Update notification preferences for a user."""
         try:
-            user_profile = await self.users_profile_service.get_user_profile_by_telegram_username(
-                update_request.telegram_username, session=db
+            await self.users_profile_service.update_notification_preferences_by_username(
+                telegram_username=update_request.telegram_username,
+                notifications_paused=update_request.notifications_paused,
+                notification_frequency=update_request.notification_frequency,
+                session=db
             )
-            update_data = PartialUserProfileUpdate()
-            if update_request.notifications_paused is not None:
-                update_data.notifications_paused = update_request.notifications_paused
-            if update_request.notification_frequency:
-                update_data.notification_frequency = cast(Literal["realtime", "daily", "weekly"], update_request.notification_frequency)
             
-            await self.users_profile_service.update_user_profile(user_profile.user_id, UserProfileSchema(**update_data.model_dump()), session=db)
-            return BackendAPIResponse(success=True, message="Notification preferences updated successfully")
-        except HTTPException:
-            raise
+            return BackendAPIResponse(
+                success=True, 
+                message="Notification preferences updated successfully"
+            )
+            
+        except UserProfileNotFoundError:
+            raise HTTPException(status_code=404, detail="User profile not found")
         except Exception as e:
             logger.error(f"Error updating notification preferences: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=str(e))
@@ -317,21 +309,26 @@ class UsersProfileController:
         self,
         request: Request,
         response: Response,
-        telegram_username: str = Query(..., description="Telegram username"),
+        telegram_username: str | None = Query(None, description="Telegram username"),
+        user_id: str | None = Query(None, description="User ID"),
         db: AsyncSession = Depends(get_db)
     ):
         """Get notification preferences for a user."""
         try:
-            await self.users_profile_service.get_chat_id_by_telegram_username(telegram_username, session=db)
+            if user_id:
+                user_profile = await self.users_profile_service.get_user_profile(user_id, session=db)
+            elif telegram_username:
+                user_profile = await self.users_profile_service.get_user_profile_by_telegram_username(telegram_username, session=db)
+            else:
+                raise HTTPException(status_code=400, detail="Either user_id or telegram_username must be provided")
             
-            user_profile = await self.users_profile_service.get_user_profile_by_telegram_username(telegram_username, session=db)
             preferences = NotificationPreferencesResponse(
                 notifications_paused=user_profile.notifications_paused or False,
                 notification_frequency=user_profile.notification_frequency or "realtime"
             )
             return BackendAPIResponse(success=True, message="Notification preferences fetched successfully", data=preferences)
         except UserProfileNotFoundError:
-            raise HTTPException(status_code=404, detail="User profile not found with this Telegram username")
+            raise HTTPException(status_code=404, detail="User profile not found")
         except HTTPException:
             raise
         except Exception as e:

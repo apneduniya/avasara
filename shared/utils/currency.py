@@ -8,6 +8,8 @@ Handles both fiat currencies (with symbols) and cryptocurrencies (with codes).
 import logging
 from typing import Optional, Any
 
+from shared.constants.currency import CURRENCY_SYMBOLS, SUPPORTED_CRYPTO_CURRENCIES
+
 logger = logging.getLogger(__name__)
 
 
@@ -16,38 +18,8 @@ class CurrencyFormatter:
     Static utility class for formatting currency amounts and symbols.
     """
     
-    # Mapping of currency codes to symbols
-    CURRENCY_SYMBOLS = {
-        # Major fiat currencies
-        "USD": "$",
-        "INR": "₹",
-        "EUR": "€",
-        "GBP": "£",
-        "JPY": "¥",
-        "AUD": "A$",
-        "CAD": "C$",
-        "SGD": "S$",
-        "CNY": "¥",
-        "BRL": "R$",
-        "MXN": "MX$",
-        "KRW": "₩",
-        "CHF": "CHF",
-        "NZD": "NZ$",
-        "HKD": "HK$",
-        "SEK": "kr",
-        "NOK": "kr",
-        "DKK": "kr",
-        # Add more fiat currencies as needed
-    }
-    
     # Cryptocurrencies (displayed with code, not symbol)
-    CRYPTO_CURRENCIES = {
-        "BTC", "ETH", "SOL", "USDC", "USDT", "USDS", "BNB", 
-        "ADA", "DOT", "AVAX", "MATIC", "LINK", "UNI", "AAVE",
-        "BONK", "JITOSL", "BSOL", "MSOL", "XRP", "LTC", "BCH",
-        "DOGE", "SHIB", "ATOM", "FTM", "ALGO", "XTZ", "NEAR"
-        # Add more crypto currencies as needed
-    }
+    CRYPTO_CURRENCIES = set(SUPPORTED_CRYPTO_CURRENCIES)
     
     @staticmethod
     def get_currency_symbol(currency: str) -> str:
@@ -70,8 +42,8 @@ class CurrencyFormatter:
             return currency_upper
         
         # Check if we have a symbol for this fiat currency
-        if currency_upper in CurrencyFormatter.CURRENCY_SYMBOLS:
-            return CurrencyFormatter.CURRENCY_SYMBOLS[currency_upper]
+        if currency_upper in CURRENCY_SYMBOLS:
+            return CURRENCY_SYMBOLS[currency_upper]
         
         # Fallback: return the currency code itself
         return currency_upper

@@ -1,12 +1,13 @@
 import hashlib
 import secrets
 import typing as t
-from datetime import datetime, timezone
+from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import logger
 from app.repository.invite_code import InviteCodeRepository
+from shared.constants.timestamp import utc_now, UTCDateTime
 from shared.schemas.invite_code import (
     InviteCodeSchema,
     CreateInviteCodeRequest,
@@ -116,25 +117,25 @@ class InviteCodeService:
         if not invite_code_orm:
             return False, "Invalid invite code", None
         
-        revoked_at = t.cast(t.Optional[datetime], invite_code_orm.revoked_at)
+        revoked_at = cast(t.Optional[UTCDateTime], invite_code_orm.revoked_at)
         if revoked_at is not None:
             return False, "This invite code has been revoked", None
         
-        expires_at = t.cast(t.Optional[datetime], invite_code_orm.expires_at)
-        if expires_at is not None and expires_at < datetime.now(timezone.utc):
+        expires_at = cast(t.Optional[UTCDateTime], invite_code_orm.expires_at)
+        if expires_at is not None and expires_at < utc_now():
             return False, "This invite code has expired", None
         
-        used_count = t.cast(int, invite_code_orm.used_count)
-        max_uses = t.cast(int, invite_code_orm.max_uses)
+        used_count = cast(int, invite_code_orm.used_count)
+        max_uses = cast(int, invite_code_orm.max_uses)
         if used_count >= max_uses:
             return False, "This invite code has reached its usage limit", None
         
-        invite_email = t.cast(t.Optional[str], invite_code_orm.email)
+        invite_email = cast(t.Optional[str], invite_code_orm.email)
         if invite_email:
             if not request.email or invite_email.lower() != request.email.lower():
                 return False, "This invite code is restricted to a different email", None
         
-        return True, None, t.cast(t.Optional[str], invite_code_orm.created_by_id)
+        return True, None, cast(t.Optional[str], invite_code_orm.created_by_id)
     
     async def redeem_invite_code(
         self,

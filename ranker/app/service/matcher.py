@@ -6,10 +6,14 @@ Matches opportunities to users based on skills.
 
 import logging
 from typing import List, Dict, Tuple
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from shared.schemas.opportunity import OpportunitySchema
 from shared.schemas.users_profile import UserProfileSchema
+from shared.models.core.pageable import PageRequestSchema
+
 from app.repository.users_profile import UsersProfileRepository
+from app.repository.opportunity import OpportunityRepository
 
 logger = logging.getLogger(__name__)
 
@@ -19,84 +23,243 @@ class OpportunityMatcher:
     
     def __init__(self):
         self.users_repo = UsersProfileRepository()
+        self.opportunity_repo = OpportunityRepository()
         logger.info("Initialized OpportunityMatcher")
+    
+    async def get_opportunities_for_user_skills(
+        self,
+        user_skills: List[str],
+        limit: int = 1000,
+        session: AsyncSession | None = None
+    ) -> List[OpportunitySchema]:
+        """Get opportunities that match user skills.
+        
+        Args:
+            user_skills: List of user skills
+            limit: Maximum number of opportunities to return
+            session: Optional database session
+            
+        Returns:
+            List of matching opportunities
+        """
+        if not user_skills:
+            return []
+        
+        # Normalize skills
+        normalized_skills = [s.lower().strip() for s in user_skills if s]
+        
+        # Get opportunities for each skill and deduplicate
+        opportunity_map: Dict[int, OpportunitySchema] = {}
+        
+        for skill in normalized_skills:
+            try:
+                opportunities, _ = await self.opportunity_repo.get_opportunities_by_skills(
+                    skills=[skill], pageable=PageRequestSchema(page=1, size=limit, sort="created_at", direction="DESC"), session=session
+                )
+                for opp in opportunities:
+                    if opp.id not in opportunity_map:
+                        opportunity_map[opp.id] = opp
+            except Exception as e:
+                logger.error(f"Error fetching opportunities for skill '{skill}': {e}")
+                continue
+        
+        return list(opportunity_map.values())[:limit]
     
     async def match_opportunity_with_users_and_skills(
         self,
         opportunity: OpportunitySchema,
         min_skill_overlap: int = 1,
-        rank_by_relevance: bool = True
-    ) -> List[Tuple[UserProfileSchema, List[str]]]:
-        """Match an opportunity with capable users and return matched skills.
-        
+        rank_by_relevance: bool = True,
+        session: AsyncSession | None = None
+    ) -> List[Tuple[UserProfileSchema, List[str], float]]:
+        """Match an opportunity with capable users and return matched skills with scores.
+
         Args:
             opportunity: The opportunity to match
             min_skill_overlap: Minimum number of matching skills required
-            rank_by_relevance: If True, rank users by number of matching skills
-            
+            rank_by_relevance: If True, rank users by match score
+            session: Optional database session
+
         Returns:
-            List of tuples (user, matched_skills), ranked by relevance
+            List of tuples (user, matched_skills, match_score), ranked by relevance
         """
         logger.info(
             f"Matching opportunity '{opportunity.title}' | "
             f"Required skills: {opportunity.key_skills}"
         )
-        
+
         if not opportunity.key_skills:
             logger.warning(f"No key skills for opportunity '{opportunity.title}'")
             return []
+
+        # Normalize opportunity skills - handle both list and string (if ORM passed)
+        opp_skills = opportunity.key_skills
+        if isinstance(opp_skills, str):
+            opp_skills = [s.strip() for s in opp_skills.split(",") if s.strip()]
         
-        # Normalize skills
-        normalized_skills = [s.lower().strip() for s in opportunity.key_skills if s]
-        
-        # Get users for each skill
-        user_skill_map: Dict[str, List[str]] = {}  # user_id -> matching skills
-        
-        for skill in normalized_skills:
-            try:
-                users = await self.users_repo.get_users_by_skill(skill)
-                logger.debug(f"Found {len(users)} users for skill '{skill}'")
-                
-                for user in users:
-                    uid = str(user.user_id)
-                    if uid not in user_skill_map:
-                        user_skill_map[uid] = []
-                    if skill not in user_skill_map[uid]:
-                        user_skill_map[uid].append(skill)
-                        
-            except Exception as e:
-                logger.error(f"Error fetching users for skill '{skill}': {e}")
-                continue
-        
-        # Filter by minimum skill overlap
-        qualified_user_ids = [
-            user_id for user_id, skills in user_skill_map.items()
-            if len(skills) >= min_skill_overlap
-        ]
-        
-        logger.info(
-            f"Found {len(user_skill_map)} unique users, "
-            f"{len(qualified_user_ids)} meet minimum overlap"
-        )
-        
-        if not qualified_user_ids:
+        normalized_opp_skills = [s.lower().strip() for s in (opp_skills or []) if s]
+
+        # Get all users that match any of the skills (batch query)
+        try:
+            potential_users = await self.users_repo.get_users_matching_any_skills(
+                normalized_opp_skills, session=session
+            )
+            logger.debug(f"Found {len(potential_users)} potential users matching any skill")
+        except Exception as e:
+            logger.error(f"Error fetching potential users: {e}")
             return []
-        
-        # Fetch full user profiles
-        user_skill_pairs: List[Tuple[UserProfileSchema, List[str]]] = []
-        for user_id in qualified_user_ids:
+
+        # Calculate match scores and filter
+        user_match_data: List[Tuple[UserProfileSchema, List[str], float]] = []
+
+        for user in potential_users:
             try:
-                user = await self.users_repo.get_by_user_id(user_id)
-                if user:
-                    matched_skills = user_skill_map.get(user_id, [])
-                    user_skill_pairs.append((user, matched_skills))
+                # Calculate skill match score
+                matched_skills, skill_score = self._calculate_skill_match_score(
+                    user.key_skills or [], normalized_opp_skills
+                )
+
+                logger.debug(
+                    f"User {user.user_id} skill match: {len(matched_skills)} skills matched, "
+                    f"score: {skill_score:.3f}, user_skills: {user.key_skills}"
+                )
+
+                # Skip if below minimum skill overlap
+                if len(matched_skills) < min_skill_overlap:
+                    continue
+
+                # Calculate overall match score (weighted like ranker)
+                overall_score = self._calculate_overall_match_score(
+                    skill_score=skill_score,
+                    user=user,
+                    opportunity=opportunity
+                )
+
+                user_match_data.append((user, matched_skills, overall_score))
+
             except Exception as e:
-                logger.warning(f"Could not fetch profile for user {user_id}: {e}")
+                logger.warning(f"Error calculating match for user {user.user_id}: {e}")
                 continue
-        
-        # Rank by relevance
-        if rank_by_relevance and user_skill_pairs:
-            user_skill_pairs.sort(key=lambda x: len(x[1]), reverse=True)
-        
-        logger.info(f"Matched {len(user_skill_pairs)} users for opportunity")
-        return user_skill_pairs
+
+        # Filter by location and minimum score
+        filtered_matches = []
+        for user, matched_skills, score in user_match_data:
+            try:
+                # Check location compatibility
+                location_match = await self._is_location_compatible(
+                    user, opportunity, session
+                )
+
+                if location_match:
+                    filtered_matches.append((user, matched_skills, score))
+                else:
+                    logger.debug(f"User {user.user_id} filtered out by location")
+
+            except Exception as e:
+                logger.warning(f"Error checking location for user {user.user_id}: {e}")
+                # On location check error, include user to be safe
+                filtered_matches.append((user, matched_skills, score))
+
+        # Rank by relevance score
+        if rank_by_relevance and filtered_matches:
+            filtered_matches.sort(key=lambda x: x[2], reverse=True)
+
+        logger.info(
+            f"Matched {len(filtered_matches)} users for opportunity "
+            f"(from {len(potential_users)} potential users)"
+        )
+
+        return filtered_matches
+
+    def _calculate_skill_match_score(
+        self,
+        user_skills: List[str],
+        opportunity_skills: List[str]
+    ) -> Tuple[List[str], float]:
+        """Calculate skill match score between user and opportunity.
+
+        Returns:
+            Tuple of (matched_skills, score)
+        """
+        if not user_skills or not opportunity_skills:
+            return [], 0.0
+
+        # Normalize user skills
+        normalized_user_skills = [s.lower().strip() for s in user_skills if s]
+
+        # Find exact matches
+        matched_skills = []
+        for opp_skill in opportunity_skills:
+            if opp_skill in normalized_user_skills:
+                matched_skills.append(opp_skill)
+            else:
+                # Debug log for mismatch if needed
+                pass
+
+        # Calculate coverage score (like ranker)
+        if not matched_skills:
+            return [], 0.0
+
+        coverage = len(matched_skills) / len(opportunity_skills)
+        score = min(coverage, 1.0)
+
+        return matched_skills, score
+
+    def _calculate_overall_match_score(
+        self,
+        skill_score: float,
+        user: UserProfileSchema,
+        opportunity: OpportunitySchema
+    ) -> float:
+        """Calculate overall match score using weighted factors."""
+
+        # Base score on skill match (similar to ranker weights)
+        base_score = skill_score * 0.7  # 70% weight on skills
+
+        # Quality signals (like ranker)
+        quality_score = 0.0
+        if opportunity.is_featured:
+            quality_score += 0.15
+        if opportunity.is_verified:
+            quality_score += 0.10
+        if opportunity.exclusive:
+            quality_score += 0.05
+
+        # Reward factor (simplified)
+        reward_score = 0.0
+        if opportunity.reward_amount and opportunity.reward_amount > 0:
+            reward_score = min(opportunity.reward_amount / 1000.0, 0.15)  # Cap at 15%
+
+        total_score = base_score + quality_score + reward_score
+        return min(total_score, 1.0)
+
+    async def _is_location_compatible(
+        self,
+        user: UserProfileSchema,
+        opportunity: OpportunitySchema,
+        session: AsyncSession | None = None
+    ) -> bool:
+        """Check if user location is compatible with opportunity location."""
+        try:
+            # Import here to avoid circular imports
+            from app.service.location_matcher import RankerLocationMatcher
+
+            is_match = await RankerLocationMatcher.is_location_match(
+                user_city=user.city or "",
+                user_country=user.country or "",
+                opp_location=opportunity.location or "",
+                opp_type=opportunity.opportunity_type or "",
+                is_big=opportunity.is_big or False
+            )
+            
+            if not is_match:
+                logger.debug(
+                    f"Location mismatch for user {user.user_id}: user({user.city}, {user.country}) "
+                    f"vs opp({opportunity.location}, type={opportunity.opportunity_type})"
+                )
+            
+            return is_match
+        except Exception as e:
+            logger.warning(f"Location check failed for user {user.user_id}: {e}")
+            # On error, assume compatible to avoid excluding valid matches
+            return True

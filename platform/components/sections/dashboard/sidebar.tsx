@@ -4,13 +4,13 @@ import DeadlineOpportunities from "@/components/sections/dashboard/deadline-oppo
 export default function DashboardSidebar() {
   return (
     <>
-      <section
+      <aside
         id="dashboard-sidebar"
         className="w-[30%] flex-1 max-w-[440px] border-l border-slate-200 flex flex-col gap-7 p-7 overflow-y-auto custom-scrollbar"
       >
         <OpportunityStatsCard />
         <DeadlineOpportunities />
-      </section>
+      </aside>
     </>
   );
 }

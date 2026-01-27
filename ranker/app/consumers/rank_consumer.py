@@ -5,16 +5,15 @@ Rank consumer - processes ranking requests from the queue.
 import logging
 from typing import Any
 
-from schemas.opportunity import OpportunitySchema
-from schemas.users_profile import UserProfileSchema
-from shared.queues import RankOpportunityPayload, NotificationIntentPayload
+from shared.queues import RankOpportunityPayload, NotificationIntentPayload, RecomputeForUserPayload
+from shared.schemas.opportunity import OpportunitySchema
 from shared.events import NOTIFICATION_INTENT
 from infra.rabbitmq import RabbitMQClient, RabbitMQMessage
 
+from app.service.ranking import RankingService
 from app.service.matcher import OpportunityMatcher
-from app.service.ranker import OpportunityRanker
 from app.repository.opportunity import OpportunityRepository
-from app.repository.users_profile import UsersProfileRepository
+from infra.config import config
 
 logger = logging.getLogger(__name__)
 
@@ -24,10 +23,9 @@ class RankConsumer:
     
     def __init__(self):
         self.rabbitmq = RabbitMQClient()
-        self.opportunity_repo = OpportunityRepository()
-        self.users_repo = UsersProfileRepository()
+        self.ranking_service = RankingService()
         self.matcher = OpportunityMatcher()
-        self.ranker = OpportunityRanker()
+        self.opportunity_repo = OpportunityRepository()
     
     async def process_message(self, message: dict[str, Any]):
         """Process a ranking request message.
@@ -36,62 +34,110 @@ class RankConsumer:
             message: Raw message from the queue
         """
         try:
-            payload = RankOpportunityPayload(**message)
-            logger.info(
-                f"📥 Processing rank request | "
-                f"Opportunity ID: {payload.opportunity_id} | "
-                f"Platform: {payload.platform_name}"
-            )
+            # Check if this is a user-specific recompute request
+            if message.get("recompute_type") == "user_specific":
+                await self._process_user_recompute(message)
+            else:
+                # Standard opportunity ranking request
+                await self._process_opportunity_ranking(message)
             
-            # Load opportunity from database
-            opportunity = await self.opportunity_repo.get_by_id(payload.opportunity_id)
-            if not opportunity:
-                logger.error(f"Opportunity {payload.opportunity_id} not found")
+        except Exception as e:
+            logger.error(f"Error processing rank message: {e}", exc_info=True)
+            raise
+    
+    async def _process_user_recompute(self, message: dict[str, Any]):
+        """Process user-specific ranking recompute request."""
+        payload = RecomputeForUserPayload(**message)
+        logger.info(f"📥 Processing user recompute | User ID: {payload.user_id} | Reason: {payload.reason}")
+        
+        success = await self.ranking_service.compute_and_persist_user_ranking(
+            user_id=payload.user_id,
+            reason=payload.reason
+        )
+        
+        if success:
+            logger.info(f"✅ User recompute complete | User: {payload.user_id}")
+        else:
+            logger.warning(f"⚠️ User recompute skipped (no skills) | User: {payload.user_id}")
+    
+    async def _process_opportunity_ranking(self, message: dict[str, Any]):
+        """Process opportunity-specific ranking request."""
+        payload = RankOpportunityPayload(**message)
+        logger.info(
+            f"📥 Processing rank request | "
+            f"Opportunity ID: {payload.opportunity_id} | "
+            f"Platform: {payload.platform_name}"
+        )
+        
+        # Compute rankings for all users who match this opportunity
+        updated_count = await self.ranking_service.compute_ranking_for_opportunity(
+            opportunity_id=payload.opportunity_id,
+            platform_name=payload.platform_name
+        )
+        
+        logger.info(
+            f"✅ Rank complete | Opportunity: {payload.opportunity_id} | "
+            f"Updated rankings for {updated_count} users"
+        )
+        
+        # Emit notification intents for matched users
+        await self._emit_notification_intents(payload.opportunity_id, payload.platform_name)
+    
+    async def _emit_notification_intents(self, opportunity_id: int, platform_name: str):
+        """Emit notification intents for users who match the opportunity."""
+        try:
+            # Load opportunity and convert to schema
+            orm_opportunity = await self.opportunity_repo.get_by_id(opportunity_id)
+            if not orm_opportunity:
+                logger.error(f"Opportunity {opportunity_id} not found for notifications")
                 return
             
-            logger.info(f"Loaded opportunity: {opportunity.title}")
+            opportunity = OpportunitySchema.from_orm_entity(orm_opportunity)
             
-            # Match users to opportunity
-            logger.info("🔍 Matching users to opportunity...")
-            matched_users_with_skills = await self.matcher.match_opportunity_with_users_and_skills(
+            # Find users who match this opportunity (now includes scores and location filtering)
+            matched_users = await self.matcher.match_opportunity_with_users_and_skills(
                 opportunity,
                 min_skill_overlap=1,
                 rank_by_relevance=True
             )
-            
-            if not matched_users_with_skills:
-                logger.info("No users matched for this opportunity")
+
+            if not matched_users:
+                logger.info(f"No users matched opportunity {opportunity_id} for notifications")
                 return
-            
-            logger.info(f"Matched {len(matched_users_with_skills)} users")
-            
-            # Publish notification intents for each matched user
+
+            # Emit notification intent for each matched user
             notification_count = 0
-            for user, matched_skills in matched_users_with_skills:
+            filtered_out_count = 0
+
+            for user, matched_skills, match_score in matched_users:
                 try:
-                    # Calculate a simple relevance score based on skill overlap
-                    relevance_score = len(matched_skills) / max(len(opportunity.key_skills), 1)
-                    
-                    # Only notify if relevance score is above threshold
-                    if relevance_score < 0.3:
-                        logger.debug(f"Skipping user {user.user_id} - low relevance score {relevance_score}")
+                    # Use the enhanced match score from the matcher (already includes location check)
+                    relevance_score = match_score
+
+                    # Configurable threshold for notification relevance
+                    threshold = config.NOTIFICATION_RELEVANCE_THRESHOLD
+                    if relevance_score < threshold:
+                        opp_skills = opportunity.key_skills or []
+                        if not isinstance(opp_skills, list):
+                            opp_skills = []
+                        logger.debug(
+                            f"User {user.user_id} filtered out: score {relevance_score:.3f} < {threshold} "
+                            f"(matched {len(matched_skills)}/{len(opp_skills)} skills)"
+                        )
+                        filtered_out_count += 1
                         continue
-                    
-                    if opportunity.id is None:
-                        logger.error(f"Opportunity ID is None for opportunity: {opportunity.title}")
-                        continue
-                    
-                    # Create notification intent
+
+                    # Create notification intent with enhanced data
                     intent = NotificationIntentPayload(
                         user_id=user.user_id,
-                        opportunity_id=opportunity.id,
+                        opportunity_id=opportunity_id,
                         relevance_score=min(relevance_score, 1.0),
                         matched_skills=matched_skills,
-                        opportunity_type=opportunity.opportunity_type,
-                        location_match=self._check_location_match(user, opportunity)
+                        opportunity_type=opportunity.opportunity_type or "" if isinstance(opportunity.opportunity_type, str) else "",
+                        location_match=True  # Already verified by matcher
                     )
-                    
-                    # Publish to notification intent queue
+
+                    # Publish notification intent
                     await self.rabbitmq.publish(
                         RabbitMQMessage(
                             body=intent.model_dump(),
@@ -99,51 +145,21 @@ class RankConsumer:
                         )
                     )
                     notification_count += 1
-                    logger.debug(f"Published notification intent for user {user.user_id}")
-                    
+
+                    logger.debug(
+                        f"Emitted notification for user {user.user_id}: "
+                        f"score {relevance_score:.3f}, matched skills: {matched_skills}"
+                    )
+
                 except Exception as e:
-                    logger.error(f"Error publishing notification intent: {e}", exc_info=True)
+                    logger.error(f"Error emitting notification intent for user {user.user_id}: {e}")
                     continue
-            
+
             logger.info(
-                f"✅ Rank complete | Opportunity: {opportunity.id} | "
-                f"Matched users: {len(matched_users_with_skills)} | "
-                f"Notification intents: {notification_count}"
+                f"📤 Emitted {notification_count} notification intents for opportunity {opportunity_id} "
+                f"({filtered_out_count} users filtered out by threshold)"
             )
-            
+
         except Exception as e:
-            logger.error(f"Error processing rank message: {e}", exc_info=True)
-            raise
-    
-    def _check_location_match(self, user: UserProfileSchema, opportunity: OpportunitySchema) -> bool:
-        """Check if user location matches opportunity location.
-        
-        Returns True if:
-        - Opportunity is remote
-        - User city matches opportunity location (substring match)
-        
-        Returns False if:
-        - User has no city set and opportunity is not remote
-        """
-        opp_location = (opportunity.location or "").lower().strip()
-        
-        # Remote opportunities match everyone
-        if not opp_location or opp_location == "remote":
-            return True
-        
-        # Build user location from city (and optionally country)
-        user_city = (user.city or "").lower().strip() if user.city else ""
-        user_country = (user.country or "").lower().strip() if user.country else ""
-        
-        # If user has no city set, only match remote opportunities
-        if not user_city:
-            return False
-        
-        # Build full user location string for matching
-        user_location_parts = [user_city]
-        if user_country:
-            user_location_parts.append(user_country)
-        user_location = ", ".join(user_location_parts)
-        
-        # Simple substring match
-        return opp_location in user_location or user_location in opp_location
+            logger.error(f"Error emitting notification intents for opportunity {opportunity_id}: {e}")
+            # Don't raise - notification failure shouldn't break ranking

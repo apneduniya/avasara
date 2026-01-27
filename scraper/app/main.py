@@ -13,18 +13,21 @@ import sys
 
 
 from app.consumers.scrape_consumer import ScrapeConsumer
-from scheduler.manager import SchedulerManager
-from scheduler.resource_hub_scheduler import ResourceHubScheduler
-from platforms.superteam import SuperteamBountyListingResourceHub
-from platforms.luma import LumaCalendarResourceHub
-from platforms.karma import KarmaGrantsResourceHub
+
+from app.scheduler.resource_hub_scheduler import ResourceHubScheduler
+from app.platforms.superteam import SuperteamBountyListingResourceHub
+from app.platforms.luma import LumaCalendarResourceHub
+from app.platforms.karma import KarmaGrantsResourceHub
+
+from core.resource_hub import ResourceHub
+from infra.scheduler.manager import SchedulerManager
 
 from shared.events import SCRAPE_RESOURCE_HUB
 from infra.postgres import check_database_connection, shutdown as shutdown_db
 from infra.rabbitmq import RabbitMQClient
 from infra.config import config
 from infra.redis_client.client import set_service_heartbeat
-from datetime import datetime, timezone
+from shared.constants.timestamp import to_iso, utc_now
 
 from app.core.logging import logger
 from app.core.logging import setup_logging
@@ -40,6 +43,13 @@ def signal_handler(signum, frame):
     global shutdown_flag
     logger.info(f"Received signal {signum}, initiating graceful shutdown...")
     shutdown_flag = True
+
+
+RESOURCE_HUBS_REGISTRY: dict[str, ResourceHub] = {
+    # "superteam": SuperteamBountyListingResourceHub(),
+    "luma": LumaCalendarResourceHub(),
+    # "karma": KarmaGrantsResourceHub(),
+}
 
 
 async def main():
@@ -68,10 +78,9 @@ async def main():
         scheduler_manager = SchedulerManager()
         resource_scheduler = ResourceHubScheduler()
         
-        # Register resource hubs
-        resource_scheduler.register_resource_hub(SuperteamBountyListingResourceHub)
-        resource_scheduler.register_resource_hub(LumaCalendarResourceHub)
-        resource_scheduler.register_resource_hub(KarmaGrantsResourceHub)
+        # Register resource hubs for the scheduler
+        for platform_name, resource_hub in RESOURCE_HUBS_REGISTRY.items():
+            resource_scheduler.register_resource_hub(platform_name, resource_hub)
         
         scheduler_manager.register_scheduler(resource_scheduler)
         scheduler_manager.create_all_schedules()
@@ -84,6 +93,10 @@ async def main():
     logger.info("🐰 Initializing Queue Consumer...")
     consumer = ScrapeConsumer()
     rabbitmq = RabbitMQClient()
+
+    # Register resource hubs for the consumer
+    for platform_name, resource_hub in RESOURCE_HUBS_REGISTRY.items():
+        consumer.register_resource_hub(platform_name, resource_hub)
     
     # Start consuming in background
     consume_task = asyncio.create_task(
@@ -105,7 +118,7 @@ async def main():
             if current_time - last_heartbeat > heartbeat_interval:
                 await set_service_heartbeat(
                     service_name, 
-                    datetime.now(timezone.utc).isoformat()
+                    to_iso(utc_now())
                 )
                 last_heartbeat = current_time
             

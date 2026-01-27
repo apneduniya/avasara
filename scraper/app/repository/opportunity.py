@@ -92,3 +92,17 @@ class OpportunityRepository:
             stmt = select(OpportunityOrm).where(OpportunityOrm.id == opportunity_id)
             result = await session.execute(stmt)
             return result.scalar_one_or_none()
+
+    async def is_slug_available(self, slug: str) -> bool:
+        """Check if a slug is available.
+        
+        Args:
+            slug: Slug to check
+            
+        Returns:
+            True if slug is available, False otherwise
+        """
+        async with get_db_session() as session:
+            stmt = select(OpportunityOrm).where(OpportunityOrm.slug == slug)
+            result = await session.execute(stmt)
+            return result.scalar_one_or_none() is None

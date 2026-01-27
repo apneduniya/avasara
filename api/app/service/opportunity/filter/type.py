@@ -1,10 +1,9 @@
-import typing as t
 
 from app.core.logging import logger
 
 
 # Mapping from user-friendly type categories to actual opportunity_type values
-OPPORTUNITY_TYPE_MAPPING: t.Dict[str, t.List[str]] = {
+OPPORTUNITY_TYPE_MAPPING: dict[str, list[str]] = {
     "bounties": ["freelance"],
     "projects": ["job", "internship", "fellowship"],
     "grants": ["grant", "scholarship"],
@@ -12,7 +11,7 @@ OPPORTUNITY_TYPE_MAPPING: t.Dict[str, t.List[str]] = {
 }
 
 
-def get_opportunity_types_for_category(category: t.Optional[str]) -> t.Optional[t.List[str]]:
+def get_opportunity_types_for_category(category: str | None) -> list[str] | None:
     """
     Resolve a user-friendly category like 'bounties', 'projects', 'grants', 'events'
     into a list of actual opportunity_type values from the schema.

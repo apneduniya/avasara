@@ -21,6 +21,8 @@ from infra.postgres import (
 from infra.rabbitmq import RabbitMQClient, test_rabbitmq_connection, RabbitMQMessage
 from infra.redis_client import get_redis_client, close_redis, test_redis_connection
 from infra.config import config, Config
+from infra.scheduler import SchedulerManager
+from infra.scheduler.base import BaseScheduler
 
 __all__ = [
     # PostgreSQL
@@ -42,4 +44,7 @@ __all__ = [
     # Config
     "config",
     "Config",
+    # Scheduler
+    "SchedulerManager",
+    "BaseScheduler",
 ]

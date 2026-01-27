@@ -5,9 +5,10 @@ These Pydantic models define the structure of messages passed between services
 via RabbitMQ. All services should use these schemas for serialization/deserialization.
 """
 
-from datetime import datetime, timezone
 from typing import Optional
 from pydantic import BaseModel, Field
+
+from shared.constants.timestamp import UTCDateTime, default_utc_factory
 
 
 class ScrapeResourceHubPayload(BaseModel):
@@ -18,7 +19,7 @@ class ScrapeResourceHubPayload(BaseModel):
     platform_name: str
     resource_hub_name: str
     triggered_by: str = "scheduler"
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    timestamp: UTCDateTime = Field(default_factory=default_utc_factory)
 
 
 class RankOpportunityPayload(BaseModel):
@@ -30,7 +31,7 @@ class RankOpportunityPayload(BaseModel):
     platform_name: str
     opportunity_type: str
     triggered_by: str = "scraper"
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    timestamp: UTCDateTime = Field(default_factory=default_utc_factory)
 
 
 class NotificationIntentPayload(BaseModel):
@@ -44,22 +45,25 @@ class NotificationIntentPayload(BaseModel):
     matched_skills: list[str]
     opportunity_type: str
     location_match: bool
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    timestamp: UTCDateTime = Field(default_factory=default_utc_factory)
 
 
 class OpportunityNotificationPayload(BaseModel):
     """Payload for opportunity_notifications queue.
 
     Ready-to-send notification message.
+    Telegram bot only works with telegram username.
     """
-    username: str
+    username: str  # Telegram username (required)
     message: str
     opportunity_id: Optional[int] = None
+    slug: Optional[str] = None  # SEO-friendly slug for opportunity URL
+    title: Optional[str] = None  # Opportunity title (for slug generation fallback)
     matched_skills: Optional[list[str]] = None
     opportunity_type: Optional[str] = None
     location_match: Optional[bool] = None
     application_url: Optional[str] = None
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    timestamp: UTCDateTime = Field(default_factory=default_utc_factory)
 
 
 class ProcessFeedbackPayload(BaseModel):
@@ -70,9 +74,11 @@ class ProcessFeedbackPayload(BaseModel):
     user_id: str
     opportunity_id: int
     interaction_type: str  # 'like' or 'dislike'
+    previous_interaction_type: Optional[str] = None
     dislike_reason: Optional[str] = None
     dislike_feedback_text: Optional[str] = None
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    skip_persistence: bool = False # If True, only update counts, not persistence
+    timestamp: UTCDateTime = Field(default_factory=default_utc_factory)
 
 
 class RecomputeForUserPayload(BaseModel):
@@ -82,7 +88,7 @@ class RecomputeForUserPayload(BaseModel):
     """
     user_id: str
     reason: str = "manual_trigger"
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    timestamp: UTCDateTime = Field(default_factory=default_utc_factory)
 
 
 __all__ = [

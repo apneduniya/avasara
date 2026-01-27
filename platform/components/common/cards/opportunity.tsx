@@ -135,7 +135,7 @@ export default function OpportunityCard({
     trackGA4Event("opportunity_click", {
       opportunity_id: opportunity.id.toString(),
       opportunity_type: opportunity.opportunity_type,
-      link_url: opportunity.know_more_link,
+      link_url: opportunity.view_link,
       link_text: "View",
     });
   };
@@ -179,7 +179,7 @@ export default function OpportunityCard({
               className={cn(isMobile && "w-full flex flex-row justify-between")}
             >
               <Link
-                href={opportunity.know_more_link}
+                href={opportunity.view_link}
                 target="_blank"
                 onClick={handleViewClick}
               >
@@ -318,7 +318,9 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
 
       if (response.success) {
         const newInteraction = response.data?.interaction || null;
-        setCurrentInteraction(newInteraction as "like" | "dislike" | null);
+        setCurrentInteraction((prev) =>
+          prev === newInteraction ? null : (newInteraction as "like" | "dislike" | null)
+        );
 
         // Track in PostHog for analytics
         if (newInteraction === "like") {
@@ -364,7 +366,9 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
 
         if (response.success) {
           const newInteraction = response.data?.interaction || null;
-          setCurrentInteraction(newInteraction as "like" | "dislike" | null);
+          setCurrentInteraction((prev) =>
+            prev === newInteraction ? null : (newInteraction as "like" | "dislike" | null)
+          );
 
           posthog.capture("opportunity_dislike_removed", {
             opportunity_id: opportunity.id,
@@ -404,7 +408,9 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
 
       if (response.success) {
         const newInteraction = response.data?.interaction || null;
-        setCurrentInteraction(newInteraction as "like" | "dislike" | null);
+        setCurrentInteraction((prev) =>
+          prev === newInteraction ? null : (newInteraction as "like" | "dislike" | null)
+        );
 
         // Track in PostHog for analytics
         if (newInteraction === "dislike") {
@@ -492,7 +498,7 @@ export function MiniOpportunityCard({
     trackGA4Event("opportunity_click", {
       opportunity_id: opportunity.id.toString(),
       opportunity_type: opportunity.opportunity_type,
-      link_url: opportunity.know_more_link,
+      link_url: opportunity.view_link,
       link_text: "View",
     });
   };
@@ -500,7 +506,7 @@ export function MiniOpportunityCard({
   return (
     <>
       <Link
-        href={opportunity.know_more_link}
+        href={opportunity.view_link}
         target="_blank"
         onClick={handleMiniCardClick}
       >

@@ -1,10 +1,11 @@
 from typing import ClassVar
 from pydantic import BaseModel, Field, ConfigDict
-from datetime import datetime, timezone
 
 import sqlalchemy as sa
 from sqlalchemy import Column, DateTime, BigInteger, MetaData
 from sqlalchemy.orm import declarative_base, Mapped, mapped_column
+
+from shared.constants.timestamp import UTCDateTime, utc_now
 
 POSTGRES_INDEXES_NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
@@ -25,11 +26,11 @@ class BaseOrm(Base): # pyright: ignore[reportAny]
     __table_args__: ClassVar[dict[str, bool]] = {"extend_existing": True}
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(
+    created_at: Mapped[UTCDateTime] = mapped_column(DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False)
+    updated_at: Mapped[UTCDateTime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
-        onupdate=lambda: datetime.now(timezone.utc),
+        onupdate=utc_now,
         server_default=sa.text("CURRENT_TIMESTAMP"),
     )
 
@@ -44,6 +45,6 @@ class BaseSchema(BaseModel):
     model_config: ClassVar[ConfigDict] = ConfigDict(from_attributes=True)
 
     id: int | None = Field(default=None)
-    created_at: datetime | None = Field(default_factory=lambda: datetime.now(timezone.utc))
-    updated_at: datetime | None = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: UTCDateTime | None = Field(default_factory=utc_now)
+    updated_at: UTCDateTime | None = Field(default_factory=utc_now)
 

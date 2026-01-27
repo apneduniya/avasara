@@ -54,17 +54,17 @@ class BotController:
             Exception: Any unexpected errors during bot operation
         """
         try:
-            logger.info("Starting bot...")
+            logger.info("🤖 Starting Telegram bot polling...")
             await self._dispatcher.start_polling(self._bot)
         except (GracefulExit, KeyboardInterrupt, CancelledError):
-            logger.info("Bot graceful shutdown...")
+            logger.info("🛑 Bot polling stopped gracefully")
             raise
         except TelegramNetworkError as error:
-            logger.error(f"Telegram network error: {error}. This may be due to network connectivity issues.")
-            logger.info("The bot will retry automatically. Check your network connection and Telegram API availability.")
+            logger.error(f"🌐 Telegram network error: {error}")
+            logger.info("🔄 Bot will retry automatically. Check network connection and Telegram API availability.")
             raise
         except Exception as error:
-            logger.exception("Unexpected error: %r", error, exc_info=error)
+            logger.exception("💥 Unexpected bot error: %r", error, exc_info=error)
             raise
 
     async def close(self) -> None:

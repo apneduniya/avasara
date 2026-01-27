@@ -10,7 +10,7 @@ import { XIcon } from "lucide-react";
 export default function CookieConsent() {
   const { hasConsent, acceptAll, rejectAll } = useCookieConsentContext();
   const [showSettings, setShowSettings] = useState(false);
-  const [isVisible, setIsVisible] = useState(true);
+  const [isVisible, setIsVisible] = useState(false);
 
   // Don't show if consent already given or if dismissed
   if (hasConsent || !isVisible) {

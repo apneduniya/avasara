@@ -10,6 +10,7 @@ from sqlalchemy import (
     DateTime,
     Text,
     Boolean,
+    Integer,
 )
 
 from shared.models.core.base import BaseOrm
@@ -36,4 +37,14 @@ class OpportunityOrm(BaseOrm):
     active = Column(Boolean, nullable=True, default=True)
     is_verified = Column(Boolean, nullable=True, default=False)
     is_featured = Column(Boolean, nullable=True, default=False)
+    is_big = Column(Boolean, nullable=True, default=False)  # For major events/opportunities that attract international participants
+    
+    # Trending and interaction tracking
+    trending_score = Column(Float, nullable=True, default=0.0)
+    trending_updated_at = Column(DateTime(timezone=True), nullable=True)
+    interaction_count = Column(Integer, nullable=True, default=0)
+    like_count = Column(Integer, nullable=True, default=0)
+    view_count = Column(Integer, nullable=True, default=0)
+    dislike_count = Column(Integer, nullable=True, default=0)
+    click_count = Column(Integer, nullable=True, default=0)
 

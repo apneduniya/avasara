@@ -3,10 +3,11 @@ Notification budget policy.
 """
 
 import logging
-from datetime import datetime, timezone, timedelta
+from datetime import timedelta
 from typing import Dict
 
 from infra.redis_client import get_redis_client
+from shared.constants.timestamp import utc_now, UTCDateTime
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +23,7 @@ class NotificationBudget:
     
     def __init__(self):
         self._local_cache: Dict[str, int] = {}
-        self._cache_date: Dict[str, datetime] = {}
+        self._cache_date: Dict[str, UTCDateTime] = {}
     
     async def can_notify(self, user_id: str) -> bool:
         """Check if user has remaining notification budget.
@@ -108,7 +109,7 @@ class NotificationBudget:
         """Record budget usage in local cache (fallback)."""
         self._cleanup_local(user_id)
         self._local_cache[user_id] = self._local_cache.get(user_id, 0) + 1
-        self._cache_date[user_id] = datetime.now(timezone.utc)
+        self._cache_date[user_id] = utc_now()
     
     def _get_local_remaining(self, user_id: str) -> int:
         """Get remaining budget from local cache."""
@@ -120,6 +121,6 @@ class NotificationBudget:
         """Clean up stale local cache entries."""
         if user_id in self._cache_date:
             cached_date = self._cache_date[user_id]
-            if datetime.now(timezone.utc) - cached_date > timedelta(days=1):
+            if utc_now() - cached_date > timedelta(days=1):
                 self._local_cache.pop(user_id, None)
                 self._cache_date.pop(user_id, None)

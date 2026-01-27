@@ -1,7 +1,7 @@
+from shared.models.core.pageable import PageResponseSchema
+from schema.opportunity import ForYouOpportunityResponse
 import typing as t
-from typing import cast
-import asyncio
-import time
+from typing import cast, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Depends, BackgroundTasks, Request
 from fastapi_restful.cbv import cbv
@@ -12,9 +12,7 @@ from infra.postgres import get_db
 from app.core.logging import logger
 from app.core.auth import get_current_user_id, get_optional_user_id
 from app.core.rate_limit import authenticated_rate_limit, public_rate_limit
-from app.core.cache import cached
-from app.service.opportunity.filter.deadline import get_deadline_range
-from app.service.opportunity.filter.type import get_opportunity_types_for_category
+from app.core.cache import cached, invalidate_cache
 from app.core.metrics import (
     track_opportunities_fetched,
     track_opportunity_interaction,
@@ -22,14 +20,15 @@ from app.core.metrics import (
 from infra.config import config
 from shared.models.core.pageable import PageRequestSchema, PageResponseSchema
 from app.service.opportunity.data import OpportunityService
-from app.service.opportunity.cache import ForYouCacheService
+from app.service.opportunity.personalized import PersonalizedOpportunityService
 from app.service.users.profile import UsersProfileService
 from app.service.core.queue_publisher import QueuePublisher
-from app.repository.user_opportunity_interaction import UserOpportunityInteractionRepository
+from app.service.user_interaction import UserInteractionService
 from app.type_defs.base import BackendAPIResponse
 from shared.schemas.opportunity import OpportunitySchema
 from shared.schemas.dislike_request import DislikeRequestSchema
 from shared.utils.opportunity_link import get_custom_opportunity_link
+from app.schema.opportunity import ForYouOpportunityResponse, PublicOpportunityResponse, SingleOpportunityResponse
 
 
 opportunity_router = APIRouter()
@@ -39,12 +38,12 @@ opportunity_router = APIRouter()
 class OpportunityController:
     def __init__(self):
         self.opportunity_service = OpportunityService()
+        self.personalized_service = PersonalizedOpportunityService()
         self.users_profile_service = UsersProfileService()
-        self.cache_service = ForYouCacheService()
-        self.interaction_repository = UserOpportunityInteractionRepository()
+        self.interaction_service = UserInteractionService()
         self.queue_publisher = QueuePublisher()
 
-    @opportunity_router.get("/", response_model=BackendAPIResponse[PageResponseSchema[OpportunitySchema]])
+    @opportunity_router.get("/", response_model=BackendAPIResponse[PageResponseSchema[PublicOpportunityResponse]])
     @public_rate_limit(requests=30, period=60)
     @cached(key_prefix="opportunities")
     async def get_opportunities(
@@ -52,7 +51,7 @@ class OpportunityController:
         request: Request,
         response: Response,
         pageable: PageRequestSchema = Depends(PageRequestSchema),
-        deadline: str | None = Query(
+        deadline: Literal['day', 'week', 'month', 'year'] | None = Query(
             default=None,
             description="Upcoming deadline window: one of 'day', 'week', 'month', 'year'",
         ),
@@ -72,7 +71,7 @@ class OpportunityController:
         db: AsyncSession = Depends(get_db)
     ):
         """
-        Get a paginated list of opportunities.
+        Get a paginated list of opportunities. Its a public endpoint.
         """
         try:
             # Let the service handle currency preference and parallel data fetching
@@ -90,16 +89,39 @@ class OpportunityController:
             if config.METRICS_ENABLED:
                 track_opportunities_fetched("/opportunities", bool(deadline or expired or type))
 
+            data_schema: list[PublicOpportunityResponse] = []
+            for opp in data.data:
+                # Calculate the custom view link
+                view_link = get_custom_opportunity_link(
+                    opportunity_id=cast(int, opp.id),
+                    title=cast(str, opp.title),
+                    slug=cast(str, opp.slug) or ""
+                )
+
+                # Create a dictionary and add view_link before validation
+                opp_data = opp.model_dump()
+                opp_data["view_link"] = view_link
+
+                # Validate as PublicOpportunityResponse
+                opp_schema = PublicOpportunityResponse.model_validate(opp_data)
+                data_schema.append(opp_schema)
+
             return BackendAPIResponse(
                 success=True,
                 message="Opportunities fetched successfully",
-                data=data
+                data=PageResponseSchema[PublicOpportunityResponse](
+                    data=data_schema,
+                    total_count=data.total_count,
+                    page_size=data.page_size,
+                    total_pages=data.total_pages
+                )
             )
         except Exception as e:
             logger.error(f"Error in get_opportunities: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail="Internal server error")
 
-    @opportunity_router.get("/for-you", response_model=BackendAPIResponse[PageResponseSchema[OpportunitySchema]])
+    @opportunity_router.get("/for-you", response_model=BackendAPIResponse[PageResponseSchema[ForYouOpportunityResponse]])
+    @cached(ttl=config.REDIS_FOR_YOU_TTL, key_prefix="opportunities:for-you")
     @authenticated_rate_limit(requests=60, period=60)  # Personalized feed - can be accessed frequently
     async def get_opportunities_for_you(
         self,
@@ -107,7 +129,7 @@ class OpportunityController:
         request: Request,
         response: Response,
         pageable: PageRequestSchema = Depends(PageRequestSchema),
-        deadline: str | None = Query(
+        deadline: Literal['day', 'week', 'month', 'year'] | None = Query(
             default=None,
             description="Upcoming deadline window: one of 'day', 'week', 'month', 'year'",
         ),
@@ -123,10 +145,10 @@ class OpportunityController:
         db: AsyncSession = Depends(get_db)
     ):
         """
-        Get personalized opportunities for the authenticated user based on their skills.
+        Get personalized opportunities for the authenticated user based on precomputed rankings.
         
-        This endpoint NEVER blocks on Postgres. It checks Redis cache first.
-        If cache miss, triggers background recompute and returns immediately.
+        This endpoint NEVER blocks on ranking computation. It serves precomputed rankings
+        or intelligent fallbacks. If no ranking exists, triggers background recompute.
         
         Requires authentication. Users can only get personalized opportunities for themselves.
         Rewards are automatically converted to the user's preferred currency from their profile.
@@ -138,122 +160,63 @@ class OpportunityController:
         logger.debug(f"Pagination - page: {pageable.page}, size: {pageable.size}")
         
         try:
-            cached = await self.cache_service.get_cached(authenticated_user_id)
-            
-            # If cache miss, recompute synchronously instead of returning empty list
-            if not cached:
-                logger.info(f"Cache miss for user {authenticated_user_id}, recomputing synchronously")
-                pool = await self.opportunity_service.get_personalized_opportunity_pool(authenticated_user_id, session=db)
-                
-                # Wrap in PageResponseSchema for caching
-                cached = PageResponseSchema[OpportunitySchema](
-                    data=pool,
-                    total_count=len(pool),
-                    page_size=config.FOR_YOU_RANKING_LIMIT,
-                    total_pages=1 if pool else 0
-                )
-                
-                # Cache the full ranked pool
-                await self.cache_service.set_cached(authenticated_user_id, cached)
-            
-            if cached:
-                logger.info(f"Using personalized pool for user {authenticated_user_id}, initial size: {len(cached.data)}")
-                
-                # IN-MEMORY FILTERING:
-                # The 'for-you' cache contains the user's top recommended opportunities (usually up to 200).
-                # We apply requested filters (deadline, type) in-memory before returning.
-                filtered_opportunities = cached.data
-                
-                # 1. Filter by deadline window
-                if deadline:
-                    deadline_range = get_deadline_range(t.cast(t.Literal['day', 'week', 'month', 'year'], deadline))
-                    if deadline_range:
-                        _, end_dt = deadline_range
-                        filtered_opportunities = [
-                            opp for opp in filtered_opportunities 
-                            if opp.deadline and opp.deadline <= end_dt
-                        ]
-                
-                # 2. Filter by opportunity type
-                if type:
-                    allowed_types = get_opportunity_types_for_category(type)
-                    if allowed_types:
-                        filtered_opportunities = [
-                            opp for opp in filtered_opportunities 
-                            if opp.opportunity_type in allowed_types
-                        ]
-                
-                # 3. Handle pagination on the filtered results
-                total_filtered = len(filtered_opportunities)
-                page_size = pageable.size or 25
-                page = pageable.page or 1
-                total_pages = (total_filtered + page_size - 1) // page_size if total_filtered > 0 else 0
-                
-                # Slice the list for the requested page
-                start_idx = (page - 1) * page_size
-                end_idx = start_idx + page_size
-                paged_data = filtered_opportunities[start_idx:end_idx]
-                
-                # Create final response data
-                response_data = PageResponseSchema[OpportunitySchema](
-                    data=paged_data,
-                    total_count=total_filtered,
-                    total_pages=total_pages,
-                    page_size=page_size
-                )
-                
-                # Check if refresh is needed and publish job to queue (non-blocking)
-                cache_age = await self.cache_service.get_cache_age(authenticated_user_id)
-                if cache_age is None or cache_age > 3600:  # 1 hour threshold
-                    await self.queue_publisher.publish_recompute_job(
-                        user_id=authenticated_user_id,
-                        reason="cache_stale",
-                    )
-                
-                if config.METRICS_ENABLED:
-                    has_filters = bool(deadline or expired or type)
-                    track_opportunities_fetched("/opportunities/for-you", has_filters)
-                
-                return BackendAPIResponse[PageResponseSchema[OpportunitySchema]](
+            # Get personalized opportunities
+            data = await self.personalized_service.get_for_user(
+                user_id=authenticated_user_id,
+                pageable=pageable,
+                background_tasks=background_tasks,
+                deadline=deadline,
+                expired=expired,
+                type_category=type,
+                session=db
+            )
+            if data.total_count == 0:
+                return BackendAPIResponse(
                     success=True,
-                    message="Personalized opportunities fetched successfully",
-                    data=response_data
+                    message="Ranking computation in progress, please try again shortly",
+                    data=data
                 )
             
+            if config.METRICS_ENABLED:
+                has_filters = bool(deadline or expired or type)
+                track_opportunities_fetched("/opportunities/for-you", has_filters)
+
+            data_schema: list[ForYouOpportunityResponse] = []
+            for opp in data.data:
+                # Calculate the custom view link
+                view_link = get_custom_opportunity_link(
+                    opportunity_id=cast(int, opp.id),
+                    title=cast(str, opp.title),
+                    slug=cast(str, opp.slug) or ""
+                )
+                
+                # Create a dictionary with all fields and add view_link
+                opp_data = opp.model_dump()
+                opp_data["view_link"] = view_link
+                
+                # Now validate the complete dictionary
+                opp_schema = ForYouOpportunityResponse.model_validate(opp_data)
+                data_schema.append(opp_schema)
+            
+            return BackendAPIResponse[PageResponseSchema[ForYouOpportunityResponse]](
+                success=True,
+                message="Personalized opportunities fetched successfully",
+                data=PageResponseSchema[ForYouOpportunityResponse](
+                    data=data_schema,
+                    total_count=data.total_count,
+                    page_size=data.page_size,
+                    total_pages=data.total_pages
+                )
+            )
+        
+        
         except Exception as e:
             logger.error(f"Unexpected error in /for-you endpoint for user {authenticated_user_id}: {e}", exc_info=True)
             raise HTTPException(
                 status_code=500,
                 detail=f"Error fetching personalized opportunities: {e}"
             )
-    
-    async def _get_user_preferred_currency(
-        self, 
-        user_id: str | None = None,
-        currency_param: str | None = None,
-        session: AsyncSession | None = None
-    ) -> str:
-        """
-        Get user's preferred currency with fallback logic.
-        ...
-        """
-        # Priority 1: Explicit currency parameter
-        if currency_param:
-            return currency_param.lower().strip()
-        
-        # Priority 2: User's profile preference
-        if user_id:
-            try:
-                profile = await self.users_profile_service.get_user_profile(user_id, session=session)
-                preferred = profile.preferred_currency
-                if preferred:
-                    return preferred.lower().strip()
-            except Exception as e:
-                logger.debug(f"Could not fetch user profile for currency preference: {e}")
-        
-        # Priority 3: Default to USD
-        return "usd"
-    
+
     @opportunity_router.post("/{opportunity_id}/like", response_model=BackendAPIResponse, status_code=201)
     @authenticated_rate_limit(requests=100, period=60)  # Likes can happen frequently
     async def like_opportunity(
@@ -274,42 +237,28 @@ class OpportunityController:
         logger.info(f"User {authenticated_user_id} liked opportunity {opportunity_id}")
         
         try:
-            # Optimized: Single method call that toggles interaction atomically with shared session
-            interaction = await self.interaction_repository.toggle_interaction(
+            # Use service layer for domain logic
+            new_interaction = await self.interaction_service.like_opportunity(
                 user_id=authenticated_user_id,
                 opportunity_id=opportunity_id,
-                interaction_type="like",
+                background_tasks=background_tasks,
                 session=db
             )
             
-            if interaction is None:
-                # Like was removed (toggled off)
-                logger.info(f"User {authenticated_user_id} removed like from opportunity {opportunity_id}")
-                return BackendAPIResponse(
-                    success=True,
-                    message="Like removed successfully",
-                    data={"interaction": None}
-                )
-            else:
-                # Like was added/updated
-                # Track metrics
-                if config.METRICS_ENABLED:
-                    track_opportunity_interaction(opportunity_id, authenticated_user_id, "like")
-                
-                # Publish feedback job to queue (non-blocking via FastAPI BackgroundTasks)
-                # This significantly reduces response time for the user
-                background_tasks.add_task(
-                    self.queue_publisher.publish_feedback_job,
-                    user_id=authenticated_user_id,
-                    opportunity_id=int(opportunity_id),
-                    interaction_type="like",
-                )
-                
-                return BackendAPIResponse(
-                    success=True,
-                    message="Opportunity liked successfully",
-                    data={"interaction": "like"}
-                )
+            # Track metrics
+            if config.METRICS_ENABLED:
+                track_opportunity_interaction(opportunity_id, authenticated_user_id, "like")
+            
+            # Invalidate cache for this user
+            background_tasks.add_task(invalidate_cache, f"opportunities*:{authenticated_user_id}:*")
+            background_tasks.add_task(invalidate_cache, f"opportunity:detail:{authenticated_user_id}:*")
+            
+            return BackendAPIResponse(
+                success=True,
+                message="Like toggle successful",
+                data={"interaction": new_interaction}
+            )
+
         except Exception as e:
             logger.error(f"Error liking opportunity {opportunity_id} for user {authenticated_user_id}: {e}", exc_info=True)
             raise HTTPException(
@@ -318,7 +267,7 @@ class OpportunityController:
             )
     
     @opportunity_router.post("/{opportunity_id}/dislike", response_model=BackendAPIResponse, status_code=201)
-    @authenticated_rate_limit(requests=50, period=60)  # Dislikes less frequent than likes
+    @authenticated_rate_limit(requests=80, period=60)  # Dislikes less frequent than likes
     async def dislike_opportunity(
         self,
         background_tasks: BackgroundTasks,
@@ -340,47 +289,27 @@ class OpportunityController:
         
         try:
             # Optimized: Atomic toggle using shared session and single DB round-trip
-            interaction = await self.interaction_repository.toggle_interaction(
+            new_interaction = await self.interaction_service.dislike_opportunity(
                 user_id=authenticated_user_id,
                 opportunity_id=opportunity_id,
-                interaction_type="dislike",
-                dislike_reason=dislike_request.dislike_reason,
-                dislike_feedback_text=dislike_request.dislike_feedback_text,
+                dislike_data=dislike_request,
+                background_tasks=background_tasks,
                 session=db
             )
             
-            if interaction is None:
-                # Dislike was removed (toggled off)
-                logger.info(f"User {authenticated_user_id} removed dislike from opportunity {opportunity_id}")
-                return BackendAPIResponse(
-                    success=True,
-                    message="Dislike removed successfully",
-                    data={"interaction": None}
-                )
-            else:
-                # Dislike was added/updated
-                # Track metrics
-                if config.METRICS_ENABLED:
-                    track_opportunity_interaction(opportunity_id, authenticated_user_id, "dislike")
+            # Track metrics
+            if config.METRICS_ENABLED:
+                track_opportunity_interaction(opportunity_id, authenticated_user_id, "dislike")
                 
-                # Publish feedback job to queue (non-blocking via FastAPI BackgroundTasks)
-                background_tasks.add_task(
-                    self.queue_publisher.publish_feedback_job,
-                    user_id=authenticated_user_id,
-                    opportunity_id=int(opportunity_id),
-                    interaction_type="dislike",
-                    dislike_reason=dislike_request.dislike_reason,
-                    dislike_feedback_text=dislike_request.dislike_feedback_text,
-                )
+            # Invalidate cache for this user
+            background_tasks.add_task(invalidate_cache, f"opportunities*:{authenticated_user_id}:*")
+            background_tasks.add_task(invalidate_cache, f"opportunity:detail:{authenticated_user_id}:*")
                 
-                return BackendAPIResponse(
-                    success=True,
-                    message="Opportunity disliked successfully",
-                    data={
-                        "interaction": "dislike",
-                        "dislike_reason": interaction.dislike_reason
-                    }
-                )
+            return BackendAPIResponse(
+                success=True,
+                message="Dislike toggle successful",
+                data={"interaction": new_interaction}
+            )
         except ValueError as e:
             logger.warning(f"Invalid dislike request for opportunity {opportunity_id}: {e}")
             raise HTTPException(
@@ -398,13 +327,13 @@ class OpportunityController:
     @public_rate_limit(requests=50, period=60)
     async def submit_feedback(
         self,
+        background_tasks: BackgroundTasks,
         opportunity_id: str,
         request: Request,
         response: Response,
-        rating: int | None = Query(None, ge=1, le=5, description="Rating 1-5 stars"),
-        reason: str | None = Query(None, description="Feedback reason: helpful, not_relevant, saved"),
-        telegram_username: str | None = Query(None, description="Telegram username (for bot calls)"),
-        authenticated_user_id: str | None = Depends(get_current_user_id),
+        rating: int = Query(..., ge=1, le=5, description="Rating 1-5 stars"),
+        reason: str = Query(..., description="Feedback reason: helpful, not_relevant, saved"),
+        telegram_username: str = Query(..., description="Telegram username (for bot calls)"),
         db: AsyncSession = Depends(get_db)
     ):
         """
@@ -413,26 +342,17 @@ class OpportunityController:
         This endpoint is called by the Telegram bot when users click feedback buttons.
         Requires HMAC signature verification for bot calls.
         """
-        # Determine user_id from either authenticated user or telegram username
-        # For bot calls, telegram_username is provided and we verify bot signature via header
-        # For web calls, authenticated_user_id is provided
-        user_id = None
-        if authenticated_user_id:
-            user_id = authenticated_user_id
-        elif telegram_username:
-            # Verify bot signature for telegram_username calls
-            # Check if bot signature header exists
-            bot_signature = request.headers.get("X-Bot-Signature")
-            if not bot_signature:
-                raise HTTPException(status_code=401, detail="Bot signature required for telegram_username calls")
-            
-            # Get user_id from telegram username
-            user_profile = await self.users_profile_service.get_user_profile_by_telegram_username(telegram_username, session=db)
-            if not user_profile:
-                raise HTTPException(status_code=404, detail="User not found with this Telegram username")
-            user_id = user_profile.user_id
-        else:
-            raise HTTPException(status_code=401, detail="Either authentication or telegram_username required")
+        # Verify bot signature for telegram_username calls
+        # Check if bot signature header exists
+        bot_signature = request.headers.get("X-Bot-Signature")
+        if not bot_signature:
+            raise HTTPException(status_code=401, detail="Bot signature required for telegram_username calls")
+        
+        # Get user_id from telegram username
+        user_profile = await self.users_profile_service.get_user_profile_by_telegram_username(telegram_username, session=db)
+        if not user_profile:
+            raise HTTPException(status_code=404, detail="User not found with this Telegram username")
+        user_id = user_profile.user_id
         
         logger.info(f"User {user_id} submitted feedback for opportunity {opportunity_id}: rating={rating}, reason={reason}")
         
@@ -445,11 +365,12 @@ class OpportunityController:
                 )
             
             # Save feedback using shared session
-            interaction = await self.interaction_repository.save_feedback(
+            interaction_type = await self.interaction_service.save_feedback(
                 user_id=user_id,
                 opportunity_id=opportunity_id,
                 rating=rating,
                 reason=reason,
+                background_tasks=background_tasks,
                 session=db
             )
             
@@ -457,12 +378,17 @@ class OpportunityController:
             if config.METRICS_ENABLED:
                 track_opportunity_interaction(opportunity_id, user_id, "feedback")
             
+            # Invalidate cache for this user
+            background_tasks.add_task(invalidate_cache, f"opportunities*:{user_id}:*")
+            background_tasks.add_task(invalidate_cache, f"opportunity:detail:{user_id}:*")
+
             return BackendAPIResponse(
                 success=True,
                 message="Feedback submitted successfully",
                 data={
-                    "rating": interaction.feedback_rating,
-                    "reason": interaction.feedback_reason
+                    "rating": rating,
+                    "reason": reason,
+                    "interaction_type": interaction_type
                 }
             )
         except HTTPException:
@@ -474,7 +400,7 @@ class OpportunityController:
                 detail=f"Error submitting feedback: {e}"
             )
     
-    @opportunity_router.get("/{slug_or_id}", response_model=BackendAPIResponse[OpportunitySchema], status_code=200)
+    @opportunity_router.get("/{slug_or_id}", response_model=BackendAPIResponse[SingleOpportunityResponse], status_code=200)
     @public_rate_limit(requests=100, period=60)
     @cached(key_prefix="opportunity:detail")
     async def get_opportunity(
@@ -482,7 +408,6 @@ class OpportunityController:
         slug_or_id: str,
         request: Request,
         response: Response,
-        telegram_username: str | None = Query(None, description="Telegram username for tracking (optional)"),
         authenticated_user_id: str | None = Depends(get_optional_user_id),
         db: AsyncSession = Depends(get_db)
     ):
@@ -495,43 +420,23 @@ class OpportunityController:
         Supports /opportunities/{slug} URLs. Falls back to ID lookup if slug not found.
         """
         try:
-            # Try to find by slug first
-            opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_slug(slug_or_id, session=db)
-            
-            # Fallback to ID lookup if slug not found (for backward compatibility)
-            if not opportunity_orm:
-                try:
-                    opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_id(int(slug_or_id), session=db)
-                except (ValueError, TypeError):
-                    pass
-            
-            # Fallback: try to find by matching generated slug from title
-            # This handles cases where opportunities don't have slugs set
-            if not opportunity_orm:
-                logger.debug(f"Trying to find opportunity by generated slug: {slug_or_id}")
-                opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_generated_slug(slug_or_id, limit=1000, session=db)
-            
-            if not opportunity_orm:
-                logger.warning(f"Opportunity not found: {slug_or_id}")
-                raise HTTPException(status_code=404, detail="Opportunity not found")
-            
-            # Get user's preferred currency
-            preferred_currency = await self._get_user_preferred_currency(user_id=authenticated_user_id, session=db)
-            
-            # Convert to schema using helper
-            schema = OpportunitySchema.from_orm_entity(opportunity_orm)
-            
-            # Apply currency conversion and formatting
-            formatted_list = await self.opportunity_service._convert_and_format_opportunities(
-                [schema], 
-                preferred_currency
+            # Get opportunity by slug or ID
+            opportunity = await self.opportunity_service.get(
+                slug_or_id, 
+                user_id=authenticated_user_id, 
+                session=db
             )
-            schema = formatted_list[0]
+
+            if not opportunity:
+                logger.warning(f"Opportunity not found for slug_or_id: {slug_or_id}")
+                raise HTTPException(status_code=404, detail="Opportunity not found")
+
+            opportunity_schema = SingleOpportunityResponse.model_validate(opportunity.model_dump())
             
             return BackendAPIResponse(
                 success=True,
                 message="Opportunity fetched successfully",
-                data=schema
+                data=opportunity_schema
             )
         except HTTPException:
             raise
@@ -543,66 +448,43 @@ class OpportunityController:
             )
     
     @opportunity_router.get("/{slug_or_id}/click", status_code=307)
-    @public_rate_limit(requests=100, period=60)  # Higher limit for redirects
+    @public_rate_limit(requests=60, period=60)
     async def track_opportunity_click(
         self,
+        background_tasks: BackgroundTasks,
         slug_or_id: str,
         request: Request,
         response: Response,
-        user_id: str | None = Query(None, description="User ID for tracking (optional)"),
-        telegram_username: str | None = Query(None, description="Telegram username for tracking (optional)"),
-        authenticated_user_id: str | None = Depends(get_current_user_id),
+        authenticated_user_id: str | None = Depends(get_optional_user_id),
         db: AsyncSession = Depends(get_db)
     ):
         """
         Track opportunity link click and redirect to frontend opportunity page or auth.
-        ...
+        We have authenticated_user_id as optional dependency because this endpoint will be used for public page too for redirecting the opportunity to the source page.
         """
         try:
-            # Try to find by slug first, then fallback to ID
-            opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_slug(slug_or_id, session=db)
-            if not opportunity_orm:
-                try:
-                    opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_id(int(slug_or_id), session=db)
-                except (ValueError, TypeError):
-                    pass
-            
-            if not opportunity_orm:
+            opportunity = await self.opportunity_service.get(slug_or_id, session=db)
+            if not opportunity:
+                logger.warning(f"Opportunity not found for click tracking, slug_or_id: {slug_or_id}")
                 raise HTTPException(status_code=404, detail="Opportunity not found")
-            
-            # Get actual link from ORM
-            actual_link = opportunity_orm.know_more_link
-            
-            # Determine user_id (prefer authenticated, then query param, then telegram lookup)
-            tracking_user_id = authenticated_user_id
-            if not tracking_user_id and telegram_username:
+
+            # Track click in database for ranking boost using background tasks
+            if authenticated_user_id:
                 try:
-                    user_profile = await self.users_profile_service.get_user_profile_by_telegram_username(telegram_username, session=db)
-                    tracking_user_id = user_profile.user_id
-                except Exception:
-                    pass
-            
-            if not tracking_user_id and user_id:
-                tracking_user_id = user_id
-            
-            # ... checks ...
-            
-            # Track view in database for ranking boost using shared session
-            if tracking_user_id:
-                try:
-                    await self.interaction_repository.track_view(
-                        user_id=tracking_user_id,
-                        opportunity_id=str(opportunity_orm.id),
+                    await self.interaction_service.track_opportunity_click(
+                        user_id=authenticated_user_id,
+                        opportunity_id=str(opportunity.id),
+                        background_tasks=background_tasks,
                         session=db
                     )
                 except Exception as e:
-                    logger.warning(f"Error tracking view in database: {e}, continuing")
+                    logger.warning(f"Error tracking click in database: {e}, continuing")
             
             # Redirect to frontend opportunity page with slug
             frontend_opportunity_url = get_custom_opportunity_link(
-                opportunity_id=cast(int, opportunity_orm.id), 
-                title=cast(str, opportunity_orm.title), 
-                slug=cast(str, opportunity_orm.slug) or ""
+                opportunity_id=cast(int, opportunity.id), 
+                title=cast(str, opportunity.title), 
+                slug=cast(str, opportunity.slug) or ""
             )
             return RedirectResponse(url=frontend_opportunity_url, status_code=307)
             
@@ -611,15 +493,16 @@ class OpportunityController:
         except Exception as e:
             logger.error(f"Error tracking opportunity click: {e}", exc_info=True)
             # If error occurs, redirect to auth if not authenticated
-            if not authenticated_user_id and not telegram_username:
+            if not authenticated_user_id:
                 auth_url = f"{config.FRONTEND_URL}/auth"
                 return RedirectResponse(url=auth_url, status_code=307)
             raise HTTPException(status_code=500, detail="Internal server error")
     
-    @opportunity_router.post("/{slug_or_id}/view", status_code=200)
+    @opportunity_router.post("/{slug_or_id}/view", response_model=BackendAPIResponse, status_code=200)
     @authenticated_rate_limit(requests=100, period=60)
     async def track_opportunity_view(
         self,
+        background_tasks: BackgroundTasks,
         request: Request,
         response: Response,
         slug_or_id: str,
@@ -628,46 +511,49 @@ class OpportunityController:
     ):
         """
         Track that a user viewed an opportunity (for ranking boost).
-        
+
         This endpoint stores the view in the database so the ranker can boost
         opportunities the user has viewed before.
         """
+        logger.info(f"User {authenticated_user_id} viewed opportunity {slug_or_id}")
+        
         try:
-            # Try to find by slug first, then fallback to ID
-            opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_slug(slug_or_id, session=db)
-            if not opportunity_orm:
-                try:
-                    opportunity_orm = await self.opportunity_service.opportunity_repository.get_by_id(int(slug_or_id), session=db)
-                except (ValueError, TypeError):
-                    pass
-            
-            if not opportunity_orm:
+            # Resolve slug_or_id to opportunity ID
+            opportunity = await self.opportunity_service.get(slug_or_id, session=db)
+            if not opportunity:
+                logger.warning(f"Opportunity not found for view tracking, slug_or_id: {slug_or_id}")
                 raise HTTPException(status_code=404, detail="Opportunity not found")
             
-            # Track view in database using shared session
-            try:
-                await self.interaction_repository.track_view(
-                    user_id=authenticated_user_id,
-                    opportunity_id=cast(str, opportunity_orm.id),
-                    session=db
-                )
-                logger.debug(f"Tracked view: user={authenticated_user_id}, opportunity={opportunity_orm.id}")
-            except Exception as e:
-                logger.warning(f"Error tracking view: {e}")
-                # Don't fail the request if tracking fails
-                raise HTTPException(status_code=500, detail="Failed to track view")
+            # Use service layer for domain logic
+            new_interaction = await self.interaction_service.track_opportunity_view(
+                user_id=authenticated_user_id,
+                opportunity_id=str(opportunity.id),
+                background_tasks=background_tasks,
+                session=db
+            )
             
-            return {"success": True, "message": "View tracked"}
+            # Track metrics
+            if config.METRICS_ENABLED:
+                track_opportunity_interaction(str(opportunity.id), authenticated_user_id, "view")
             
+            return BackendAPIResponse(
+                success=True,
+                message="View tracked successfully",
+                data={"interaction": new_interaction}
+            )
+
         except HTTPException:
             raise
+        except ValueError as e:
+            logger.warning(f"Invalid view request for opportunity {slug_or_id}: {e}")
+            raise HTTPException(
+                status_code=404,
+                detail="Opportunity not found"
+            )
         except Exception as e:
-            # If error occurs, redirect to auth if not authenticated
-            if not authenticated_user_id:
-                auth_url = f"{config.FRONTEND_URL}/auth"
-                return RedirectResponse(url=auth_url, status_code=307)
+            logger.error(f"Error tracking view for opportunity {slug_or_id} for user {authenticated_user_id}: {e}", exc_info=True)
             raise HTTPException(
                 status_code=500,
-                detail="Error tracking click"
+                detail=f"Error tracking view: {e}"
             )
     

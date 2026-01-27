@@ -1,12 +1,12 @@
 import typing as t
 from typing import cast
-from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
 from shared.models.core.base import BaseSchema
 from shared.models.invite_code import InviteCodeOrm
+from shared.constants.timestamp import UTCDateTime
 
 
 class InviteCodeSchema(BaseSchema):
@@ -22,10 +22,10 @@ class InviteCodeSchema(BaseSchema):
     created_by_id: str
     max_uses: int = Field(default=1, ge=1)
     used_count: int = Field(default=0, ge=0)
-    expires_at: t.Optional[datetime] = None
-    revoked_at: t.Optional[datetime] = None
+    expires_at: t.Optional[UTCDateTime] = None
+    revoked_at: t.Optional[UTCDateTime] = None
     metadata: t.Dict[str, t.Any] = Field(default_factory=dict)
-    last_used_at: t.Optional[datetime] = None
+    last_used_at: t.Optional[UTCDateTime] = None
     
     @field_validator('email')
     @classmethod
@@ -63,18 +63,18 @@ class InviteCodeSchema(BaseSchema):
         """Create schema from ORM entity."""
         return cls(
             id=str(cast(str, orm.id)) if cast(str, orm.id) else None,
-            created_at=cast(datetime, orm.created_at),
-            updated_at=cast(datetime, orm.updated_at),
+            created_at=cast(UTCDateTime, orm.created_at),
+            updated_at=cast(UTCDateTime, orm.updated_at),
             code_hash=cast(str, orm.code_hash),
             raw_code=cast(str | None, orm.raw_code),
             email=cast(str | None, orm.email),
             created_by_id=cast(str, orm.created_by_id),
             max_uses=cast(int, orm.max_uses),
             used_count=cast(int, orm.used_count),
-            expires_at=cast(datetime | None, orm.expires_at),
-            revoked_at=cast(datetime | None, orm.revoked_at),
+            expires_at=cast(UTCDateTime | None, orm.expires_at),
+            revoked_at=cast(UTCDateTime | None, orm.revoked_at),
             metadata=cast(dict[str, t.Any], orm.code_metadata) or {},
-            last_used_at=cast(datetime | None, orm.last_used_at),
+            last_used_at=cast(UTCDateTime | None, orm.last_used_at),
         )
 
 
@@ -84,7 +84,7 @@ class CreateInviteCodeRequest(BaseModel):
     """
     email: t.Optional[str] = None
     max_uses: int = Field(default=1, ge=1, le=1000)
-    expires_at: t.Optional[datetime] = None
+    expires_at: t.Optional[UTCDateTime] = None
     metadata: t.Dict[str, t.Any] = Field(default_factory=dict)
     
     @field_validator('email')
@@ -119,7 +119,7 @@ class InviteCodeResponse(BaseModel):
     Response schema for invite code operations.
     """
     code: str  # The actual invite code to share
-    expires_at: t.Optional[datetime] = None
+    expires_at: t.Optional[UTCDateTime] = None
     max_uses: int
     email: t.Optional[str] = None
     metadata: t.Dict[str, t.Any] = Field(default_factory=dict)

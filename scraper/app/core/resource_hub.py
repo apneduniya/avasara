@@ -20,6 +20,11 @@ class BaseResourceHub(ABC):
         """Check and remove existing opportunities from the list."""
         pass
 
+    @abstractmethod
+    async def post_process_opportunities(self, opportunities: t.List[OpportunitySchema]) -> t.List[OpportunitySchema]:
+        """Post-process opportunities after generation"""
+        pass
+
     @property
     @abstractmethod
     def resource_data(self) -> t.List:
@@ -71,15 +76,17 @@ class ResourceHub(BaseResourceHub):
                     f"Output: 0"
                 )
                 return None
+
+            processed_opportunities = await self.post_process_opportunities(opportunity_data)
             
-            conversion_rate = (len(opportunity_data) / len(self.resource_data)) * 100
+            conversion_rate = (len(processed_opportunities) / len(self.resource_data)) * 100
             logger.info(
                 f"✅ Opportunity Generation Complete | "
-                f"Generated: {len(opportunity_data)} opportunities | "
+                f"Generated: {len(processed_opportunities)} opportunities | "
                 f"From: {len(self.resource_data)} resources | "
                 f"Conversion rate: {conversion_rate:.1f}%"
             )
-            return opportunity_data
+            return processed_opportunities
         except Exception as e:
             error_type = type(e).__name__
             logger.error(

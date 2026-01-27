@@ -1,10 +1,10 @@
-import datetime
 import typing as t
 from typing import cast, Any
 from uuid import uuid4
 
 from shared.models.core.base import BaseSchema
 from shared.models.opportunity import OpportunityOrm
+from shared.constants.timestamp import UTCDateTime
 
 
 class OpportunitySchema(BaseSchema):
@@ -15,7 +15,7 @@ class OpportunitySchema(BaseSchema):
     platform_name: str
     company_name: t.Optional[str] = None
     company_logo: t.Optional[str] = None
-    deadline: datetime.datetime
+    deadline: UTCDateTime
     key_skills: t.List[str]
     opportunity_type: t.Literal["job", "internship", "freelance", "hackathon", "scholarship", "fellowship", "grant", "events", "other"]
     location: t.Optional[str] = "remote"
@@ -29,8 +29,18 @@ class OpportunitySchema(BaseSchema):
     active: t.Optional[bool] = True
     is_verified: t.Optional[bool] = False
     is_featured: t.Optional[bool] = False
+    is_big: t.Optional[bool] = False  # For major events/opportunities that attract international participants
     user_interaction: t.Optional[t.Literal["like", "dislike", None]] = None 
     user_dislike_reason: t.Optional[str] = None
+    
+    # Trending and interaction tracking
+    trending_score: t.Optional[float] = 0.0
+    trending_updated_at: t.Optional[UTCDateTime] = None
+    interaction_count: t.Optional[int] = 0
+    like_count: t.Optional[int] = 0
+    view_count: t.Optional[int] = 0
+    dislike_count: t.Optional[int] = 0
+    click_count: t.Optional[int] = 0
 
     def to_orm(self) -> OpportunityOrm:
         """Convert schema to ORM model."""
@@ -49,11 +59,14 @@ class OpportunitySchema(BaseSchema):
         setattr(orm, 'currency', self.currency or "USD")
         setattr(orm, 'know_more_link', self.know_more_link)
         setattr(orm, 'platform_id', self.platform_id)
+        setattr(orm, 'slug', self.slug)
         setattr(orm, 'exclusive', self.exclusive or False)
         setattr(orm, 'active', self.active if self.active is not None else True)
         setattr(orm, 'is_verified', self.is_verified or False)
         setattr(orm, 'is_featured', self.is_featured or False)
-
+        setattr(orm, 'is_big', self.is_big or False)
+        setattr(orm, 'click_count', self.click_count or 0)
+        
         # Remove formatted reward amount from the schema
         self.formatted_reward_amount = None
         
@@ -68,14 +81,14 @@ class OpportunitySchema(BaseSchema):
 
         return cls(
             id=cast(int | None, orm.id),
-            created_at=cast(datetime.datetime, orm.created_at),
-            updated_at=cast(datetime.datetime, orm.updated_at),
+            created_at=cast(UTCDateTime, orm.created_at),
+            updated_at=cast(UTCDateTime, orm.updated_at),
             title=cast(str, orm.title),
             description=cast(str, orm.description),
             platform_name=cast(str, orm.platform_name),
             company_name=cast(str | None, orm.company_name),
             company_logo=cast(str | None, orm.company_logo),
-            deadline=cast(datetime.datetime, orm.deadline),
+            deadline=cast(UTCDateTime, orm.deadline),
             key_skills=skills,
             opportunity_type=cast(Any, orm.opportunity_type),  # pyright: ignore[reportArgumentType]
             location=cast(str | None, orm.location) or "remote",
@@ -83,11 +96,20 @@ class OpportunitySchema(BaseSchema):
             currency=cast(str | None, orm.currency) or "USD",
             know_more_link=cast(str, orm.know_more_link),
             platform_id=cast(str | None, orm.platform_id),
+            slug=cast(str | None, orm.slug),
             exclusive=cast(bool | None, orm.exclusive) or False,
             active=cast(bool | None, orm.active) if orm.active is not None else True,
             is_verified=cast(bool | None, orm.is_verified) or False,
             is_featured=cast(bool | None, orm.is_featured) or False,
+            is_big=cast(bool | None, orm.is_big) or False,
             user_interaction=None,
             user_dislike_reason=None,
+            trending_score=cast(float | None, orm.trending_score) or 0.0,
+            trending_updated_at=cast(UTCDateTime | None, orm.trending_updated_at),
+            interaction_count=cast(int | None, orm.interaction_count) or 0,
+            like_count=cast(int | None, orm.like_count) or 0,
+            view_count=cast(int | None, orm.view_count) or 0,
+            dislike_count=cast(int | None, orm.dislike_count) or 0,
+            click_count=cast(int | None, orm.click_count) or 0,
         )
 

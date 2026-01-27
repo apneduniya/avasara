@@ -7,9 +7,9 @@ Ranks opportunities by relevance to a user.
 import logging
 import math
 from typing import List, Dict, Optional
-from datetime import datetime, timezone
 
 from shared.schemas.opportunity import OpportunitySchema
+from shared.constants.timestamp import UTCDateTime, utc_now, ensure_utc
 
 logger = logging.getLogger(__name__)
 
@@ -59,9 +59,12 @@ class OpportunityRanker:
         for opp in opportunities:
             try:
                 score = self._calculate_score(opp, user_skills_normalized, reward_stats)
+                # Store score in opportunity for later retrieval
+                setattr(opp, "_relevance_score", score)
                 scored.append((opp, score))
             except Exception as e:
                 logger.warning(f"Error scoring '{opp.title}': {e}")
+                setattr(opp, "_relevance_score", 0.5)
                 scored.append((opp, 0.5))
         
         # Sort by score (descending)
@@ -111,15 +114,15 @@ class OpportunityRanker:
         coverage = len(matches) / len(opp_normalized)
         return min(coverage, 1.0)
     
-    def _freshness_score(self, created_at: Optional[datetime]) -> float:
+    def _freshness_score(self, created_at: Optional[UTCDateTime]) -> float:
         """Calculate freshness score (newer = higher)."""
         if not created_at:
             return 0.5
         
         try:
-            now = datetime.now(timezone.utc)
+            now = utc_now()
             if created_at.tzinfo is None:
-                created_at = created_at.replace(tzinfo=timezone.utc)
+                created_at = ensure_utc(created_at)
             
             age_days = (now - created_at).total_seconds() / 86400
             # Exponential decay with 7-day half-life
@@ -128,15 +131,15 @@ class OpportunityRanker:
         except Exception:
             return 0.5
     
-    def _deadline_score(self, deadline: Optional[datetime]) -> float:
+    def _deadline_score(self, deadline: Optional[UTCDateTime]) -> float:
         """Calculate deadline urgency score."""
         if not deadline:
             return 0.5
         
         try:
-            now = datetime.now(timezone.utc)
+            now = utc_now()
             if deadline.tzinfo is None:
-                deadline = deadline.replace(tzinfo=timezone.utc)
+                deadline = ensure_utc(deadline)
             
             days_left = (deadline - now).total_seconds() / 86400
             

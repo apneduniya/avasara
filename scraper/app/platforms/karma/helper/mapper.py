@@ -1,18 +1,19 @@
-import datetime
 import typing as t
+from datetime import timedelta
 
 from app.core.logging import logger
+from shared.constants.timestamp import UTCDateTime, parse_iso, utc_now
 
 OpportunityDict = t.Dict[str, t.Any]
 
 
-def _parse_datetime(value: t.Optional[str]) -> t.Optional[datetime.datetime]:
+def _parse_datetime(value: t.Optional[str]) -> t.Optional[UTCDateTime]:
     """Parse ISO datetime string with timezone support"""
     if not value:
         return None
     try:
         cleaned = value.replace("Z", "+00:00") if isinstance(value, str) else value
-        return datetime.datetime.fromisoformat(cleaned)
+        return parse_iso(cleaned)
     except Exception as exc:
         logger.warning(f"Unable to parse datetime: {value} ({exc})")
         return None
@@ -179,7 +180,7 @@ def map_karma_grant_to_opportunity(program: dict) -> OpportunityDict:
     
     deadline = end_dt
     if not deadline:
-        deadline = datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=90)
+        deadline = utc_now() + timedelta(days=90)
     
     title = metadata.get("title") or program.get("name", "Grant Program")
     description = _build_description(program)

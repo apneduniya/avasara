@@ -157,8 +157,8 @@ function TabletNav() {
           <Image
             src={basicInfo.logo}
             alt={basicInfo.name}
-            width={32}
-            height={30}
+            width={44}
+            height={42}
             priority
             loading="eager"
             fetchPriority="high"
@@ -179,8 +179,8 @@ function LaptopNav() {
           <Image
             src={basicInfo.logo}
             alt={basicInfo.name}
-            width={44.43}
-            height={41.94}
+            width={64}
+            height={62}
             priority
             loading="eager"
             fetchPriority="high"

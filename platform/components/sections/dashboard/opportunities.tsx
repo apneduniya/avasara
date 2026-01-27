@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { useOpportunitiesForYou, useOpportunities } from "@/hooks/use-opportunities";
-import Loading from "@/components/common/loading";
+import { useOpportunitiesForYou } from "@/hooks/use-opportunities";
 import OpportunityCard, { OpportunityCardSkeleton } from "@/components/common/cards/opportunity";
 import { OpportunityTypeFilter } from "@/types/opportunities";
 import MicroCopy from "@/components/common/micro-copy";
@@ -11,6 +10,8 @@ import posthog from "posthog-js";
 import { trackGA4Event } from "@/lib/analytics";
 import TransparentButton from "@/components/common/buttons/transparent";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+
+import { useRouter, useSearchParams } from "next/navigation";
 
 interface DashboardOpportunitiesProps {
   type?: OpportunityTypeFilter;
@@ -21,22 +22,15 @@ export default function DashboardOpportunities({
   type,
   heading,
 }: DashboardOpportunitiesProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { userId, isLoading: isAuthLoading } = useAuth();
-  const [currentPage, setCurrentPage] = useState(1);
   
-  // Use non-personalized endpoint for category pages (when type is specified)
-  // Use personalized endpoint for "for-you" page (when type is not specified)
-  const usePersonalized = !type && !!userId;
-  
-  const personalizedData = useOpportunitiesForYou(
-    userId || "", 
-    { page: currentPage },
-    usePersonalized
-  );
-  const allData = useOpportunities(
-    { page: currentPage, type },
-    !usePersonalized
-  );
+  // Initialize page from URL or default to 1
+  const [currentPage, setCurrentPage] = useState(() => {
+    const page = searchParams.get("page");
+    return page ? parseInt(page, 10) : 1;
+  });
   
   const {
     opportunities,
@@ -44,22 +38,45 @@ export default function DashboardOpportunities({
     isLoading: isOpportunitiesLoading,
     error,
     hasNextPage,
-  } = usePersonalized ? personalizedData : allData;
+  } = useOpportunitiesForYou(
+    userId || "", 
+    { page: currentPage, type },
+    !!userId
+  );
 
   const sessionStartRef = useRef<number>(Date.now());
   const opportunitiesViewedRef = useRef<Set<string>>(new Set());
 
+  // Sync state with URL changes (e.g., back button)
+  useEffect(() => {
+    const page = searchParams.get("page");
+    const pageNum = page ? parseInt(page, 10) : 1;
+    if (pageNum !== currentPage) {
+      setCurrentPage(pageNum);
+    }
+  }, [searchParams]);
+
+  // Update URL when page changes
+  const handlePageChange = (newPage: number) => {
+    setCurrentPage(newPage);
+    const params = new URLSearchParams(searchParams.toString());
+    if (newPage === 1) {
+      params.delete("page");
+    } else {
+      params.set("page", newPage.toString());
+    }
+    const query = params.toString();
+    router.push(query ? `?${query}` : window.location.pathname, { scroll: false });
+  };
+
   // Reset to page 1 when type changes
   useEffect(() => {
-    setCurrentPage(1);
+    handlePageChange(1);
   }, [type]);
 
   // Scroll to top when page changes
   useEffect(() => {
-    const section = document.getElementById("dashboard-opportunities");
-    if (section) {
-      section.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }, [currentPage]);
 
   // Track dashboard section view
@@ -81,7 +98,7 @@ export default function DashboardOpportunities({
         item_list_id: listId,
         item_list_name: listName,
         items: opportunities.slice(0, 10).map(opp => ({
-          item_id: opp.id.toString(),
+          item_id: opp.view_link,
           item_name: opp.title,
           item_category: opp.opportunity_type,
         })),
@@ -113,16 +130,6 @@ export default function DashboardOpportunities({
     };
   }, [type]);
 
-  // if ((usePersonalized && isAuthLoading) || isOpportunitiesLoading)
-  //   return (
-  //     <div className="flex-1 flex items-center justify-center max-h-dvh">
-  //       <Loading
-  //         description={usePersonalized ? "Finding personalized opportunities just for you" : `Mining ${type || "all"} opportunities from the internet`}
-  //         className="!relative"
-  //       />
-  //     </div>
-  //   );
-
   return (
     <>
       <section
@@ -142,7 +149,7 @@ export default function DashboardOpportunities({
             )}
           </div>
         )}
-        {!error && !isOpportunitiesLoading && opportunities.length === 0 && (
+        {!error && !isAuthLoading && !isOpportunitiesLoading && opportunities.length === 0 && (
           <div className="flex-1 flex items-center justify-center">
             <MicroCopy text="No opportunities found" />
           </div>
@@ -150,10 +157,10 @@ export default function DashboardOpportunities({
 
         <div className="flex flex-col gap-3">
           {opportunities.map((opportunity) => (
-            <OpportunityCard key={opportunity.id} opportunity={opportunity} />
+            <OpportunityCard key={opportunity.view_link.split("/").pop()} opportunity={opportunity} />
           ))}
           {
-            ((usePersonalized && isAuthLoading) || isOpportunitiesLoading) && (
+            (isAuthLoading || isOpportunitiesLoading) && (
               <>
                 <OpportunityCardSkeleton />
                 <OpportunityCardSkeleton />
@@ -170,7 +177,7 @@ export default function DashboardOpportunities({
               <TransparentButton
                 onClick={() => {
                   if (currentPage > 1) {
-                    setCurrentPage((prev) => prev - 1);
+                    handlePageChange(currentPage - 1);
                   }
                 }}
                 className={
@@ -193,7 +200,7 @@ export default function DashboardOpportunities({
               <TransparentButton
                 onClick={() => {
                   if (hasNextPage) {
-                    setCurrentPage((prev) => prev + 1);
+                    handlePageChange(currentPage + 1);
                   }
                 }}
                 className={

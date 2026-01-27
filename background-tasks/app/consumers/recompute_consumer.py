@@ -8,8 +8,10 @@ Triggers: Full opportunity ranking and cache refresh
 import logging
 from typing import Dict, Any
 
-from app.service.recompute import RecomputeForYouService
 from shared.queues import RecomputeForUserPayload
+from shared.events import RANK_OPPORTUNITY
+from infra.rabbitmq import RabbitMQClient, RabbitMQMessage
+from app.service.ranking_trigger import RankingTriggerService
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +28,8 @@ class RecomputeConsumer:
     """
     
     def __init__(self):
-        self.recompute_service = RecomputeForYouService()
+        self.rabbitmq = RabbitMQClient()
+        self.trigger_service = RankingTriggerService()
     
     async def process_message(self, message: Dict[str, Any]) -> None:
         """
@@ -44,13 +47,46 @@ class RecomputeConsumer:
                 f"reason={payload.reason}"
             )
             
-            # Trigger full recomputation
-            await self.recompute_service.recompute_for_user(
-                user_id=payload.user_id,
-                reason=payload.reason
-            )
+            # Determine trigger type and handle debouncing
+            should_trigger = True
             
-            logger.info(f"✅ Recompute complete for user {payload.user_id}")
+            if payload.reason.startswith("profile_update_"):
+                change_type = payload.reason.replace("profile_update_", "")
+                should_trigger = await self.trigger_service.trigger_profile_change_recompute(
+                    user_id=payload.user_id,
+                    change_type=change_type
+                )
+            elif payload.reason.startswith("feedback_accumulated_"):
+                feedback_count = int(payload.reason.split("_")[-1])
+                should_trigger = await self.trigger_service.trigger_feedback_recompute(
+                    user_id=payload.user_id,
+                    feedback_count=feedback_count
+                )
+            elif payload.reason.startswith("new_opportunities_"):
+                platform_name = payload.reason.replace("new_opportunities_", "")
+                should_trigger = await self.trigger_service.trigger_scrape_recompute(
+                    user_id=payload.user_id,
+                    platform_name=platform_name
+                )
+            else:
+                # Manual or other triggers - no debouncing
+                rank_payload = {
+                    "user_id": payload.user_id,
+                    "reason": payload.reason,
+                    "recompute_type": "user_specific"
+                }
+                
+                await self.rabbitmq.publish(
+                    RabbitMQMessage(
+                        body=rank_payload,
+                        routing_key=RANK_OPPORTUNITY
+                    )
+                )
+            
+            if should_trigger:
+                logger.info(f"✅ Recompute triggered for user {payload.user_id}")
+            else:
+                logger.info(f"⏸️ Recompute debounced for user {payload.user_id}")
             
         except Exception as e:
             logger.error(f"Error processing recompute: {e}", exc_info=True)

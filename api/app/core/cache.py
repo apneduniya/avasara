@@ -35,27 +35,31 @@ def cached(ttl: int = 1800, key_prefix: str = "cache"):
                 return await func(*args, **kwargs)
 
             # Build cache key from query params and user ID if available
-            # We exclude some internal params like 'request', 'response', 'self'
+            # We include the path to prevent key collisions across different endpoints
             cache_params = {
                 k: v for k, v in request.query_params.items()
             }
             
             # Add authenticated user ID to cache key if available
             user_id = kwargs.get("authenticated_user_id") or "anonymous"
-            cache_params["user_id"] = str(user_id)
             
-            # Create unique hash for parameters
+            # Create unique hash including path and params
+            key_data = {
+                "path": request.url.path,
+                "params": cache_params
+            }
+            
             param_hash = hashlib.md5(
-                json.dumps(cache_params, sort_keys=True).encode()
+                json.dumps(key_data, sort_keys=True).encode()
             ).hexdigest()
-            cache_key = f"{key_prefix}:{param_hash}"
+            cache_key = f"{key_prefix}:{user_id}:{param_hash}"
             
             redis = await get_redis_client()
             if redis:
                 try:
                     cached_data = await redis.get(cache_key)
                     if cached_data:
-                        logger.debug(f"Cache HIT for {request.url.path} | Key: {cache_key}")
+                        logger.info(f"🚀 Cache HIT | {request.url.path} | Key: {cache_key}")
                         data = json.loads(cached_data.decode('utf-8'))
                         return data
                 except Exception as e:
@@ -78,10 +82,26 @@ def cached(ttl: int = 1800, key_prefix: str = "cache"):
                         ttl,
                         json.dumps(serializable_result, default=str)
                     )
-                    logger.debug(f"Cached result for {request.url.path} | TTL: {ttl}s")
+                    logger.info(f"💾 Cache SET | {request.url.path} | TTL: {ttl}s")
                 except Exception as e:
                     logger.debug(f"Cache write error: {e}")
             
             return result
         return wrapper
     return decorator
+
+
+async def invalidate_cache(key_pattern: str):
+    """
+    Invalidate cache keys matching a pattern.
+    Example: invalidate_cache("opportunities:for-you:*")
+    """
+    redis = await get_redis_client()
+    if redis:
+        try:
+            keys = await redis.keys(key_pattern)
+            if keys:
+                await redis.delete(*keys)
+                logger.info(f"🧹 Cache invalidated for pattern: {key_pattern} ({len(keys)} keys)")
+        except Exception as e:
+            logger.error(f"Failed to invalidate cache: {e}")

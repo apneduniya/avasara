@@ -5,7 +5,6 @@ Handles persistence of user feedback (likes, dislikes, views).
 """
 
 import logging
-from datetime import datetime, timezone
 from typing import Optional, List, cast
 
 from sqlalchemy import select, and_, delete
@@ -13,6 +12,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from shared.models.user_opportunity_interaction import UserOpportunityInteractionOrm
 from infra.postgres import get_db_session
+from shared.constants.timestamp import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +51,7 @@ class UserOpportunityInteractionRepository:
             The created/updated interaction record
         """
         async with get_db_session() as session:
-            now = datetime.now(timezone.utc)
+            now = utc_now()
             
             # Check if interaction already exists
             stmt = select(UserOpportunityInteractionOrm).where(
@@ -96,10 +96,10 @@ class UserOpportunityInteractionRepository:
     ) -> None:
         """
         Track an opportunity view.
-        
+
         Only creates if no existing interaction (view is weakest signal).
         Does not overwrite likes/dislikes.
-        
+
         Args:
             user_id: User identifier
             opportunity_id: Opportunity identifier
@@ -114,14 +114,14 @@ class UserOpportunityInteractionRepository:
             )
             result = await session.execute(stmt)
             existing = result.scalar_one_or_none()
-            
+
             if existing:
                 # Don't overwrite stronger signals
                 logger.debug(f"View skipped (existing interaction): {user_id} -> {opportunity_id}")
                 return
-            
+
             # Create view interaction
-            now = datetime.now(timezone.utc)
+            now = utc_now()
             interaction = UserOpportunityInteractionOrm(
                 user_id=user_id,
                 opportunity_id=opportunity_id,
@@ -131,6 +131,49 @@ class UserOpportunityInteractionRepository:
             session.add(interaction)
             await session.commit()
             logger.debug(f"Tracked view: {user_id} -> {opportunity_id}")
+
+    async def track_click(
+        self,
+        user_id: str,
+        opportunity_id: str
+    ) -> None:
+        """
+        Track an opportunity click.
+
+        Only creates if no existing interaction (click is engagement signal).
+        Does not overwrite likes/dislikes.
+
+        Args:
+            user_id: User identifier
+            opportunity_id: Opportunity identifier
+        """
+        async with get_db_session() as session:
+            # Check if any interaction exists
+            stmt = select(UserOpportunityInteractionOrm).where(
+                and_(
+                    UserOpportunityInteractionOrm.user_id == user_id,
+                    UserOpportunityInteractionOrm.opportunity_id == opportunity_id
+                )
+            )
+            result = await session.execute(stmt)
+            existing = result.scalar_one_or_none()
+
+            if existing:
+                # Don't overwrite stronger signals
+                logger.debug(f"Click skipped (existing interaction): {user_id} -> {opportunity_id}")
+                return
+
+            # Create click interaction
+            now = utc_now()
+            interaction = UserOpportunityInteractionOrm(
+                user_id=user_id,
+                opportunity_id=opportunity_id,
+                interaction_type="click",
+                created_at=now
+            )
+            session.add(interaction)
+            await session.commit()
+            logger.debug(f"Tracked click: {user_id} -> {opportunity_id}")
     
     async def toggle_interaction(
         self,
@@ -174,14 +217,14 @@ class UserOpportunityInteractionRepository:
                 setattr(existing, 'interaction_type', cast(str, interaction_type))
                 setattr(existing, 'dislike_reason', None)
                 setattr(existing, 'dislike_feedback_text', None)
-                setattr(existing, 'updated_at', datetime.now(timezone.utc))
+                setattr(existing, 'updated_at', utc_now())
                 await session.commit()
                 await session.refresh(existing)
                 logger.debug(f"Toggled type: {user_id} -> {opportunity_id}")
                 return existing
             else:
                 # Nothing exists -> create
-                now = datetime.now(timezone.utc)
+                now = utc_now()
                 interaction = UserOpportunityInteractionOrm(
                     user_id=user_id,
                     opportunity_id=opportunity_id,
@@ -229,3 +272,20 @@ class UserOpportunityInteractionRepository:
             )
             result = await session.execute(stmt)
             return [row[0] for row in result.fetchall()]
+
+    async def get_interaction(
+        self,
+        user_id: str,
+        opportunity_id: str
+    ) -> Optional[UserOpportunityInteractionOrm]:
+        """Get interaction between user and opportunity."""
+        async with get_db_session() as session:
+            stmt = select(UserOpportunityInteractionOrm).where(
+                and_(
+                    UserOpportunityInteractionOrm.user_id == user_id,
+                    UserOpportunityInteractionOrm.opportunity_id == opportunity_id
+                )
+            )
+            result = await session.execute(stmt)
+            return result.scalar_one_or_none()
+

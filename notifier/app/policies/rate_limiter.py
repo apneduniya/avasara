@@ -3,10 +3,11 @@ Rate limiter policy for notifications.
 """
 
 import logging
-from datetime import datetime, timezone, timedelta
+from datetime import timedelta
 from typing import Dict
 
 from infra.redis_client import get_redis_client
+from shared.constants.timestamp import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +97,7 @@ class RateLimiter:
     
     def _check_local(self, user_id: str) -> bool:
         """Check rate limit using local cache (fallback)."""
-        now = datetime.now(timezone.utc)
+        now = utc_now()
         hour_ago = now - timedelta(hours=1)
         day_ago = now - timedelta(days=1)
         
@@ -116,7 +117,7 @@ class RateLimiter:
     
     def _record_local(self, user_id: str):
         """Record notification in local cache (fallback)."""
-        now = datetime.now(timezone.utc)
+        now = utc_now()
         
         if user_id not in self._local_cache:
             self._local_cache[user_id] = []
