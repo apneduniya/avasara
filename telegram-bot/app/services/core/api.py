@@ -209,6 +209,17 @@ class APIService(BaseAPIService[ApiRoute]):
             url_path = url.value if isinstance(url, Enum) else url
             full_url = f"{self.base_url}{url_path}"
             logger.debug(f"Making {method} request to {full_url}")
+            
+            # If json data is provided, ensure it's serialized consistently with bot_auth
+            # using no spaces and sorted keys to match the signature
+            if "json" in kwargs and kwargs["json"] is not None:
+                import json
+                kwargs["data"] = json.dumps(kwargs["json"], sort_keys=True, separators=(',', ':')).encode('utf-8')
+                del kwargs["json"]
+                if "headers" not in kwargs:
+                    kwargs["headers"] = {}
+                kwargs["headers"]["Content-Type"] = "application/json"
+
             response = self.session.request(
                 method=method,
                 url=full_url,

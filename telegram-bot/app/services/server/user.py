@@ -111,17 +111,19 @@ class UserService:
                 return False
             
             # Build update data
-            update_data = {}
+            update_data = {
+                "telegram_username": telegram_username
+            }
             if notifications_paused is not None:
-                update_data["notifications_paused"] = notifications_paused
+                update_data["notifications_paused"] = str(notifications_paused)
             if notification_frequency is not None:
                 update_data["notification_frequency"] = notification_frequency
             
-            if not update_data:
+            if len(update_data) <= 1: # Only contains telegram_username
                 logger.warning("No preferences to update")
                 return False
             
-            # Sign the request data
+            # Sign the request data (now includes telegram_username)
             signed_data, signature = sign_request_data(update_data)
             
             # Prepare headers with bot signature
@@ -130,12 +132,9 @@ class UserService:
                 headers["X-Bot-Signature"] = signature
             
             # Call backend API
-            # Note: This endpoint will need to be created in the backend
-            # For now, we'll use a workaround by updating the profile
-            # The backend endpoint should accept telegram_username and update preferences
             response = self.api.put(
                 UserAPIRoutes.UPDATE_NOTIFICATION_PREFERENCES,
-                data={**signed_data, "telegram_username": telegram_username},
+                data=signed_data,
                 headers=headers
             )
             return response.get("success", False)

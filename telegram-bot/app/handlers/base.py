@@ -73,7 +73,7 @@ async def send_welcome(message: types.Message):
             "",
             "You'll receive notifications about opportunities matching your skills.",
             "",
-            f"Manage your settings at {config.FRONTEND_URL}"
+            f"Manage your settings at {config.FRONTEND_URL}/dashboard"
         ]
     
     # User is not connected - show setup instructions

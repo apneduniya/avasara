@@ -96,7 +96,10 @@ class BotController:
     def _register_middlewares(self) -> None:
         """Register all configured middlewares with the dispatcher."""
         for middleware in self.MIDDLEWARES:
-            self._dispatcher.update.outer_middleware.register(middleware())
+            # Register for messages - this is where command handlers are
+            self._dispatcher.message.outer_middleware.register(middleware())
+            # Register for callback queries - for future use or feedback results
+            self._dispatcher.callback_query.outer_middleware.register(middleware())
 
     def _register_routers(self) -> None:
         """Register all configured routers with the dispatcher."""
