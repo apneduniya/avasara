@@ -23,7 +23,7 @@ import { OnboardingService } from "@/services/onboarding";
 import { InviteCodeService } from "@/services/invite-code";
 import { useQueryClient } from "@tanstack/react-query";
 import { authKeys } from "@/hooks/use-auth";
-import type { ProfessionalStatus } from "@/types/default";
+import type { ProfessionalStatus, DeliveryChannel } from "@/types/default";
 import { toast } from "sonner";
 import posthog from "posthog-js";
 
@@ -75,7 +75,7 @@ function OnboardingPageContent() {
         (storedData.role as IOnboardingSchema["role"]) ||
         ("" as IOnboardingSchema["role"]),
       keySkills: storedData.keySkills || [],
-      deliveryChannels: storedData.deliveryChannels || [],
+      deliveryChannel: storedData.deliveryChannel || undefined,
     },
   });
 
@@ -254,9 +254,12 @@ function OnboardingPageContent() {
           professional_status: mapRoleToBackend(data.role),
           key_skills: data.keySkills.map((s) => s),
           delivery_channel: {
-            is_telegram: data.deliveryChannels.includes("Telegram"),
-            is_mail: data.deliveryChannels.includes("Email"),
+            preferred_channel: data.deliveryChannel,
+            is_telegram: data.deliveryChannel === "telegram",
             telegram_username: "",
+            is_whatsapp: data.deliveryChannel === "whatsapp",
+            whatsapp_phone_number: null,
+            whatsapp_verified: false,
           },
           invited_by_user_id: invitedByUserId || undefined,
           city: city || undefined,
@@ -307,7 +310,7 @@ function OnboardingPageContent() {
           trackGA4Event("onboarding_complete", {
             skills_count: data.keySkills.length,
             professional_status: data.role,
-            delivery_channel: data.deliveryChannels.includes("Telegram") ? "telegram" : "email",
+            delivery_channel: data.deliveryChannel,
           });
         }
 
@@ -356,7 +359,7 @@ function OnboardingPageContent() {
           )}
           {step === 3 && (
             <DeliveryChannels
-              onChange={(value) => setValue("deliveryChannels", value)}
+              onChange={(value) => setValue("deliveryChannel", value)}
             />
           )}
           {submitError && (
@@ -377,9 +380,9 @@ function OnboardingPageContent() {
                   • {errors.keySkills.message}
                 </p>
               )}
-              {errors.deliveryChannels && (
+              {errors.deliveryChannel && (
                 <p className="text-red-600 text-sm">
-                  • {errors.deliveryChannels.message}
+                  • {errors.deliveryChannel.message}
                 </p>
               )}
             </div>
@@ -634,51 +637,49 @@ function KeySkills({ onChange, next }: KeySkillsProps) {
 }
 
 interface DeliveryChannelsProps {
-  onChange: (value: IOnboardingSchema["deliveryChannels"]) => void;
+  onChange: (value: IOnboardingSchema["deliveryChannel"]) => void;
 }
 
 function DeliveryChannels({ onChange }: DeliveryChannelsProps) {
   // Load from sessionStorage on mount
-  const getStoredChannels = (): IOnboardingSchema["deliveryChannels"] => {
-    if (typeof window === "undefined") return [];
+  const getStoredChannel = (): string | null => {
+    if (typeof window === "undefined") return null;
     try {
       const stored = sessionStorage.getItem(ONBOARDING_STORAGE_KEY);
       if (stored) {
         const data = JSON.parse(stored);
-        return data.deliveryChannels || [];
+        const schemaValue = data.deliveryChannel;
+        // Convert schema value back to display value
+        return schemaValue === "telegram" ? "Telegram" : schemaValue === "whatsapp" ? "WhatsApp" : null;
       }
     } catch {}
-    return [];
+    return null;
   };
 
-  const [selectedChannels, setSelectedChannels] =
-    useState<IOnboardingSchema["deliveryChannels"]>(getStoredChannels());
+  const [selectedChannel, setSelectedChannel] =
+    useState<string | null>(getStoredChannel());
 
   // Sync with sessionStorage on mount
   useEffect(() => {
-    const stored = getStoredChannels();
-    if (stored.length > 0) {
-      setSelectedChannels(stored);
-      onChange(stored);
+    const stored = getStoredChannel();
+    if (stored) {
+      setSelectedChannel(stored);
+      // Convert display value to schema value for onChange
+      const schemaValue = stored === "Telegram" ? "telegram" : "whatsapp";
+      onChange(schemaValue as IOnboardingSchema["deliveryChannel"]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleChange = (
-    channel: IOnboardingSchema["deliveryChannels"][number],
-  ) => {
-    const isAdding = !selectedChannels.includes(channel);
-    const newChannels = isAdding
-      ? [...selectedChannels, channel]
-      : selectedChannels.filter((c) => c !== channel);
-    setSelectedChannels(newChannels);
-    onChange(newChannels);
+  const handleChange = (displayName: string) => {
+    setSelectedChannel(displayName);
+    // Map display names to schema values for onChange
+    const schemaValue = displayName === "Telegram" ? "telegram" : "whatsapp";
+    onChange(schemaValue as IOnboardingSchema["deliveryChannel"]);
 
     // Track delivery channel selection
     posthog.capture("delivery_channel_selected", {
-      channel: channel,
-      action: isAdding ? "selected" : "deselected",
-      total_selected: newChannels.length,
+      channel: displayName,
     });
   };
 
@@ -692,10 +693,10 @@ function DeliveryChannels({ onChange }: DeliveryChannelsProps) {
             key={channel.name}
             className="flex items-center gap-3 px-8 py-4 rounded-3xl border border-black"
             style={{
-              borderColor: selectedChannels.includes(channel.name)
+              borderColor: selectedChannel === channel.name
                 ? "rgba(27, 27, 27, 0.102)"
                 : "#1B1B1B",
-              backgroundColor: selectedChannels.includes(channel.name)
+              backgroundColor: selectedChannel === channel.name
                 ? "#C6D8FF"
                 : "#FFFFFF",
             }}

@@ -17,9 +17,12 @@ interface IBackendOnboardingData {
     | "other"; // Backend expects these exact values
   key_skills: KeySkill[];
   delivery_channel: {
-    is_telegram: boolean;
-    is_mail: boolean;
-    telegram_username: string;
+    preferred_channel: string;
+    is_telegram: boolean | null;
+    telegram_username: string | null;
+    is_whatsapp: boolean | null;
+    whatsapp_phone_number: string | null;
+    whatsapp_verified: boolean | null;
   };
   invited_by_user_id?: string;
   city?: string;

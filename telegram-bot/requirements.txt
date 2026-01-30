@@ -7,8 +7,4 @@ typing
 requests
 urllib3
 pydantic_settings
-sqlalchemy
-asyncpg
-prisma
-greenlet
 aio_pika

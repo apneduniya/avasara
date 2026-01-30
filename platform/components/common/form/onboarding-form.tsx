@@ -44,19 +44,19 @@ export default function OnboardingForm({
 
   const [selectedRole, setSelectedRole] = useState<ProfessionalStatus | "">("");
   const [selectedSkills, setSelectedSkills] = useState<KeySkill[]>([]);
-  const [selectedChannels, setSelectedChannels] = useState<DeliveryChannel[]>(
-    [],
+  const [selectedChannel, setSelectedChannel] = useState<string | null>(
+    null,
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [touchedFields, setTouchedFields] = useState<{
     role: boolean;
     keySkills: boolean;
-    deliveryChannels: boolean;
+    deliveryChannel: boolean;
   }>({
     role: false,
     keySkills: false,
-    deliveryChannels: false,
+    deliveryChannel: false,
   });
 
   const onboardingService = new OnboardingService();
@@ -72,7 +72,7 @@ export default function OnboardingForm({
     defaultValues: {
       role: "" as ProfessionalStatus,
       keySkills: [],
-      deliveryChannels: [],
+      deliveryChannel: undefined as DeliveryChannel | undefined,
     },
   });
 
@@ -120,20 +120,17 @@ export default function OnboardingForm({
     });
   };
 
-  const handleChannelToggle = (channel: DeliveryChannel) => {
-    const isAdding = !selectedChannels.includes(channel);
-    const newChannels = isAdding
-      ? [...selectedChannels, channel]
-      : selectedChannels.filter((c) => c !== channel);
-    setSelectedChannels(newChannels);
-    setValue("deliveryChannels", newChannels);
-    setTouchedFields((prev) => ({ ...prev, deliveryChannels: true }));
+  const handleChannelSelect = (displayName: string) => {
+    // Map display names to schema values
+    const schemaValue = displayName === "Telegram" ? "telegram" : "whatsapp";
+    setSelectedChannel(displayName);
+    setValue("deliveryChannel", schemaValue as DeliveryChannel);
+    setTouchedFields((prev) => ({ ...prev, deliveryChannel: true }));
 
     // Track delivery channel selection
     posthog.capture("delivery_channel_selected", {
-      channel: channel,
-      action: isAdding ? "selected" : "deselected",
-      total_selected: newChannels.length,
+      channel: displayName,
+      action: "selected",
     });
   };
 
@@ -141,7 +138,7 @@ export default function OnboardingForm({
     try {
       setIsSubmitting(true);
       setSubmitError(null);
-      setTouchedFields({ role: true, keySkills: true, deliveryChannels: true });
+      setTouchedFields({ role: true, keySkills: true, deliveryChannel: true });
 
       const mapRoleToBackend = (
         role: ProfessionalStatus,
@@ -174,9 +171,12 @@ export default function OnboardingForm({
         professional_status: mapRoleToBackend(data.role),
         key_skills: data.keySkills.map((s) => s),
         delivery_channel: {
-          is_telegram: data.deliveryChannels.includes("Telegram"),
-          is_mail: data.deliveryChannels.includes("Email"),
+          preferred_channel: data.deliveryChannel,
+          is_telegram: data.deliveryChannel === "telegram",
           telegram_username: "",
+          is_whatsapp: data.deliveryChannel === "whatsapp",
+          whatsapp_phone_number: null,
+          whatsapp_verified: false,
         },
         invited_by_user_id: invited_by_user_id || undefined,
       });
@@ -222,14 +222,14 @@ export default function OnboardingForm({
         email: email,
         professional_status: data.role,
         key_skills: data.keySkills,
-        delivery_channels: data.deliveryChannels,
+        delivery_channel: data.deliveryChannel,
       });
 
       // Track GA4 onboarding_complete event (business conversion)
       trackGA4Event("onboarding_complete", {
         skills_count: data.keySkills.length,
         professional_status: data.role,
-        delivery_channel: data.deliveryChannels.includes("Telegram") ? "telegram" : "email",
+        delivery_channel: data.deliveryChannel,
       });
 
       router.push("/auth");
@@ -299,8 +299,8 @@ export default function OnboardingForm({
             {AVAILABLE_DELIVERY_CHANNELS.map((channel) => (
               <SelectableOption
                 key={channel.name}
-                selected={selectedChannels.includes(channel.name)}
-                onSelect={() => handleChannelToggle(channel.name)}
+                selected={selectedChannel === channel.name}
+                onSelect={() => handleChannelSelect(channel.name)}
                 className="px-4 py-3 text-sm flex items-center gap-4"
                 recommended={channel.recommended}
                 variant="light"
@@ -320,9 +320,9 @@ export default function OnboardingForm({
               </SelectableOption>
             ))}
           </div>
-          {touchedFields.deliveryChannels && errors.deliveryChannels && (
+          {touchedFields.deliveryChannel && errors.deliveryChannel && (
             <p className="text-red-500 text-sm">
-              {errors.deliveryChannels.message}
+              {errors.deliveryChannel.message}
             </p>
           )}
         </div>

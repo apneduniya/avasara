@@ -1,0 +1,56 @@
+import logging
+from typing import Dict
+
+from shared.schemas.users_profile import UserProfileSchema
+from shared.schemas.opportunity import OpportunitySchema
+from shared.queues import NotificationIntentPayload
+from infra.rabbitmq import RabbitMQClient
+from .base import BaseDeliveryHandler
+from .telegram import TelegramDeliveryHandler
+from .whatsapp import WhatsAppDeliveryHandler
+
+logger = logging.getLogger(__name__)
+
+class DeliveryDispatcher:
+    """Dispatches notifications to the user's preferred delivery channel."""
+
+    def __init__(self, rabbitmq: RabbitMQClient):
+        self.rabbitmq = rabbitmq
+        # Initialize handlers by channel type
+        self.handlers: Dict[str, BaseDeliveryHandler] = {
+            'telegram': TelegramDeliveryHandler(rabbitmq),
+            'whatsapp': WhatsAppDeliveryHandler(rabbitmq),
+        }
+
+    async def dispatch(
+        self,
+        user: UserProfileSchema,
+        opportunity: OpportunitySchema,
+        message_text: str,
+        payload: NotificationIntentPayload
+    ) -> int:
+        """Dispatch notification to the user's preferred channel.
+
+        Returns:
+            int: Number of channels the notification was dispatched to (0 or 1).
+        """
+        # Get preferred channel from user profile
+        delivery_channel = user.opportunity_delivery_channel
+        if not delivery_channel or not delivery_channel.preferred_channel:
+            logger.debug(f"User {user.user_id} has no preferred delivery channel configured")
+            return 0
+
+        preferred_channel = delivery_channel.preferred_channel
+        handler = self.handlers.get(preferred_channel)
+
+        if not handler:
+            logger.error(f"Unknown delivery channel '{preferred_channel}' for user {user.user_id}")
+            return 0
+
+        try:
+            if await handler.deliver(user, opportunity, message_text, payload):
+                return 1
+        except Exception as e:
+            logger.error(f"Error in delivery handler {handler.__class__.__name__}: {e}", exc_info=True)
+
+        return 0

@@ -1,0 +1,25 @@
+from abc import ABC, abstractmethod
+from typing import Any
+import logging
+
+from shared.queues import NotificationIntentPayload
+
+logger = logging.getLogger(__name__)
+
+class BaseDeliveryHandler(ABC):
+    """Base class for all notification delivery handlers."""
+    
+    @abstractmethod
+    async def deliver(
+        self, 
+        user: Any, 
+        opportunity: Any, 
+        message_text: str, 
+        payload: NotificationIntentPayload
+    ) -> bool:
+        """Deliver the notification.
+        
+        Returns:
+            bool: True if delivery was successful/dispatched, False otherwise.
+        """
+        pass

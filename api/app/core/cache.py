@@ -55,7 +55,11 @@ def cached(ttl: int = 1800, key_prefix: str = "cache"):
             param_hash = hashlib.md5(
                 json.dumps(key_data, sort_keys=True).encode()
             ).hexdigest()
-            cache_key = f"{config.REDIS_DEFAULT_VERSION}:{key_prefix}:{user_id}:{param_hash}"
+            # Build cache key - ensure version prefix is only added once
+            if key_prefix.startswith(f"{config.REDIS_DEFAULT_VERSION}:"):
+                cache_key = f"{key_prefix}:{user_id}:{param_hash}"
+            else:
+                cache_key = f"{config.REDIS_DEFAULT_VERSION}:{key_prefix}:{user_id}:{param_hash}"
             
             redis = await get_redis_client()
             if redis:
@@ -99,14 +103,21 @@ def cached(ttl: int = 1800, key_prefix: str = "cache"):
 async def invalidate_cache(key_pattern: str):
     """
     Invalidate cache keys matching a pattern.
+    Automatically handles version prefix.
     Example: invalidate_cache("opportunities:for-you:*")
     """
+    # Ensure pattern starts with the version prefix
+    if not key_pattern.startswith(f"{config.REDIS_DEFAULT_VERSION}:"):
+        full_pattern = f"{config.REDIS_DEFAULT_VERSION}:{key_pattern}"
+    else:
+        full_pattern = key_pattern
+
     redis = await get_redis_client()
     if redis:
         try:
-            keys = await redis.keys(key_pattern)
+            keys = await redis.keys(full_pattern)
             if keys:
                 await redis.delete(*keys)
-                logger.info(f"🧹 Cache invalidated for pattern: {key_pattern} ({len(keys)} keys)")
+                logger.info(f"🧹 Cache invalidated for pattern: {full_pattern} ({len(keys)} keys)")
         except Exception as e:
             logger.error(f"Failed to invalidate cache: {e}")

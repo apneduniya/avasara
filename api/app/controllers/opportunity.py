@@ -45,7 +45,7 @@ class OpportunityController:
 
     @opportunity_router.get("/", response_model=BackendAPIResponse[PageResponseSchema[PublicOpportunityResponse]])
     @public_rate_limit(requests=30, period=60)
-    @cached(key_prefix=f"{config.REDIS_DEFAULT_VERSION}:opportunities")
+    @cached(key_prefix="opportunities")
     async def get_opportunities(
         self,
         request: Request,
@@ -120,7 +120,7 @@ class OpportunityController:
             raise HTTPException(status_code=500, detail="Internal server error")
 
     @opportunity_router.get("/for-you", response_model=BackendAPIResponse[PageResponseSchema[ForYouOpportunityResponse]])
-    @cached(ttl=config.REDIS_FOR_YOU_TTL, key_prefix=f"{config.REDIS_DEFAULT_VERSION}:opportunities:for-you")
+    @cached(ttl=config.REDIS_FOR_YOU_TTL, key_prefix="opportunities:for-you")
     @authenticated_rate_limit(requests=60, period=60)  # Personalized feed - can be accessed frequently
     async def get_opportunities_for_you(
         self,
@@ -248,8 +248,8 @@ class OpportunityController:
                 track_opportunity_interaction(opportunity_id, authenticated_user_id, "like")
             
             # Invalidate cache for this user
-            background_tasks.add_task(invalidate_cache, f"{config.REDIS_DEFAULT_VERSION}:opportunities*:{authenticated_user_id}:*")
-            background_tasks.add_task(invalidate_cache, f"{config.REDIS_DEFAULT_VERSION}:opportunity:detail:{authenticated_user_id}:*")
+            background_tasks.add_task(invalidate_cache, f"opportunities*:{authenticated_user_id}:*")
+            background_tasks.add_task(invalidate_cache, f"opportunity:detail:{authenticated_user_id}:*")
             
             return BackendAPIResponse(
                 success=True,
@@ -377,8 +377,8 @@ class OpportunityController:
                 track_opportunity_interaction(opportunity_id, user_id, "feedback")
             
             # Invalidate cache for this user
-            background_tasks.add_task(invalidate_cache, f"{config.REDIS_DEFAULT_VERSION}:opportunities*:{user_id}:*")
-            background_tasks.add_task(invalidate_cache, f"{config.REDIS_DEFAULT_VERSION}:opportunity:detail:{user_id}:*")
+            background_tasks.add_task(invalidate_cache, f"opportunities*:{user_id}:*")
+            background_tasks.add_task(invalidate_cache, f"opportunity:detail:{user_id}:*")
 
             return BackendAPIResponse(
                 success=True,
@@ -400,7 +400,7 @@ class OpportunityController:
     
     @opportunity_router.get("/{slug_or_id}", response_model=BackendAPIResponse[SingleOpportunityResponse], status_code=200)
     @public_rate_limit(requests=100, period=60)
-    @cached(key_prefix=f"{config.REDIS_DEFAULT_VERSION}:opportunity:detail")
+    @cached(key_prefix="opportunity:detail")
     async def get_opportunity(
         self,
         slug_or_id: str,

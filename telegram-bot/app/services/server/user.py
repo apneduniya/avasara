@@ -1,6 +1,5 @@
 from app.services.core.api import APIService
 from app.services.server.routes import UserAPIRoutes
-from app.type_defs.base import BackendAPIResponse
 from app.core.logging import logger
 from app.core.bot_auth import sign_request_data
 

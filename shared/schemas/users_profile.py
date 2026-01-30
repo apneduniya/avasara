@@ -9,10 +9,18 @@ class OpportunityDeliveryChannel(BaseModel):
     """
     Opportunity delivery channel. This is the channel through which the user will receive notifications about opportunities.
     """
+    # Channel selection (single choice)
+    preferred_channel: Literal["telegram", "whatsapp"] | None = None  # 'telegram' or 'whatsapp'
+
+    # Telegram configuration
     is_telegram: Optional[bool] = False
-    is_mail: Optional[bool] = False
     telegram_username: Optional[str] = None
     telegram_chat_id: Optional[int] = None  # Store chat_id for sending messages
+
+    # WhatsApp configuration
+    is_whatsapp: Optional[bool] = False
+    whatsapp_phone_number: Optional[str] = None
+    whatsapp_verified: Optional[bool] = False
 
 # Additional informations for specific users
 class DevelopersProfile(BaseModel):

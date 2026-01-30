@@ -169,6 +169,46 @@ class UsersProfileService:
             logger.error(f"Error updating chat_id by Telegram username {telegram_username}: {e}", exc_info=True)
             raise
 
+    def _validate_delivery_channel(self, channel_data: dict[str, Any]) -> dict[str, str | None]:
+        """
+        Validate and normalize delivery channel data.
+        Ensures only one channel is enabled and preferred_channel is set correctly.
+
+        Args:
+            channel_data: Delivery channel data from update
+
+        Returns:
+            Normalized delivery channel data
+        """
+        # Ensure only one channel is enabled at a time
+        is_telegram = channel_data.get('is_telegram', False)
+        is_whatsapp = channel_data.get('is_whatsapp', False)
+
+        # If both are set, prefer the one that was explicitly enabled in the update
+        if is_telegram and is_whatsapp:
+            # Check if this is a new selection (value is True, not just inherited)
+            # For now, we'll default to telegram if both are somehow set
+            logger.warning("Both Telegram and WhatsApp channels enabled, defaulting to single channel logic")
+            is_whatsapp = False  # Default to telegram if both set
+
+        # Set preferred_channel based on enabled channel
+        if is_telegram:
+            channel_data['preferred_channel'] = 'telegram'
+        elif is_whatsapp:
+            channel_data['preferred_channel'] = 'whatsapp'
+        else:
+            # No channel enabled, keep existing preferred_channel or set to None
+            if 'preferred_channel' not in channel_data:
+                channel_data['preferred_channel'] = None
+
+        # Reset flags for disabled channels
+        if not is_telegram:
+            channel_data['is_telegram'] = False
+        if not is_whatsapp:
+            channel_data['is_whatsapp'] = False
+
+        return channel_data
+
     async def update_user_profile_with_changes(
         self,
         user_id: str,
@@ -178,7 +218,7 @@ class UsersProfileService:
     ) -> UserProfileSchema:
         """
         Update user profile and handle change detection and background tasks.
-        
+
         Returns:
             UserProfileSchema containing updated profile
         """
@@ -187,14 +227,21 @@ class UsersProfileService:
             existing_profile = await self.get_user_profile(user_id, session=session)
             existing_dict = existing_profile.model_dump(exclude={'id', 'created_at', 'updated_at', 'onboarding_status'})
             update_dict = update_data.model_dump(exclude_unset=True, exclude_none=False)
-            
-            # Handle opportunity_delivery_channel merging
+
+            # Handle opportunity_delivery_channel merging with validation
             if 'opportunity_delivery_channel' in update_dict and update_dict['opportunity_delivery_channel'] is not None:
                 existing_channel = existing_dict.get('opportunity_delivery_channel') or {}
                 update_channel = update_dict['opportunity_delivery_channel']
+
                 if isinstance(existing_channel, dict) and isinstance(update_channel, dict):
-                    update_dict['opportunity_delivery_channel'] = {**existing_channel, **update_channel}
-            
+                    # Merge existing and update data
+                    merged_channel = {**existing_channel, **update_channel}
+
+                    # Validate and normalize the delivery channel
+                    merged_channel = self._validate_delivery_channel(merged_channel)
+
+                    update_dict['opportunity_delivery_channel'] = merged_channel
+
             # Merge data
             merged_dict = {**existing_dict, **update_dict}
             merged_dict['user_id'] = user_id

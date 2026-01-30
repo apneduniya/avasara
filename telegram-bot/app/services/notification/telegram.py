@@ -1,13 +1,11 @@
 import typing as t
 
 from app.core.logging import logger
-from app.type_defs.base import BackendAPIResponse
 
 from app.services.core.notification import BaseNotificationService
 from app.services.core.api import APIService
-from app.services.notification.routes import TelegramAPIRoutes, UserAPIRoutes
+from app.services.server.routes import UserAPIRoutes
 
-from app.provider.bot_controller import get_bot_controller
 from app.provider.bot import get_bot
 
 
@@ -31,12 +29,10 @@ class TelegramNotificationService(BaseNotificationService):
         Args:
             username: Telegram username to send notifications to
         """
-        self._bot_controller = get_bot_controller()
         self._bot = get_bot()
         
         self.username: str = username
         self.chat_id: t.Optional[int] = None
-        self.telegram_api: t.Optional[APIService[TelegramAPIRoutes]] = None
         self.user_api: t.Optional[APIService[UserAPIRoutes]] = None
 
     async def initialize(self) -> None:
@@ -50,10 +46,6 @@ class TelegramNotificationService(BaseNotificationService):
         Raises:
             ValueError: If chat_id not found - user must start the bot first
         """
-        self.telegram_api = APIService[TelegramAPIRoutes](
-            service_name="telegram",
-            base_url=TelegramAPIRoutes.BASE  # pyright: ignore[reportArgumentType]
-        )
         self.user_api = APIService[UserAPIRoutes](
             service_name="user",
             base_url=UserAPIRoutes.BASE  # pyright: ignore[reportArgumentType]

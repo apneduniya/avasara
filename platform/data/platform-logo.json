@@ -9,6 +9,11 @@
     "logo": "/assets/logo/platform/telegram.webp",
     "description": "Telegram is a cloud-based instant messaging and voice-over-IP service."
   },
+  "whatsapp": {
+    "name": "whatsapp",
+    "logo": "/assets/logo/platform/whatsapp.webp",
+    "description": "WhatsApp is a messaging app for chatting and updates."
+  },
   "email": {
     "name": "email",
     "logo": "/assets/logo/platform/mail.webp",

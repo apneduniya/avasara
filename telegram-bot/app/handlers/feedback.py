@@ -15,7 +15,7 @@ from app.services.server.routes import UserAPIRoutes, OpportunityAPIRoutes
 from app.core.logging import logger
 from app.core.config import config
 from app.core.bot_auth import sign_request_data
-from app.type_defs.base import BackendAPIResponse
+
 
 feedback_router = Router(name=__name__)
 user_service = UserService()
