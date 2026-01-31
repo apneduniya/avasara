@@ -11,6 +11,8 @@ export const opportunitiesKeys = {
     [...opportunitiesKeys.all, "forYou", userId, params] as const,
   allOpportunities: (params: OpportunitiesParams) =>
     [...opportunitiesKeys.all, "all", params] as const,
+  liked: (params: OpportunitiesParams) =>
+    [...opportunitiesKeys.all, "liked", params] as const,
 };
 
 const opportunitiesService = new OpportunitiesService();
@@ -52,11 +54,11 @@ export function useOpportunitiesForYou(
     opportunities: opportunitiesData?.data || [],
     pagination: opportunitiesData
       ? {
-          totalPages: opportunitiesData.total_pages,
-          totalCount: opportunitiesData.total_count,
-          pageSize: opportunitiesData.page_size,
-          currentPage: params.page || 1,
-        }
+        totalPages: opportunitiesData.total_pages,
+        totalCount: opportunitiesData.total_count,
+        pageSize: opportunitiesData.page_size,
+        currentPage: params.page || 1,
+      }
       : null,
     isLoading,
     error,
@@ -80,7 +82,7 @@ export function useSmartOpportunities(
   params: OpportunitiesForYouParams = {},
   enabled: boolean = true
 ) {
-  
+
   // 1. Fetch personalized opportunities
   const forYou = useQuery({
     queryKey: opportunitiesKeys.forYou(userId, params),
@@ -131,7 +133,7 @@ export function useSmartOpportunities(
   // But once for-you gets data, React Query will update 'forYou.data' and 'isForYouEmpty' will become false
   const showFallback = isForYouEmpty && allOpportunities.data && allOpportunities.data.total_count > 0;
   const data = showFallback ? allOpportunities.data : forYou.data;
-  
+
   const isLoading = forYou.isLoading || (isForYouEmpty && allOpportunities.isLoading);
   const error = forYou.error || (isForYouEmpty ? allOpportunities.error : null);
 
@@ -139,11 +141,11 @@ export function useSmartOpportunities(
     opportunities: data?.data || [],
     pagination: data
       ? {
-          totalPages: data.total_pages,
-          totalCount: data.total_count,
-          pageSize: data.page_size,
-          currentPage: params.page || 1,
-        }
+        totalPages: data.total_pages,
+        totalCount: data.total_count,
+        pageSize: data.page_size,
+        currentPage: params.page || 1,
+      }
       : null,
     isLoading,
     isRecomputing: isForYouEmpty,
@@ -192,13 +194,66 @@ export function useOpportunities(
     opportunities: opportunitiesData?.data || [],
     pagination: opportunitiesData
       ? {
-          totalPages: opportunitiesData.total_pages,
-          totalCount: opportunitiesData.total_count,
-          pageSize: opportunitiesData.page_size,
-          currentPage: params.page || 1,
-        }
+        totalPages: opportunitiesData.total_pages,
+        totalCount: opportunitiesData.total_count,
+        pageSize: opportunitiesData.page_size,
+        currentPage: params.page || 1,
+      }
       : null,
     isLoading,
+    error,
+    refetch,
+    isEmpty: !opportunitiesData || opportunitiesData.data.length === 0,
+    hasNextPage: opportunitiesData
+      ? opportunitiesData.total_pages
+        ? (params.page || 1) < opportunitiesData.total_pages
+        : false
+      : false,
+  };
+}
+
+/**
+ * Hook for fetching opportunities liked by the user
+ * @param params - Parameters for fetching opportunities
+ * @param enabled - Whether the query should be enabled (default: true)
+ * @returns object containing opportunities data, loading states, and helper methods
+ */
+export function useLikedOpportunities(
+  params: OpportunitiesParams = {},
+  enabled: boolean = true,
+) {
+  const {
+    data: opportunitiesData,
+    isLoading,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: opportunitiesKeys.liked(params),
+    queryFn: async ({ signal }) => {
+      const response = await opportunitiesService.getLiked(params, signal);
+      if (!response.success) throw new Error(response.error);
+      return response.data;
+    },
+    enabled,
+    staleTime: 5 * 60_000,
+    gcTime: 15 * 60_000,
+    refetchOnWindowFocus: false,
+    refetchOnMount: true,
+    retry: 2,
+  });
+
+  return {
+    opportunities: opportunitiesData?.data || [],
+    pagination: opportunitiesData
+      ? {
+        totalPages: opportunitiesData.total_pages,
+        totalCount: opportunitiesData.total_count,
+        pageSize: opportunitiesData.page_size,
+        currentPage: params.page || 1,
+      }
+      : null,
+    isLoading,
+    isRecomputing: false,
     error,
     refetch,
     isEmpty: !opportunitiesData || opportunitiesData.data.length === 0,

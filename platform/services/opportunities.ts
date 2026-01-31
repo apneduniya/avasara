@@ -571,7 +571,7 @@ export class OpportunitiesService {
           ...opportunity,
           platform_logo:
             platformLogoData[
-              opportunity.platform_name as keyof typeof platformLogoData
+            opportunity.platform_name as keyof typeof platformLogoData
             ],
         }),
       );
@@ -646,7 +646,7 @@ export class OpportunitiesService {
           ...opportunity,
           platform_logo:
             platformLogoData[
-              opportunity.platform_name as keyof typeof platformLogoData
+            opportunity.platform_name as keyof typeof platformLogoData
             ],
         }),
       );
@@ -681,6 +681,75 @@ export class OpportunitiesService {
     }
   }
 
+  async getLiked(
+    params: OpportunitiesParams,
+    signal?: AbortSignal,
+  ): Promise<ApiResponse<PageResponse<IOpportunity>>> {
+    try {
+      const response: ApiResponse<PageResponse<IOpportunity>> =
+        await callBackendApi(
+          {
+            endpoint: BackendApiEndpoint.OPPORTUNITIES_LIKED,
+            method: "GET",
+            params: {
+              page: params.page?.toString() || "1",
+              size: params.size?.toString() || "25",
+              sort: params.sort?.toString() || "created_at",
+              direction: params.direction || "DESC",
+              ...(params.deadline ? { deadline: params.deadline } : {}),
+              ...(params.type ? { type: params.type } : {}),
+            },
+          },
+          signal,
+        );
+
+      if (!response.success) {
+        return buildApiResponse({
+          success: false,
+          error: response.error || "Failed to get liked opportunities",
+        });
+      }
+
+      const opportunitiesData = response.data;
+      if (!opportunitiesData) {
+        return buildApiResponse({
+          success: false,
+          error: "Invalid data format received from backend",
+        });
+      }
+
+      // Map over the actual opportunities array and add platform logos
+      const opportunitiesWithLogos = opportunitiesData.data.map(
+        (opportunity) => ({
+          ...opportunity,
+          platform_logo:
+            platformLogoData[
+            opportunity.platform_name as keyof typeof platformLogoData
+            ],
+        }),
+      );
+
+      // Return the complete paginated response with updated opportunities
+      const paginatedResponse: PageResponse<IOpportunity> = {
+        data: opportunitiesWithLogos,
+        total_pages: opportunitiesData.total_pages,
+        total_count: opportunitiesData.total_count,
+        page_size: opportunitiesData.page_size,
+      };
+
+      return buildApiResponse({ success: true, data: paginatedResponse });
+    } catch (error) {
+      return buildApiResponse({
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Network error. Please try again.",
+        message: "Failed to get liked opportunities",
+      });
+    }
+  }
+
   async likeOpportunity(
     opportunityId: string,
   ): Promise<ApiResponse<{ interaction: "like" | null }>> {
@@ -697,8 +766,8 @@ export class OpportunitiesService {
         });
       }
 
-      return buildApiResponse({ 
-        success: true, 
+      return buildApiResponse({
+        success: true,
         data: response.data || { interaction: null }
       });
     } catch (error) {
@@ -735,8 +804,8 @@ export class OpportunitiesService {
         });
       }
 
-      return buildApiResponse({ 
-        success: true, 
+      return buildApiResponse({
+        success: true,
         data: response.data || { interaction: null }
       });
     } catch (error) {
@@ -767,8 +836,8 @@ export class OpportunitiesService {
         });
       }
 
-      return buildApiResponse({ 
-        success: true, 
+      return buildApiResponse({
+        success: true,
         data: response.data
       });
     } catch (error) {

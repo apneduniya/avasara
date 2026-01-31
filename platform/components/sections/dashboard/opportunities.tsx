@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { useSmartOpportunities } from "@/hooks/use-opportunities";
+import { useSmartOpportunities, useLikedOpportunities } from "@/hooks/use-opportunities";
 import OpportunityCard, { OpportunityCardSkeleton } from "@/components/common/cards/opportunity";
 import { OpportunityTypeFilter, OpportunityDeadlineFilter } from "@/types/opportunities";
 import MicroCopy from "@/components/common/micro-copy";
@@ -17,12 +17,14 @@ interface DashboardOpportunitiesProps {
   type?: OpportunityTypeFilter;
   deadline?: OpportunityDeadlineFilter;
   heading?: string;
+  isLiked?: boolean;
 }
 
 function DashboardOpportunitiesContent({
   type,
   deadline,
   heading,
+  isLiked,
 }: DashboardOpportunitiesProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -34,6 +36,17 @@ function DashboardOpportunitiesContent({
     return page ? parseInt(page, 10) : 1;
   });
 
+  const smartOpportunities = useSmartOpportunities(
+    userId || "",
+    { page: currentPage, type, deadline },
+    !!userId && !isLiked
+  );
+
+  const likedOpportunities = useLikedOpportunities(
+    { page: currentPage, type, deadline },
+    !!userId && !!isLiked
+  );
+
   const {
     opportunities,
     pagination,
@@ -41,11 +54,7 @@ function DashboardOpportunitiesContent({
     isRecomputing,
     error,
     hasNextPage,
-  } = useSmartOpportunities(
-    userId || "",
-    { page: currentPage, type, deadline },
-    !!userId
-  );
+  } = isLiked ? likedOpportunities : smartOpportunities;
 
   const sessionStartRef = useRef<number>(Date.now());
   const opportunitiesViewedRef = useRef<Set<string>>(new Set());
@@ -92,10 +101,12 @@ function DashboardOpportunitiesContent({
       });
 
       // Track GA4 view_item_list event (SEO/business metric)
-      const listId = type || "for-you";
-      const listName = type
-        ? `${type.charAt(0).toUpperCase() + type.slice(1)} Opportunities`
-        : "All Opportunities";
+      const listId = isLiked ? "liked" : (type || "for-you");
+      const listName = isLiked
+        ? "Liked Opportunities"
+        : (type
+          ? `${type.charAt(0).toUpperCase() + type.slice(1)} Opportunities`
+          : "All Opportunities");
 
       trackGA4Event("view_item_list", {
         item_list_id: listId,

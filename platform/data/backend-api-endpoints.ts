@@ -5,6 +5,7 @@ export enum BackendApiEndpoint {
 
   OPPORTUNITIES = "/opportunities/",
   OPPORTUNITIES_FOR_YOU = "/opportunities/for-you",
+  OPPORTUNITIES_LIKED = "/opportunities/liked",
 
   STATS_PUBLIC_OPPORTUNITIES = "/stats/public/opportunities",
 

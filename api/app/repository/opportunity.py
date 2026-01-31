@@ -1,7 +1,7 @@
 from typing import List, Tuple, Literal, cast
 from contextlib import AsyncExitStack
 
-from sqlalchemy import select, func, or_, and_
+from sqlalchemy import select, func, or_, and_, cast as sa_cast, String, BigInteger
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shared.models.opportunity import OpportunityOrm
@@ -270,4 +270,75 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
                 sort_column = getattr(OpportunityOrm, pageable.sort or 'created_at')
                 query = select(OpportunityOrm).where(combined_condition).order_by(pageable.sql_sort(sort_column)).limit(pageable.size).offset(pageable.offset)
                 opportunities = list((await s.execute(query)).scalars().all())
+            return opportunities, total_count
+            
+    async def get_liked_opportunities(
+        self,
+        user_id: str,
+        pageable,
+        expired: bool | None = None,
+        session: AsyncSession | None = None
+    ) -> Tuple[List[OpportunityOrm], int]:
+        """Fetch opportunities liked by a specific user with pagination."""
+        from shared.models.user_opportunity_interaction import UserOpportunityInteractionOrm
+        
+        async with AsyncExitStack() as stack:
+            s = session or await stack.enter_async_context(get_db_session())
+            
+            # Subquery to join with interaction table
+            # Since opportunity_id is String in interactions and BigInteger id in opportunities
+            conditions = [
+                UserOpportunityInteractionOrm.user_id == user_id,
+                UserOpportunityInteractionOrm.interaction_type == 'like'
+            ]
+            
+            now = utc_now()
+            if expired is not None:
+                if expired:
+                    conditions.append(OpportunityOrm.deadline < now)
+                else:
+                    conditions.append(OpportunityOrm.deadline >= now)
+
+            # Combined query with join
+            # We filter by UserOpportunityInteractionOrm and return OpportunityOrm
+            stmt = (
+                select(OpportunityOrm)
+                .join(
+                    UserOpportunityInteractionOrm, 
+                    OpportunityOrm.id == sa_cast(UserOpportunityInteractionOrm.opportunity_id, BigInteger)
+                )
+                .where(and_(*conditions))
+            )
+            
+            # Count query
+            count_stmt = select(func.count()).select_from(UserOpportunityInteractionOrm).where(and_(
+                UserOpportunityInteractionOrm.user_id == user_id,
+                UserOpportunityInteractionOrm.interaction_type == 'like'
+            ))
+            # If we have opportunity filters (like expired), we need the join in count too
+            if expired is not None:
+                count_stmt = (
+                    select(func.count())
+                    .select_from(OpportunityOrm)
+                    .join(
+                        UserOpportunityInteractionOrm, 
+                        OpportunityOrm.id == sa_cast(UserOpportunityInteractionOrm.opportunity_id, BigInteger)
+                    )
+                    .where(and_(*conditions))
+                )
+            
+            total_count = (await s.execute(count_stmt)).scalar() or 0
+            
+            opportunities = []
+            if total_count > 0:
+                sort_col = getattr(OpportunityOrm, pageable.sort or 'created_at')
+                # Sort by interaction creation time by default to show most recently liked first
+                if not pageable.sort:
+                    stmt = stmt.order_by(UserOpportunityInteractionOrm.created_at.desc())
+                else:
+                    stmt = stmt.order_by(pageable.sql_sort(sort_col))
+                
+                stmt = stmt.limit(pageable.size).offset(pageable.offset)
+                opportunities = list((await s.execute(stmt)).scalars().all())
+                
             return opportunities, total_count

@@ -1,5 +1,6 @@
 import OpportunityStatsCard from "@/components/common/cards/opportunity-stats";
 import DeadlineOpportunities from "@/components/sections/dashboard/deadline-opportunities";
+import LikedOpportunities from "@/components/sections/dashboard/liked-opportunities";
 
 export default function DashboardSidebar() {
   return (
@@ -10,6 +11,7 @@ export default function DashboardSidebar() {
       >
         <OpportunityStatsCard />
         <DeadlineOpportunities />
+        <LikedOpportunities />
       </aside>
     </>
   );

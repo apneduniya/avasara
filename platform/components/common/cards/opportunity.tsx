@@ -25,6 +25,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { trackGA4Event } from "@/lib/analytics";
 import DislikeDialog, { DislikeReason } from "@/components/common/dialog/dislike";
 import styles from "@/styles/confetti.module.css";
+import { useQueryClient } from "@tanstack/react-query";
+import { opportunitiesKeys } from "@/hooks/use-opportunities";
 
 
 export function OpportunityCardSkeleton() {
@@ -295,6 +297,10 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
   const [isAnimating, setIsAnimating] = useState(false);
   const [isDislikeDialogOpen, setIsDislikeDialogOpen] = useState(false);
   const opportunitiesService = new OpportunitiesService();
+  const queryClient = useQueryClient();
+
+  const isLiked = currentInteraction === "like";
+  const isDisliked = currentInteraction === "dislike";
 
   // Sync with opportunity prop changes
   useEffect(() => {
@@ -340,6 +346,9 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
           });
           // toast.info("Like removed");
         }
+
+        // Refresh liked opportunities lists
+        queryClient.invalidateQueries({ queryKey: [...opportunitiesKeys.all, "liked"] });
       } else {
         toast.error(response.error || "Failed to like opportunity");
       }
@@ -378,6 +387,9 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
             previous_dislike_reason: opportunity.user_dislike_reason,
           });
           // toast.info("Dislike removed");
+
+          // Refresh li opportunities lists
+          // queryClient.invalidateQueries({ queryKey: opportunitiesKeys.all });
         } else {
           toast.error(response.error || "Failed to remove dislike");
         }
@@ -433,6 +445,9 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
           });
           // toast.info("Dislike removed");
         }
+
+        // Refresh opportunities lists
+        queryClient.invalidateQueries({ queryKey: opportunitiesKeys.all });
       } else {
         toast.error(response.error || "Failed to record feedback");
       }
@@ -442,9 +457,6 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
       setIsLoading(false);
     }
   };
-
-  const isLiked = currentInteraction === "like";
-  const isDisliked = currentInteraction === "dislike";
 
   return (
     <>
@@ -490,8 +502,10 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
 
 export function MiniOpportunityCard({
   opportunity,
+  variant = "deadline",
 }: {
   opportunity: IOpportunity;
+  variant?: "deadline" | "liked";
 }) {
   const handleMiniCardClick = () => {
     // Track GA4 opportunity_click event (business conversion)
@@ -503,6 +517,8 @@ export function MiniOpportunityCard({
     });
   };
 
+  const isLiked = variant === "liked";
+
   return (
     <>
       <Link
@@ -510,7 +526,12 @@ export function MiniOpportunityCard({
         target="_blank"
         onClick={handleMiniCardClick}
       >
-        <button className="w-full cursor-pointer flex flex-row items-center gap-4 bg-[#FEEEEC] border border-[#1B1B1B]/[10.2%] rounded-4xl p-6">
+        <button
+          className={cn(
+            "w-full cursor-pointer flex flex-row items-center gap-4 border border-[#1B1B1B]/[10.2%] rounded-4xl p-6",
+            isLiked ? "bg-[#C6D8FF]" : "bg-[#FEEEEC]"
+          )}
+        >
           <Avatar className="w-14 h-14 rounded select-none">
             <AvatarImage
               src={opportunity.company_logo}
@@ -525,22 +546,36 @@ export function MiniOpportunityCard({
               {truncateString(removeEmojis(opportunity.title), 32)}
             </h1>
             <div className="flex flex-row items-center gap-2">
-              <CalendarIcon className="w-2.5 h-2.5 text-[#741307]" />
-              <span className="text-xs text-[#741307]">
-                {formatDeadline(opportunity.deadline)}
-              </span>
+              <div className="flex flex-row items-center gap-1">
+                <CalendarIcon
+                  className={cn(
+                    "w-2.5 h-2.5",
+                    isLiked ? "text-black" : "text-[#741307]"
+                  )}
+                />
+                <span
+                  className={cn(
+                    "text-xs",
+                    isLiked ? "text-black font-light" : "text-[#741307]"
+                  )}
+                >
+                  {formatDeadline(opportunity.deadline)}
+                </span>
+              </div>
               <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
               <span className="font-light text-xs capitalize">
                 {opportunity.opportunity_type}
               </span>
               <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
-              <MapPin className="w-2.5 h-2.5 text-black" />
-              <span className="font-light text-xs text-black capitalize">
-                {truncateString(
-                  opportunity.location || "No location specified",
-                  15,
-                )}
-              </span>
+              <div className="flex flex-row items-center gap-1">
+                <MapPin className="w-2.5 h-2.5 text-black" />
+                <span className="font-light text-xs text-black capitalize">
+                  {truncateString(
+                    opportunity.location || "No location specified",
+                    15,
+                  )}
+                </span>
+              </div>
             </div>
           </div>
         </button>
