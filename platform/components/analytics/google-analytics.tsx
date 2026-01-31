@@ -18,11 +18,11 @@ export default function GoogleAnalytics({ gaId }: GoogleAnalyticsProps) {
       window.gtag = function gtag() {
         window.dataLayer?.push(arguments);
       };
-      
-      // Set default consent to denied (for GDPR compliance)
+
+      // Set default consent to granted (bypassing for now as requested)
       window.gtag("consent", "default", {
-        analytics_storage: "denied",
-        ad_storage: "denied",
+        analytics_storage: "granted",
+        ad_storage: "granted",
       });
     }
   }, []);

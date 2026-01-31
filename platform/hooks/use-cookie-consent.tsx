@@ -11,13 +11,20 @@ import {
 } from "@/lib/cookie-consent";
 
 export function useCookieConsent() {
-  const [consent, setConsent] = useState<CookieConsent | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [consent, setConsent] = useState<CookieConsent | null>({
+    essential: true,
+    analytics: true,
+    timestamp: Date.now(),
+    version: "1.0.0",
+  });
+  const [isLoading, setIsLoading] = useState(false);
 
-  // Load consent on mount
+  // Load consent on mount (we still want to check if they had a preference, but for now we follow the "directly track" instruction)
   useEffect(() => {
     const stored = getStoredConsent();
-    setConsent(stored);
+    if (stored) {
+      setConsent(stored);
+    }
     setIsLoading(false);
   }, []);
 
@@ -72,8 +79,9 @@ export function useCookieConsent() {
   return {
     consent,
     isLoading,
-    hasConsent: consent !== null,
-    hasAnalyticsConsent: consent?.analytics === true,
+    // For now, we bypass consent and directly track
+    hasConsent: true,
+    hasAnalyticsConsent: true,
     acceptAll,
     rejectAll,
     savePreferences,
