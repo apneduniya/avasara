@@ -4,7 +4,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useSmartOpportunities } from "@/hooks/use-opportunities";
 import OpportunityCard, { OpportunityCardSkeleton } from "@/components/common/cards/opportunity";
-import { OpportunityTypeFilter } from "@/types/opportunities";
+import { OpportunityTypeFilter, OpportunityDeadlineFilter } from "@/types/opportunities";
 import MicroCopy from "@/components/common/micro-copy";
 import posthog from "posthog-js";
 import { trackGA4Event } from "@/lib/analytics";
@@ -15,23 +15,25 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 interface DashboardOpportunitiesProps {
   type?: OpportunityTypeFilter;
+  deadline?: OpportunityDeadlineFilter;
   heading?: string;
 }
 
 function DashboardOpportunitiesContent({
   type,
+  deadline,
   heading,
 }: DashboardOpportunitiesProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { userId, isLoading: isAuthLoading } = useAuth();
-  
+
   // Initialize page from URL or default to 1
   const [currentPage, setCurrentPage] = useState(() => {
     const page = searchParams.get("page");
     return page ? parseInt(page, 10) : 1;
   });
-  
+
   const {
     opportunities,
     pagination,
@@ -40,8 +42,8 @@ function DashboardOpportunitiesContent({
     error,
     hasNextPage,
   } = useSmartOpportunities(
-    userId || "", 
-    { page: currentPage, type },
+    userId || "",
+    { page: currentPage, type, deadline },
     !!userId
   );
 
@@ -91,10 +93,10 @@ function DashboardOpportunitiesContent({
 
       // Track GA4 view_item_list event (SEO/business metric)
       const listId = type || "for-you";
-      const listName = type 
+      const listName = type
         ? `${type.charAt(0).toUpperCase() + type.slice(1)} Opportunities`
         : "All Opportunities";
-      
+
       trackGA4Event("view_item_list", {
         item_list_id: listId,
         item_list_name: listName,
@@ -105,7 +107,7 @@ function DashboardOpportunitiesContent({
         })),
       });
     }
-  }, [type, isAuthLoading, isOpportunitiesLoading, opportunities.length, currentPage]);
+  }, [type, deadline, isAuthLoading, isOpportunitiesLoading, opportunities.length, currentPage]);
 
   // Track errors
   useEffect(() => {
