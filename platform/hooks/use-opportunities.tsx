@@ -71,6 +71,94 @@ export function useOpportunitiesForYou(
 }
 
 /**
+ * Hook that tries to fetch personalized opportunities, and falls back to all opportunities
+ * if personalized results are empty (e.g., while ranking is in progress).
+ * It will periodically retry fetching personalized results in the background.
+ */
+export function useSmartOpportunities(
+  userId: string,
+  params: OpportunitiesForYouParams = {},
+  enabled: boolean = true
+) {
+  
+  // 1. Fetch personalized opportunities
+  const forYou = useQuery({
+    queryKey: opportunitiesKeys.forYou(userId, params),
+    queryFn: async ({ signal }) => {
+      if (!userId) throw new Error("User ID is required");
+      const response = await opportunitiesService.forYou(params, signal);
+      if (!response.success) throw new Error(response.error);
+      return response.data;
+    },
+    enabled: enabled && !!userId,
+    staleTime: 5 * 60_000,
+    gcTime: 15 * 60_000,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
+    // If empty result, refetch every 20 seconds to check if rankings are ready
+    refetchInterval: (query) => {
+      const data = query.state.data as any;
+      if (data && data.total_count === 0) {
+        return 20_000;
+      }
+      return false;
+    },
+  });
+
+  const isForYouEmpty = forYou.data && forYou.data.total_count === 0;
+
+  // 2. Fetch all opportunities as fallback
+  const allOppParams: OpportunitiesParams = {
+    page: params.page,
+    type: params.type,
+    size: params.size,
+  };
+
+  const allOpportunities = useQuery({
+    queryKey: opportunitiesKeys.allOpportunities(allOppParams),
+    queryFn: async ({ signal }) => {
+      const response = await opportunitiesService.getAll(allOppParams, signal);
+      if (!response.success) throw new Error(response.error);
+      return response.data;
+    },
+    // Only enable if for-you is empty
+    enabled: enabled && !!isForYouEmpty,
+    staleTime: 10 * 60_000,
+  });
+
+  // Determine which data to show
+  // If for-you is empty and we have fallback data, show it
+  // But once for-you gets data, React Query will update 'forYou.data' and 'isForYouEmpty' will become false
+  const showFallback = isForYouEmpty && allOpportunities.data && allOpportunities.data.total_count > 0;
+  const data = showFallback ? allOpportunities.data : forYou.data;
+  
+  const isLoading = forYou.isLoading || (isForYouEmpty && allOpportunities.isLoading);
+  const error = forYou.error || (isForYouEmpty ? allOpportunities.error : null);
+
+  return {
+    opportunities: data?.data || [],
+    pagination: data
+      ? {
+          totalPages: data.total_pages,
+          totalCount: data.total_count,
+          pageSize: data.page_size,
+          currentPage: params.page || 1,
+        }
+      : null,
+    isLoading,
+    isRecomputing: isForYouEmpty,
+    error,
+    refetch: forYou.refetch,
+    isEmpty: !data || data.data.length === 0,
+    hasNextPage: data
+      ? data.total_pages
+        ? (params.page || 1) < data.total_pages
+        : false
+      : false,
+  };
+}
+
+/**
  * Hook for fetching non-personalized opportunities (all opportunities with optional filters)
  * @param params - Parameters for fetching opportunities
  * @param enabled - Whether the query should be enabled (default: true)

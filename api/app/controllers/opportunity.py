@@ -45,7 +45,7 @@ class OpportunityController:
 
     @opportunity_router.get("/", response_model=BackendAPIResponse[PageResponseSchema[PublicOpportunityResponse]])
     @public_rate_limit(requests=30, period=60)
-    @cached(key_prefix="opportunities")
+    @cached(key_prefix="opportunities", skip_if_empty=True)
     async def get_opportunities(
         self,
         request: Request,
@@ -120,7 +120,7 @@ class OpportunityController:
             raise HTTPException(status_code=500, detail="Internal server error")
 
     @opportunity_router.get("/for-you", response_model=BackendAPIResponse[PageResponseSchema[ForYouOpportunityResponse]])
-    @cached(ttl=config.REDIS_FOR_YOU_TTL, key_prefix="opportunities:for-you")
+    @cached(ttl=config.REDIS_FOR_YOU_TTL, key_prefix="opportunities:for-you", skip_if_empty=True)
     @authenticated_rate_limit(requests=60, period=60)  # Personalized feed - can be accessed frequently
     async def get_opportunities_for_you(
         self,

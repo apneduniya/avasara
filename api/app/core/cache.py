@@ -11,13 +11,14 @@ from infra.redis_client.client import get_redis_client
 
 T = TypeVar("T")
 
-def cached(ttl: int = 1800, key_prefix: str = "cache"):
+def cached(ttl: int = 1800, key_prefix: str = "cache", skip_if_empty: bool = False):
     """
     Decorator to cache endpoint responses in Redis.
     
     Args:
         ttl: Time to live in seconds (default: 30 minutes)
         key_prefix: Prefix for the cache key
+        skip_if_empty: If True, don't cache responses that have empty data (total_count == 0)
     """
     def decorator(func: Callable[..., Any]):
         @functools.wraps(func)
@@ -85,13 +86,26 @@ def cached(ttl: int = 1800, key_prefix: str = "cache"):
                         serializable_result = result.model_dump(mode='json')
                     else:
                         serializable_result = result
-                        
-                    await redis.setex(
-                        cache_key,
-                        ttl,
-                        json.dumps(serializable_result, default=str)
-                    )
-                    logger.info(f"💾 Cache SET | {request.url.path} | TTL: {ttl}s")
+                    
+                    # Check if we should skip caching empty results
+                    should_cache = True
+                    if skip_if_empty:
+                        # We look for BackendAPIResponse structure
+                        # result.data should be PageResponseSchema-like
+                        data_obj = serializable_result.get("data") if isinstance(serializable_result, dict) else getattr(result, "data", None)
+                        if data_obj:
+                            total_count = data_obj.get("total_count") if isinstance(data_obj, dict) else getattr(data_obj, "total_count", None)
+                            if total_count == 0:
+                                should_cache = False
+                                logger.info(f"⏭️ Cache SKIP (empty result) | {request.url.path}")
+
+                    if should_cache:
+                        await redis.setex(
+                            cache_key,
+                            ttl,
+                            json.dumps(serializable_result, default=str)
+                        )
+                        logger.info(f"💾 Cache SET | {request.url.path} | TTL: {ttl}s")
                 except Exception as e:
                     logger.debug(f"Cache write error: {e}")
             

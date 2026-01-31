@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { useOpportunitiesForYou } from "@/hooks/use-opportunities";
+import { useSmartOpportunities } from "@/hooks/use-opportunities";
 import OpportunityCard, { OpportunityCardSkeleton } from "@/components/common/cards/opportunity";
 import { OpportunityTypeFilter } from "@/types/opportunities";
 import MicroCopy from "@/components/common/micro-copy";
@@ -36,9 +36,10 @@ function DashboardOpportunitiesContent({
     opportunities,
     pagination,
     isLoading: isOpportunitiesLoading,
+    isRecomputing,
     error,
     hasNextPage,
-  } = useOpportunitiesForYou(
+  } = useSmartOpportunities(
     userId || "", 
     { page: currentPage, type },
     !!userId
@@ -137,8 +138,16 @@ function DashboardOpportunitiesContent({
         className="w-[70%] flex-1 flex flex-col"
       >
         <h1 className="font-semibold my-4 md:my-7 text-2xl md:text-4xl text-black">
-          {heading || "Opportunities handpicked for you"}
+          {isRecomputing && !heading ? "All Opportunities" : (heading || "Opportunities handpicked for you")}
         </h1>
+
+        {isRecomputing && opportunities.length > 0 && (
+          <div className="mb-4 p-3 bg-blue-50 border border-blue-100 rounded-lg">
+            <p className="text-sm text-blue-700">
+              We&apos;re still personalizing your feed. Showing all opportunities in the meantime.
+            </p>
+          </div>
+        )}
 
         {/** Error and No Opportunities Message */}
         {error && (
