@@ -25,6 +25,7 @@ class UserProfileOrm(BaseOrm):
     # Skills
     # Store as comma-separated values for simplicity (aligns with OpportunityOrm.key_skills pattern)
     key_skills = Column(Text, nullable=False)
+    technical_skills = Column(Text, nullable=True)
     language = Column(String, nullable=True)
 
     # Links

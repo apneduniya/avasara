@@ -30,13 +30,15 @@ class OpportunityRanker:
     def rank_opportunities(
         self,
         opportunities: List[OpportunitySchema],
-        user_skills: List[str]
+        user_key_skills: List[str],
+        user_tech_skills: List[str] = []
     ) -> List[OpportunitySchema]:
         """Rank opportunities by relevance to user.
         
         Args:
             opportunities: List of opportunities to rank
-            user_skills: User's skills for matching
+            user_key_skills: User's broad key skills
+            user_tech_skills: User's specific technical skills
             
         Returns:
             Sorted list of opportunities (best first)
@@ -44,12 +46,13 @@ class OpportunityRanker:
         if not opportunities:
             return []
         
-        if not user_skills:
+        if not user_key_skills and not user_tech_skills:
             logger.warning("No user skills provided")
             return opportunities
         
         # Normalize skills
-        user_skills_normalized = [s.lower().strip() for s in user_skills]
+        user_key_skills_normalized = [s.lower().strip() for s in user_key_skills]
+        user_tech_skills_normalized = [s.lower().strip() for s in user_tech_skills]
         
         # Calculate reward statistics
         reward_stats = self._calculate_reward_statistics(opportunities)
@@ -58,7 +61,12 @@ class OpportunityRanker:
         scored = []
         for opp in opportunities:
             try:
-                score = self._calculate_score(opp, user_skills_normalized, reward_stats)
+                score = self._calculate_score(
+                    opp, 
+                    user_key_skills_normalized, 
+                    user_tech_skills_normalized,
+                    reward_stats
+                )
                 # Store score in opportunity for later retrieval
                 setattr(opp, "_relevance_score", score)
                 scored.append((opp, score))
@@ -75,12 +83,18 @@ class OpportunityRanker:
     def _calculate_score(
         self,
         opportunity: OpportunitySchema,
-        user_skills: List[str],
+        user_key_skills: List[str],
+        user_tech_skills: List[str],
         reward_stats: Dict[str, float]
     ) -> float:
         """Calculate relevance score for an opportunity."""
         
-        skill_score = self._skill_score(opportunity.key_skills, user_skills)
+        skill_score = self._skill_score(
+            opportunity.key_skills, 
+            user_key_skills,
+            opportunity.technical_skills,
+            user_tech_skills
+        )
         freshness_score = self._freshness_score(opportunity.created_at)
         deadline_score = self._deadline_score(opportunity.deadline)
         quality_score = self._quality_score(
@@ -100,19 +114,45 @@ class OpportunityRanker:
         
         return total
     
-    def _skill_score(self, opp_skills: List[str], user_skills: List[str]) -> float:
-        """Calculate skill match score."""
-        if not opp_skills:
-            return 0.5
+    def _skill_score(
+        self, 
+        opp_key_skills: List[str], 
+        user_key_skills: List[str],
+        opp_tech_skills: List[str] = [],
+        user_tech_skills: List[str] = []
+    ) -> float:
+        """Calculate skill match score with technical skills boost."""
+        # 1. Broad key skills match (coverage)
+        key_coverage = 0.1
+        if opp_key_skills:
+            opp_key_normalized = [s.lower().strip() for s in opp_key_skills]
+            key_matches = set(user_key_skills) & set(opp_key_normalized)
+            if key_matches:
+                key_coverage = len(key_matches) / len(opp_key_normalized)
         
-        opp_normalized = [s.lower().strip() for s in opp_skills]
-        matches = set(user_skills) & set(opp_normalized)
+        # 2. Specific technical skills match (coverage)
+        tech_coverage = 0.0
+        if user_tech_skills and opp_tech_skills:
+            opp_tech_normalized = [s.lower().strip() for s in opp_tech_skills]
+            tech_matches = set(user_tech_skills) & set(opp_tech_normalized)
+            if tech_matches:
+                tech_coverage = len(tech_matches) / len(opp_tech_normalized)
         
-        if not matches:
-            return 0.1
-        
-        coverage = len(matches) / len(opp_normalized)
-        return min(coverage, 1.0)
+        # 3. Combined score with graceful fallback
+        # If user has tech skills, we give them 50% weight. 
+        # If not, we rely 100% on key skills.
+        if user_tech_skills:
+            # Only use tech coverage if opportunity also has tech skills listed
+            if opp_tech_skills:
+                combined_score = (0.5 * key_coverage) + (0.5 * tech_coverage)
+            else:
+                # User has tech skills but opp doesn't listed any, fallback to key skills
+                combined_score = key_coverage
+        else:
+            # User doesn't have tech skills, rely on key skills
+            combined_score = key_coverage
+            
+        return min(combined_score, 1.0)
     
     def _freshness_score(self, created_at: Optional[UTCDateTime]) -> float:
         """Calculate freshness score (newer = higher)."""

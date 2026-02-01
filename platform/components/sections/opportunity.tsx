@@ -67,7 +67,7 @@ export default function OpportunitySection({ opportunity, url }: OpportunitySect
             <div>
               <Avatar className="w-14 h-14 md:w-16 md:h-16 rounded select-none">
                 <AvatarImage
-                  src={opportunity.company_logo || ""}
+                  src={opportunity.company_logo || undefined}
                   alt={opportunity.company_name || ""}
                 />
                 <AvatarFallback className="rounded">

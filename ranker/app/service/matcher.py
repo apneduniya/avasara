@@ -116,7 +116,10 @@ class OpportunityMatcher:
             try:
                 # Calculate skill match score
                 matched_skills, skill_score = self._calculate_skill_match_score(
-                    user.key_skills or [], normalized_opp_skills
+                    user_key_skills=user.key_skills or [], 
+                    opp_key_skills=normalized_opp_skills,
+                    user_tech_skills=user.technical_skills or [],
+                    opp_tech_skills=getattr(opportunity, 'technical_skills', [])
                 )
 
                 logger.debug(
@@ -173,37 +176,57 @@ class OpportunityMatcher:
 
     def _calculate_skill_match_score(
         self,
-        user_skills: List[str],
-        opportunity_skills: List[str]
+        user_key_skills: List[str],
+        opp_key_skills: List[str],
+        user_tech_skills: List[str] = [],
+        opp_tech_skills: List[str] = []
     ) -> Tuple[List[str], float]:
         """Calculate skill match score between user and opportunity.
 
         Returns:
             Tuple of (matched_skills, score)
         """
-        if not user_skills or not opportunity_skills:
+        if not user_key_skills or not opp_key_skills:
             return [], 0.0
 
-        # Normalize user skills
-        normalized_user_skills = [s.lower().strip() for s in user_skills if s]
+        # Normalize skills
+        normalized_user_key = [s.lower().strip() for s in user_key_skills if s]
+        normalized_user_tech = [s.lower().strip() for s in user_tech_skills if s]
+        normalized_opp_key = [s.lower().strip() for s in opp_key_skills if s]
+        normalized_opp_tech = [s.lower().strip() for s in opp_tech_skills if s]
 
-        # Find exact matches
-        matched_skills = []
-        for opp_skill in opportunity_skills:
-            if opp_skill in normalized_user_skills:
-                matched_skills.append(opp_skill)
+        # Find key skill matches
+        matched_key_skills = []
+        for opp_skill in normalized_opp_key:
+            if opp_skill in normalized_user_key:
+                matched_key_skills.append(opp_skill)
+
+        if not matched_key_skills:
+            return [], 0.0
+
+        key_coverage = len(matched_key_skills) / len(normalized_opp_key)
+        
+        # Find technical skill matches
+        matched_tech_skills = []
+        tech_coverage = 0.0
+        if normalized_user_tech and normalized_opp_tech:
+            for opp_skill in normalized_opp_tech:
+                if opp_skill in normalized_user_tech:
+                    matched_tech_skills.append(opp_skill)
+            
+            if normalized_opp_tech:
+                tech_coverage = len(matched_tech_skills) / len(normalized_opp_tech)
+
+        # Combined score (weighted like ranker)
+        if normalized_user_tech:
+            if normalized_opp_tech:
+                score = (0.5 * key_coverage) + (0.5 * tech_coverage)
             else:
-                # Debug log for mismatch if needed
-                pass
+                score = key_coverage
+        else:
+            score = key_coverage
 
-        # Calculate coverage score (like ranker)
-        if not matched_skills:
-            return [], 0.0
-
-        coverage = len(matched_skills) / len(opportunity_skills)
-        score = min(coverage, 1.0)
-
-        return matched_skills, score
+        return matched_key_skills + matched_tech_skills, min(score, 1.0)
 
     def _calculate_overall_match_score(
         self,

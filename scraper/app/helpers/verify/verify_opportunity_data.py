@@ -48,6 +48,13 @@ def verify_and_format_opportunity_fields(data: t.Dict) -> OpportunitySchema | No
         
         key_skills = [skill.strip() for skill in key_skills if skill.strip()]
 
+        # Validate technical_skills if provided
+        technical_skills = data.get("technical_skills", [])
+        if not isinstance(technical_skills, list):
+            logger.warning(f"VerifyOpportunity: technical_skills must be a list, got {type(technical_skills)} for opportunity: {data.get('title')}")
+            technical_skills = []
+        technical_skills = [skill.strip() for skill in technical_skills if skill.strip()]
+
         # Validate reward_amount if provided
         reward_amount = data.get("reward_amount")
         if reward_amount is not None:
@@ -78,6 +85,7 @@ def verify_and_format_opportunity_fields(data: t.Dict) -> OpportunitySchema | No
             company_logo=data.get("company_logo"),
             deadline=deadline,
             key_skills=key_skills,
+            technical_skills=technical_skills,
             opportunity_type=validated_type,
             know_more_link=data["know_more_link"],
             location=data.get("location", "remote"),

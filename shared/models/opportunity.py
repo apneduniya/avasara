@@ -27,6 +27,7 @@ class OpportunityOrm(BaseOrm):
     company_logo = Column(String, nullable=True)
     deadline = Column(DateTime(timezone=True), nullable=False)
     key_skills = Column(Text, nullable=True)  # Store as comma-separated string
+    technical_skills = Column(Text, nullable=True)  # Store as comma-separated string
     opportunity_type = Column(String, nullable=False)
     location = Column(String, nullable=True, default="remote")
     reward_amount = Column(Float, nullable=True, default=None)

@@ -34,7 +34,7 @@ export default function DashboardOutlet({
   // This prevents race conditions where profile is still loading after onboarding completion
   useEffect(() => {
     if (isLoading || !isProfileLoaded) return;
-    
+
     // Only redirect if we're sure onboarding is not completed
     if (isAuthenticated && !isOnboardingCompleted) {
       router.replace("/onboarding");
@@ -107,7 +107,7 @@ function TabletNav() {
     <>
       <div className="w-full flex items-center gap-4 border-b border-slate-200 p-8 pb-4">
         <Avatar className="w-8 h-8 rounded-full select-none">
-          <AvatarImage src={user?.image || ""} alt={user?.name || ""} />
+          <AvatarImage src={user?.image || undefined} alt={user?.name || ""} />
           <AvatarFallback className="rounded-lg">
             {user?.name?.split(" ")[0]?.charAt(0) || ""}
           </AvatarFallback>

@@ -64,6 +64,7 @@ class RankingService:
                 return False
             
             user_skills = user_profile.key_skills or []
+            user_tech_skills = user_profile.technical_skills or []
             ranked_tuples: List[tuple[int, float]] = []
             
             # Fetch disliked opportunities to exclude them
@@ -133,7 +134,8 @@ class RankingService:
                         # Rank opportunities using algorithm
                         ranked_opportunities = self.ranker.rank_opportunities(
                             opportunities=filtered_opportunities,
-                            user_skills=user_skills
+                            user_key_skills=user_skills,
+                            user_tech_skills=user_tech_skills
                         )
 
                         # Convert to (opportunity_id, score) tuples

@@ -39,7 +39,7 @@ export default function ProfileBox({
         )}
       >
         <Avatar className="h-8 w-8 rounded-lg select-none">
-          <AvatarImage src={image} alt={name} />
+          <AvatarImage src={image || undefined} alt={name} />
           <AvatarFallback className="rounded-lg">
             {avatarFallback}
           </AvatarFallback>

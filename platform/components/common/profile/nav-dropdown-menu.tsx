@@ -45,7 +45,7 @@ export default function ProfileDropdownMenu() {
       <DropdownMenu>
         <DropdownMenuTrigger className="flex items-center gap-4 cursor-pointer">
           <Avatar className="w-[42px] h-[42px] rounded-full select-none">
-            <AvatarImage src={user?.image || ""} alt={user?.name || ""} />
+            <AvatarImage src={user?.image || undefined} alt={user?.name || ""} />
             <AvatarFallback className="rounded-lg">
               {user?.name?.split(" ")[0]?.charAt(0) || ""}
             </AvatarFallback>

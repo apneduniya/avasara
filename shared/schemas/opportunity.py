@@ -17,6 +17,7 @@ class OpportunitySchema(BaseSchema):
     company_logo: t.Optional[str] = None
     deadline: UTCDateTime
     key_skills: t.List[str]
+    technical_skills: t.List[str] = []
     opportunity_type: t.Literal["job", "internship", "freelance", "hackathon", "scholarship", "fellowship", "grant", "events", "other"]
     location: t.Optional[str] = "remote"
     reward_amount: t.Optional[float] = None
@@ -56,6 +57,7 @@ class OpportunitySchema(BaseSchema):
         setattr(orm, 'company_logo', self.company_logo)
         setattr(orm, 'deadline', self.deadline)
         setattr(orm, 'key_skills', ", ".join(self.key_skills))
+        setattr(orm, 'technical_skills', ", ".join(self.technical_skills or []))
         setattr(orm, 'opportunity_type', self.opportunity_type)
         setattr(orm, 'location', self.location or "remote")
         setattr(orm, 'reward_amount', self.reward_amount)
@@ -85,6 +87,9 @@ class OpportunitySchema(BaseSchema):
         skills_str = cast(str | None, orm.key_skills)
         skills = [s.strip() for s in (skills_str or "").split(",") if s.strip()] if skills_str else []
 
+        tech_skills_str = cast(str | None, orm.technical_skills)
+        tech_skills = [s.strip() for s in (tech_skills_str or "").split(",") if s.strip()] if tech_skills_str else []
+
         return cls(
             id=cast(int | None, orm.id),
             created_at=cast(UTCDateTime, orm.created_at),
@@ -96,6 +101,7 @@ class OpportunitySchema(BaseSchema):
             company_logo=cast(str | None, orm.company_logo),
             deadline=cast(UTCDateTime, orm.deadline),
             key_skills=skills,
+            technical_skills=tech_skills,
             opportunity_type=cast(Any, orm.opportunity_type),  # pyright: ignore[reportArgumentType]
             location=cast(str | None, orm.location) or "remote",
             reward_amount=cast(float | None, orm.reward_amount),
