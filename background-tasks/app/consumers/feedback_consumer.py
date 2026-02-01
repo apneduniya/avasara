@@ -10,6 +10,7 @@ from typing import Dict, Any
 
 from app.repository.user_opportunity_interaction import UserOpportunityInteractionRepository
 from app.repository.opportunity import OpportunityRepository
+from app.repository.ranking import RankingRepository
 from shared.queues import ProcessFeedbackPayload
 from shared.schemas.user_opportunity_interaction import UserOpportunityInteractionSchema
 
@@ -29,6 +30,7 @@ class FeedbackConsumer:
     def __init__(self):
         self.interaction_repo = UserOpportunityInteractionRepository()
         self.opportunity_repo = OpportunityRepository()
+        self.ranking_repo = RankingRepository()
     
     async def process_message(self, message: Dict[str, Any]) -> None:
         """
@@ -186,6 +188,14 @@ class FeedbackConsumer:
                 dislike_reason=payload.dislike_reason,
                 dislike_feedback_text=payload.dislike_feedback_text
             )
+            
+            # Additional actions based on dislike
+            # 1. Global Archive if Spam
+            if payload.dislike_reason == "spam":
+                await self.opportunity_repo.archive_opportunity(payload.opportunity_id)
+            
+            # 2. Personal Rank Removal for all dislike reasons
+            await self.ranking_repo.remove_user_ranking(payload.user_id, payload.opportunity_id)
 
     async def _handle_like_counts_only(self, payload: ProcessFeedbackPayload) -> None:
         """Delegate to the idempotent handle_like logic."""

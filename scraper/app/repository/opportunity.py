@@ -49,6 +49,9 @@ class OpportunityRepository:
                 active=opportunity.active,
                 is_verified=opportunity.is_verified,
                 is_featured=opportunity.is_featured,
+                is_archived=opportunity.is_archived,
+                duplicate_of_id=opportunity.duplicate_of_id,
+                duplicate_score=opportunity.duplicate_score,
             )
             session.add(orm_obj)
             await session.flush()
@@ -106,3 +109,26 @@ class OpportunityRepository:
             stmt = select(OpportunityOrm).where(OpportunityOrm.slug == slug)
             result = await session.execute(stmt)
             return result.scalar_one_or_none() is None
+
+    async def get_active_by_company(self, company_name: str) -> List[OpportunityOrm]:
+        """Get active opportunities for a specific company.
+        
+        Args:
+            company_name: Name of the company to search for
+            
+        Returns:
+            List of matching active opportunities
+        """
+        if not company_name:
+            return []
+            
+        async with get_db_session() as session:
+            # Search for similar company names to catch variations
+            # We'll fetch active ones that are not already archived
+            stmt = select(OpportunityOrm).where(
+                OpportunityOrm.company_name.ilike(f"%{company_name[:5]}%"),
+                OpportunityOrm.active == True,
+                OpportunityOrm.is_archived == False
+            )
+            result = await session.execute(stmt)
+            return list(result.scalars().all())

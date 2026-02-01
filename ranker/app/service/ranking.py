@@ -17,6 +17,7 @@ from app.service.location_matcher import RankerLocationMatcher
 from app.repository.ranking import RankingRepository
 from app.repository.opportunity import OpportunityRepository
 from app.repository.users_profile import UsersProfileRepository
+from app.repository.interaction import InteractionRepository
 from app.service.trending.service import TrendingService
 from infra.config import config
 
@@ -32,6 +33,7 @@ class RankingService:
         self.ranking_repo = RankingRepository()
         self.opportunity_repo = OpportunityRepository()
         self.users_repo = UsersProfileRepository()
+        self.interaction_repo = InteractionRepository()
         self.trending_service = TrendingService()
     
     async def compute_and_persist_user_ranking(
@@ -64,11 +66,18 @@ class RankingService:
             user_skills = user_profile.key_skills or []
             ranked_tuples: List[tuple[int, float]] = []
             
+            # Fetch disliked opportunities to exclude them
+            disliked_ids = await self.interaction_repo.get_disliked_opportunity_ids(user_id)
+            
             # Handle cold start users (no skills)
             if not user_skills or len(user_skills) == 0:
                 logger.info(f"Cold start user {user_id}, using trending opportunities")
                 trending_opportunities = await self.trending_service.get_trending_opportunities(limit=config.RANKING_RECENT_OPPORTUNITIES_LIMIT, session=session)
-                ranked_tuples = [(opp.id, 0.5) for opp in trending_opportunities if opp.id is not None]  # Equal scores for trending
+                # Filter out disliked and archived
+                ranked_tuples = [
+                    (opp.id, 0.5) for opp in trending_opportunities 
+                    if opp.id is not None and opp.id not in disliked_ids and not getattr(opp, 'is_archived', False)
+                ]
             else:
                 # Get matching opportunities
                 matched_opportunities = await self.matcher.get_opportunities_for_user_skills(
@@ -76,6 +85,12 @@ class RankingService:
                     limit=config.FOR_YOU_RANKING_LIMIT,  # Get large pool for ranking
                     session=session
                 )
+                
+                # Filter out disliked and archived opportunities
+                matched_opportunities = [
+                    opp for opp in matched_opportunities 
+                    if opp.id is not None and opp.id not in disliked_ids and not getattr(opp, 'is_archived', False)
+                ]
 
                 if not matched_opportunities:
                     logger.info(f"No opportunities found for user {user_id}, using fallback")
@@ -83,6 +98,11 @@ class RankingService:
                     fallback_opportunities = await self._get_fallback_opportunities(
                         user_skills, limit=config.RANKING_RECENT_OPPORTUNITIES_LIMIT, session=session
                     )
+                    # Filter out disliked and archived
+                    fallback_opportunities = [
+                        opp for opp in fallback_opportunities 
+                        if opp.id is not None and opp.id not in disliked_ids and not getattr(opp, 'is_archived', False)
+                    ]
                     # Apply location filtering to fallback opportunities
                     filtered_fallback = await self._filter_opportunities_by_location(
                         fallback_opportunities, user_profile
@@ -100,6 +120,11 @@ class RankingService:
                         fallback_opportunities = await self._get_fallback_opportunities(
                             user_skills, limit=config.RANKING_RECENT_OPPORTUNITIES_LIMIT, session=session
                         )
+                        # Filter out disliked and archived
+                        fallback_opportunities = [
+                            opp for opp in fallback_opportunities 
+                            if opp.id is not None and opp.id not in disliked_ids and not getattr(opp, 'is_archived', False)
+                        ]
                         filtered_fallback = await self._filter_opportunities_by_location(
                             fallback_opportunities, user_profile
                         )

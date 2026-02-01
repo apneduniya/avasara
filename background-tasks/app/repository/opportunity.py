@@ -53,3 +53,29 @@ class OpportunityRepository:
                 logger.error(f"Error incrementing {field} for opportunity {opportunity_id}: {e}")
                 await session.rollback()
                 return False
+
+    async def archive_opportunity(self, opportunity_id: int) -> bool:
+        """
+        Mark an opportunity as archived.
+
+        Args:
+            opportunity_id: ID of the opportunity
+
+        Returns:
+            True if successful
+        """
+        async with get_db_session() as session:
+            try:
+                stmt = (
+                    update(OpportunityOrm)
+                    .where(OpportunityOrm.id == opportunity_id)
+                    .values(is_archived=True)
+                )
+                await session.execute(stmt)
+                await session.commit()
+                logger.info(f"Archived opportunity {opportunity_id}")
+                return True
+            except Exception as e:
+                logger.error(f"Error archiving opportunity {opportunity_id}: {e}")
+                await session.rollback()
+                return False

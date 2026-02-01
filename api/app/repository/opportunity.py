@@ -42,7 +42,10 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
         if not platform_name or not platform_name.strip():
             return []
 
-        stmt = select(OpportunityOrm).where(OpportunityOrm.platform_name == platform_name)
+        stmt = select(OpportunityOrm).where(
+            OpportunityOrm.platform_name == platform_name,
+            OpportunityOrm.is_archived.is_not(True)
+        )
         async with AsyncExitStack() as stack:
             s = session or await stack.enter_async_context(get_db_session())
             return list((await s.execute(stmt)).scalars().all())
@@ -57,7 +60,8 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
 
         stmt = select(OpportunityOrm).where(
             OpportunityOrm.platform_name == platform_name,
-            OpportunityOrm.platform_id == platform_id
+            OpportunityOrm.platform_id == platform_id,
+            OpportunityOrm.is_archived.is_not(True)
         )
         async with AsyncExitStack() as stack:
             s = session or await stack.enter_async_context(get_db_session())
@@ -71,7 +75,10 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
         if not slug or not slug.strip():
             return None
         
-        stmt = select(OpportunityOrm).where(OpportunityOrm.slug == slug)
+        stmt = select(OpportunityOrm).where(
+            OpportunityOrm.slug == slug,
+            OpportunityOrm.is_archived.is_not(True)
+        )
         async with AsyncExitStack() as stack:
             s = session or await stack.enter_async_context(get_db_session())
             return (await s.execute(stmt)).scalar_one_or_none()
@@ -101,7 +108,10 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
             
             # Search for opportunities with titles starting with our prefix
             # This is MUCH faster than fetching all opportunities
-            stmt = select(OpportunityOrm).where(OpportunityOrm.title.ilike(f"%{search_term}%")).limit(100)
+            stmt = select(OpportunityOrm).where(
+                OpportunityOrm.title.ilike(f"%{search_term}%"),
+                OpportunityOrm.is_archived.is_not(True)
+            ).limit(100)
             opportunities = list((await s.execute(stmt)).scalars().all())
             
             for opportunity in opportunities:
@@ -123,7 +133,10 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
         if not ids:
             return []
         
-        stmt = select(OpportunityOrm).where(OpportunityOrm.id.in_(ids))
+        stmt = select(OpportunityOrm).where(
+            OpportunityOrm.id.in_(ids),
+            OpportunityOrm.is_archived.is_not(True)
+        )
         async with AsyncExitStack() as stack:
             s = session or await stack.enter_async_context(get_db_session())
             return list((await s.execute(stmt)).scalars().all())
@@ -147,6 +160,7 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
             
             now = utc_now()
             conditions.append(OpportunityOrm.deadline < now if expired else OpportunityOrm.deadline >= now)
+            conditions.append(OpportunityOrm.is_archived.is_not(True))
 
             opportunity_types = get_opportunity_types_for_category(type_category)
             if opportunity_types:
@@ -171,7 +185,10 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
 
     async def get_active_opportunities_count(self, session: AsyncSession | None = None) -> int:
         """Get the total count of active opportunities."""
-        stmt = select(func.count()).select_from(OpportunityOrm).where(OpportunityOrm.active == True)
+        stmt = select(func.count()).select_from(OpportunityOrm).where(
+            OpportunityOrm.active == True,
+            OpportunityOrm.is_archived.is_not(True)
+        )
         async with AsyncExitStack() as stack:
             s = session or await stack.enter_async_context(get_db_session())
             return (await s.execute(stmt)).scalar() or 0
@@ -180,6 +197,7 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
         """Get all active opportunities with their reward amounts and currencies."""
         stmt = select(OpportunityOrm.reward_amount, OpportunityOrm.currency).where(
             OpportunityOrm.active == True,
+            OpportunityOrm.is_archived.is_not(True),
             OpportunityOrm.reward_amount.isnot(None),
             OpportunityOrm.currency.isnot(None)
         )
@@ -213,6 +231,8 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
 
             if types := get_opportunity_types_for_category(type_category):
                 conditions.append(OpportunityOrm.opportunity_type.in_(types))
+            
+            conditions.append(OpportunityOrm.is_archived.is_not(True))
 
             # Count query
             count_stmt = select(func.count()).select_from(OpportunityOrm)
@@ -257,6 +277,8 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
                     _, end = deadline_range
                     conditions.append(OpportunityOrm.deadline <= end)
 
+            conditions.append(OpportunityOrm.is_archived.is_not(True))
+
             opportunity_types = get_opportunity_types_for_category(type_category)
             if opportunity_types:
                 conditions.append(OpportunityOrm.opportunity_type.in_(opportunity_types))
@@ -298,6 +320,8 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
                     conditions.append(OpportunityOrm.deadline < now)
                 else:
                     conditions.append(OpportunityOrm.deadline >= now)
+            
+            conditions.append(OpportunityOrm.is_archived.is_not(True))
 
             # Combined query with join
             # We filter by UserOpportunityInteractionOrm and return OpportunityOrm

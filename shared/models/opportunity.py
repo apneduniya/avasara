@@ -11,6 +11,7 @@ from sqlalchemy import (
     Text,
     Boolean,
     Integer,
+    ForeignKey,
 )
 
 from shared.models.core.base import BaseOrm
@@ -38,6 +39,11 @@ class OpportunityOrm(BaseOrm):
     is_verified = Column(Boolean, nullable=True, default=False)
     is_featured = Column(Boolean, nullable=True, default=False)
     is_big = Column(Boolean, nullable=True, default=False)  # For major events/opportunities that attract international participants
+    
+    # Archiving and de-duplication
+    is_archived = Column(Boolean, nullable=True, default=False, index=True)
+    duplicate_of_id = Column(BigInteger, ForeignKey("opportunities.id"), nullable=True, index=True)
+    duplicate_score = Column(Float, nullable=True)
     
     # Trending and interaction tracking
     trending_score = Column(Float, nullable=True, default=0.0)

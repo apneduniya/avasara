@@ -30,6 +30,9 @@ class OpportunitySchema(BaseSchema):
     is_verified: t.Optional[bool] = False
     is_featured: t.Optional[bool] = False
     is_big: t.Optional[bool] = False  # For major events/opportunities that attract international participants
+    is_archived: t.Optional[bool] = False
+    duplicate_of_id: t.Optional[int] = None
+    duplicate_score: t.Optional[float] = None
     user_interaction: t.Optional[t.Literal["like", "dislike", None]] = None 
     user_dislike_reason: t.Optional[str] = None
     
@@ -65,6 +68,9 @@ class OpportunitySchema(BaseSchema):
         setattr(orm, 'is_verified', self.is_verified or False)
         setattr(orm, 'is_featured', self.is_featured or False)
         setattr(orm, 'is_big', self.is_big or False)
+        setattr(orm, 'is_archived', self.is_archived or False)
+        setattr(orm, 'duplicate_of_id', self.duplicate_of_id)
+        setattr(orm, 'duplicate_score', self.duplicate_score)
         setattr(orm, 'click_count', self.click_count or 0)
         
         # Remove formatted reward amount from the schema
@@ -102,6 +108,9 @@ class OpportunitySchema(BaseSchema):
             is_verified=cast(bool | None, orm.is_verified) or False,
             is_featured=cast(bool | None, orm.is_featured) or False,
             is_big=cast(bool | None, orm.is_big) or False,
+            is_archived=cast(bool | None, orm.is_archived) or False,
+            duplicate_of_id=cast(int | None, orm.duplicate_of_id),
+            duplicate_score=cast(float | None, orm.duplicate_score),
             user_interaction=None,
             user_dislike_reason=None,
             trending_score=cast(float | None, orm.trending_score) or 0.0,
