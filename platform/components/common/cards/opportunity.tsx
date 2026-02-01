@@ -460,24 +460,29 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
 
   return (
     <>
-      <div className={cn(
-        "flex flex-row items-center gap-3.5 pl-3.5 rounded-2xl transition-colors cursor-pointer relative z-10",
-        isDisliked
-          ? "bg-red-100 hover:bg-red-200"
-          : "bg-[#F0F0F0] hover:bg-[#E0E0E0] [&:has(button:hover)]:bg-[#F0F0F0]"
-      )}>
-        <button
-          onClick={handleDislikeClick}
-          disabled={isLoading}
+      <div
+        onClick={handleDislikeClick}
+        className={cn(
+          "flex flex-row items-center gap-3.5 pl-3.5 rounded-2xl transition-colors cursor-pointer relative z-10",
+          isLoading && "opacity-50 cursor-not-allowed",
+          isDisliked
+            ? "bg-red-100 hover:bg-red-200 has-[button:hover]:bg-red-100"
+            : "bg-[#F0F0F0] hover:bg-[#E0E0E0] has-[button:hover]:bg-[#F0F0F0]"
+        )}
+      >
+        <div
           className={cn(
-            "cursor-pointer relative z-10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors",
+            "transition-colors",
             isDisliked && "text-red-600"
           )}
         >
           <ThumbsDownIcon className="w-4 h-4" />
-        </button>
+        </div>
         <button
-          onClick={handleLike}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleLike();
+          }}
           disabled={isLoading}
           className={cn(
             "cursor-pointer p-2 rounded-full h-8 w-8 flex items-center justify-center transition-colors active:scale-95 relative z-20 disabled:opacity-50 disabled:cursor-not-allowed",
