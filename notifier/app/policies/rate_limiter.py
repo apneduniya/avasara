@@ -20,8 +20,8 @@ class RateLimiter:
     - Max 20 notifications per day per user
     """
     
-    MAX_PER_HOUR = 5
-    MAX_PER_DAY = 20
+    MAX_PER_HOUR = 3
+    MAX_PER_DAY = 10
     HOUR_TTL = 3600  # 1 hour
     DAY_TTL = 86400  # 24 hours
     

@@ -1,10 +1,14 @@
 import logging
-from typing import Any
+from typing import cast
 
 from shared.queues import OpportunityNotificationPayload, NotificationIntentPayload
 from shared.events import OPPORTUNITY_NOTIFICATIONS
 from infra.rabbitmq import RabbitMQClient, RabbitMQMessage
 from .base import BaseDeliveryHandler
+from shared.utils.opportunity_link import get_custom_opportunity_link
+from shared.schemas.opportunity import OpportunitySchema
+from shared.schemas.users_profile import UserProfileSchema
+
 
 logger = logging.getLogger(__name__)
 
@@ -16,10 +20,11 @@ class TelegramDeliveryHandler(BaseDeliveryHandler):
         
     async def deliver(
         self, 
-        user: Any, 
-        opportunity: Any, 
+        user: UserProfileSchema, 
+        opportunity: OpportunitySchema, 
         message_text: str, 
-        payload: NotificationIntentPayload
+        payload: NotificationIntentPayload,
+        tracking_params: dict[str, str] | None = None
     ) -> bool:
         # Get user's telegram username from delivery channel
         telegram_username = None
@@ -45,7 +50,8 @@ class TelegramDeliveryHandler(BaseDeliveryHandler):
             matched_skills=payload.matched_skills,
             opportunity_type=payload.opportunity_type,
             location_match=payload.location_match,
-            application_url=getattr(opportunity, 'know_more_link', None) or getattr(opportunity, 'application_url', None)
+            application_url=get_custom_opportunity_link(opportunity_id=cast(int, opportunity.id), title=opportunity.title, slug=opportunity.slug),
+            tracking_params=tracking_params or {}
         )
         
         await self.rabbitmq.publish(

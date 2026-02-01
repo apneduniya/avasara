@@ -10,8 +10,8 @@ from typing import Optional
 
 from app.core.logging import logger
 from infra.rabbitmq import RabbitMQClient, RabbitMQMessage
-from shared.queues import RecomputeForUserPayload, ProcessFeedbackPayload
-from shared.events import BACKGROUND_RECOMPUTE_FOR_USER, BACKGROUND_PROCESS_FEEDBACK
+from shared.queues import RecomputeForUserPayload, ProcessFeedbackPayload, WelcomeMatchPayload
+from shared.events import BACKGROUND_RECOMPUTE_FOR_USER, BACKGROUND_PROCESS_FEEDBACK, BACKGROUND_WELCOME_MATCH
 
 
 class QueuePublisher:
@@ -25,6 +25,31 @@ class QueuePublisher:
     def __init__(self):
         self.rabbitmq_client = RabbitMQClient()
     
+    async def publish_welcome_match_job(
+        self,
+        user_id: str,
+        channel_type: str
+    ) -> None:
+        """
+        Publish a welcome match job for a user who newly connected a channel.
+        
+        Args:
+            user_id: User ID
+            channel_type: 'telegram' or 'whatsapp'
+        """
+        payload = WelcomeMatchPayload(
+            user_id=user_id,
+            channel_type=channel_type,
+        )
+        
+        message = RabbitMQMessage(
+            body=payload.model_dump(mode='json'),
+            routing_key=BACKGROUND_WELCOME_MATCH,
+        )
+        
+        await self.rabbitmq_client.publish(message)
+        logger.info(f"Published welcome match job for user {user_id} ({channel_type})")
+
     async def publish_recompute_job(
         self,
         user_id: str,

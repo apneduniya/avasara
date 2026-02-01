@@ -13,7 +13,8 @@ import signal
 import sys
 
 from app.consumers.notification_consumer import NotificationConsumer
-from shared.events import NOTIFICATION_INTENT
+from app.consumers.welcome_match_consumer import WelcomeMatchConsumer
+from shared.events import NOTIFICATION_INTENT, BACKGROUND_WELCOME_MATCH
 from infra.postgres import check_database_connection, shutdown as shutdown_db
 from infra.rabbitmq import RabbitMQClient
 from infra.config import config
@@ -56,16 +57,22 @@ async def main():
         sys.exit(1)
     logger.info("✅ Database Connected")
     
-    # Initialize consumer
-    logger.info("🐰 Initializing Queue Consumer...")
-    consumer = NotificationConsumer()
+    # Initialize consumers
+    logger.info("🐰 Initializing Queue Consumers...")
+    notification_consumer = NotificationConsumer()
+    welcome_match_consumer = WelcomeMatchConsumer()
     rabbitmq = RabbitMQClient()
     
     # Start consuming
-    consume_task = asyncio.create_task(
-        rabbitmq.consume(NOTIFICATION_INTENT, consumer.process_message)
+    notification_consume_task = asyncio.create_task(
+        rabbitmq.consume(NOTIFICATION_INTENT, notification_consumer.process_message)
     )
-    logger.info(f"✅ Consuming from queue: {NOTIFICATION_INTENT}")
+    welcome_match_consume_task = asyncio.create_task(
+        rabbitmq.consume(BACKGROUND_WELCOME_MATCH, welcome_match_consumer.process_message)
+    )
+    
+    logger.info(f"✅ Consuming from: {NOTIFICATION_INTENT}")
+    logger.info(f"✅ Consuming from: {BACKGROUND_WELCOME_MATCH}")
     
     logger.info("🚀 NOTIFIER SERVICE READY")
     
@@ -85,16 +92,21 @@ async def main():
                 )
                 last_heartbeat = current_time
             
-            # 2. Monitor consumer task
-            if consume_task.done():
+            # 2. Monitor consumer tasks
+            if notification_consume_task.done():
                 try:
-                    # This will raise an exception if the task failed
-                    consume_task.result()
-                    logger.error("❌ Consumer task finished unexpectedly")
+                    notification_consume_task.result()
+                    logger.error("❌ Notification consumer task finished unexpectedly")
                 except Exception as e:
-                    logger.critical(f"💥 Consumer task crashed: {e}", exc_info=True)
-                
-                logger.critical("🛑 Critical task failure. Initiating shutdown.")
+                    logger.critical(f"💥 Notification consumer task crashed: {e}", exc_info=True)
+                sys.exit(1)
+
+            if welcome_match_consume_task.done():
+                try:
+                    welcome_match_consume_task.result()
+                    logger.error("❌ Welcome match consumer task finished unexpectedly")
+                except Exception as e:
+                    logger.critical(f"💥 Welcome match consumer task crashed: {e}", exc_info=True)
                 sys.exit(1)
                 
             await asyncio.sleep(1)
@@ -105,14 +117,16 @@ async def main():
     # Graceful shutdown
     logger.info("🛑 NOTIFIER SERVICE SHUTTING DOWN")
     
-    # Cancel consumer task
-    logger.info("🐰 Stopping Consumer...")
-    consume_task.cancel()
+    # Cancel consumer tasks
+    logger.info("🐰 Stopping Consumers...")
+    notification_consume_task.cancel()
+    welcome_match_consume_task.cancel()
+    
     try:
-        await consume_task
-    except asyncio.CancelledError:
+        await asyncio.gather(notification_consume_task, welcome_match_consume_task, return_exceptions=True)
+    except Exception:
         pass
-    logger.info("✅ Consumer Stopped")
+    logger.info("✅ Consumers Stopped")
     
     # Close connections
     logger.info("🔌 Closing Connections...")

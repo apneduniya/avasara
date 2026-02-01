@@ -63,6 +63,7 @@ class OpportunityNotificationPayload(BaseModel):
     opportunity_type: Optional[str] = None
     location_match: Optional[bool] = None
     application_url: Optional[str] = None
+    tracking_params: Optional[dict[str, str]] = None
     timestamp: UTCDateTime = Field(default_factory=default_utc_factory)
 
 
@@ -91,6 +92,16 @@ class RecomputeForUserPayload(BaseModel):
     timestamp: UTCDateTime = Field(default_factory=default_utc_factory)
 
 
+class WelcomeMatchPayload(BaseModel):
+    """Payload for background.welcome_match queue.
+    
+    Triggers sending welcome/initial matches after channel connection.
+    """
+    user_id: str
+    channel_type: str  # 'telegram' or 'whatsapp'
+    timestamp: UTCDateTime = Field(default_factory=default_utc_factory)
+
+
 __all__ = [
     "ScrapeResourceHubPayload",
     "RankOpportunityPayload",
@@ -98,4 +109,5 @@ __all__ = [
     "OpportunityNotificationPayload",
     "ProcessFeedbackPayload",
     "RecomputeForUserPayload",
+    "WelcomeMatchPayload",
 ]

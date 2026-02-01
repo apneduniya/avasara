@@ -27,7 +27,8 @@ class DeliveryDispatcher:
         user: UserProfileSchema,
         opportunity: OpportunitySchema,
         message_text: str,
-        payload: NotificationIntentPayload
+        payload: NotificationIntentPayload,
+        tracking_params: dict[str, str] | None = None
     ) -> int:
         """Dispatch notification to the user's preferred channel.
 
@@ -48,7 +49,7 @@ class DeliveryDispatcher:
             return 0
 
         try:
-            if await handler.deliver(user, opportunity, message_text, payload):
+            if await handler.deliver(user, opportunity, message_text, payload, tracking_params):
                 return 1
         except Exception as e:
             logger.error(f"Error in delivery handler {handler.__class__.__name__}: {e}", exc_info=True)

@@ -90,7 +90,7 @@ class NotificationConsumer:
                 return
             
             # Build notification message
-            message_text = await format_enriched_opportunity(
+            message_text, tracking_params = await format_enriched_opportunity(
                 opportunity=opportunity,
                 user=user,
                 matched_skills=payload.matched_skills
@@ -101,7 +101,8 @@ class NotificationConsumer:
                 user=user,
                 opportunity=opportunity,
                 message_text=message_text,
-                payload=payload
+                payload=payload,
+                tracking_params=tracking_params
             )
             
             if dispatched_count == 0:

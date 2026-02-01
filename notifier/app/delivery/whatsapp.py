@@ -20,7 +20,8 @@ class WhatsAppDeliveryHandler(BaseDeliveryHandler):
         user: UserProfileSchema,
         opportunity: OpportunitySchema,
         message_text: str,
-        payload: NotificationIntentPayload
+        payload: NotificationIntentPayload,
+        tracking_params: dict[str, str] | None = None
     ) -> bool:
         """Deliver notification via WhatsApp.
 

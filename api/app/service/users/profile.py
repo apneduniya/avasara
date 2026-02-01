@@ -257,10 +257,32 @@ class UsersProfileService:
             country_changed = ('country' in update_dict and 
                               update_dict.get('country') != existing_profile.country)
             
+            # Detect new delivery channel connection
+            newly_connected_channels = []
+            if 'opportunity_delivery_channel' in update_dict and update_dict['opportunity_delivery_channel'] is not None:
+                existing_channel = existing_profile.opportunity_delivery_channel or {}
+                update_channel = update_dict['opportunity_delivery_channel']
+                
+                if isinstance(existing_channel, dict) and isinstance(update_channel, dict):
+                    # Check Telegram
+                    if update_channel.get('is_telegram', False) and not existing_channel.get('is_telegram', False):
+                        newly_connected_channels.append('telegram')
+                    # Check WhatsApp
+                    if update_channel.get('is_whatsapp', False) and not existing_channel.get('is_whatsapp', False):
+                        newly_connected_channels.append('whatsapp')
+
             # Update profile
             updated_profile = await self.update_user_profile(user_id, full_update_data, session=session)
             
             # Trigger appropriate background tasks
+            if newly_connected_channels:
+                for channel in newly_connected_channels:
+                    background_tasks.add_task(
+                        self.queue_publisher.publish_welcome_match_job,
+                        user_id=user_id,
+                        channel_type=channel
+                    )
+
             if skills_changed:
                 background_tasks.add_task(
                     self.queue_publisher.publish_recompute_job, 
