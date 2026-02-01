@@ -21,8 +21,8 @@ export default function LikedOpportunities() {
                     <div className="flex items-center justify-between">
                         <h1 className="font-semibold text-2xl text-black">Liked</h1>
                     </div>
-                    <MiniOpportunityCardSkeleton />
-                    <MiniOpportunityCardSkeleton />
+                    <MiniOpportunityCardSkeleton variant="liked" />
+                    <MiniOpportunityCardSkeleton variant="liked" />
                 </div>
             </>
         );

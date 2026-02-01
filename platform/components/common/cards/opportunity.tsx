@@ -79,9 +79,19 @@ export function OpportunityCardSkeleton() {
   );
 }
 
-export function MiniOpportunityCardSkeleton() {
+export function MiniOpportunityCardSkeleton({
+  variant = "deadline",
+}: {
+  variant?: "deadline" | "liked";
+}) {
+  const isLiked = variant === "liked";
   return (
-    <div className="w-full flex flex-row items-center gap-4 bg-[#FEEEEC] border border-[#1B1B1B]/[10.2%] rounded-4xl p-6">
+    <div
+      className={cn(
+        "w-full flex flex-row items-center gap-4 border border-[#1B1B1B]/[10.2%] rounded-4xl p-6",
+        isLiked ? "bg-[#C6D8FF]" : "bg-[#FEEEEC]",
+      )}
+    >
       {/* Avatar */}
       <div className="w-14 h-14 rounded bg-slate-200 animate-pulse flex-shrink-0" />
 
