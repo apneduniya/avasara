@@ -132,7 +132,7 @@ dependencies = [
     "prometheus-client==0.23.1",
     "prompt-toolkit==3.0.52",
     "propcache==0.3.2",
-    "protobuf==6.32.1",
+    "protobuf==6.33.5",
     "psutil==5.9.8",
     "psycopg2-binary==2.9.10",
     "ptyprocess==0.7.0",
