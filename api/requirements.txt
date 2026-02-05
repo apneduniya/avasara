@@ -555,7 +555,7 @@ propcache==0.3.2
     #   avasara (.././pyproject.toml)
     #   aiohttp
     #   yarl
-protobuf==6.32.1
+protobuf==6.33.5
     # via
     #   avasara (.././pyproject.toml)
     #   googleapis-common-protos
