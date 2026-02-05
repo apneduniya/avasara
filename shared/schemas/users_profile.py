@@ -22,6 +22,9 @@ class OpportunityDeliveryChannel(BaseModel):
     whatsapp_phone_number: Optional[str] = None
     whatsapp_verified: Optional[bool] = False
 
+    # Email configuration
+    is_email: Optional[bool] = True
+
 # Additional informations for specific users
 class DevelopersProfile(BaseModel):
     """

@@ -104,6 +104,10 @@
   --truck-animation-green: #16bf78;
   --truck-animation-sand: #dcb773;
   --truck-animation-sand-light: #edd9a9;
+
+  /* --sb-track-color: transparent;
+  --sb-thumb-color: #444444;
+  --sb-size: 4px; */
 }
 
 .dark {
@@ -162,6 +166,8 @@
   -moz-user-select: none;
   -ms-user-select: none;
   user-select: none; */
+  scrollbar-color: auto;
+  scrollbar-width: auto;
 }
 
 html {
@@ -180,14 +186,10 @@ body {
   color: var(--foreground);
   font-family: var(--font-rubik), sans-serif;
 
-  --sb-track-color: transparent;
-  --sb-thumb-color: #444444;
-  --sb-size: 4px;
-
   scrollbar-color: var(--sb-thumb-color) var(--sb-track-color);
 }
 
-html::-webkit-scrollbar {
+/* html::-webkit-scrollbar {
   width: var(--sb-size);
 }
 
@@ -199,7 +201,7 @@ html::-webkit-scrollbar-track {
 html::-webkit-scrollbar-thumb {
   background: var(--sb-thumb-color);
   border-radius: 10px;
-}
+} */
 
 .custom-scrollbar::-webkit-scrollbar {
   width: 2px;

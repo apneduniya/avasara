@@ -45,36 +45,36 @@ class UserService:
             logger.debug(f"User {telegram_username} is not connected: {e}")
             return False
 
+    def _make_signed_request(
+        self, 
+        method: str, 
+        route: UserAPIRoutes, 
+        data: dict, 
+        params: dict | None = None
+    ) -> dict:
+        """
+        Helper to make a signed request to the backend.
+        """
+        signed_data, signature = sign_request_data(data)
+        headers = {"X-Bot-Signature": signature} if signature else {}
+        
+        if method.upper() == "PUT":
+            return self.api.put(route, data=signed_data, params=params, headers=headers)
+        elif method.upper() == "POST":
+            return self.api.post(route, data=signed_data, params=params, headers=headers)
+        else:
+            raise ValueError(f"Unsupported signed method: {method}")
+
     def update_telegram_chat_id(self, telegram_username: str, chat_id: int) -> bool:
         """
         Update the Telegram chat_id for a user by their username.
-        
-        Args:
-            telegram_username: The Telegram username
-            chat_id: The Telegram chat_id to store
-            
-        Returns:
-            bool: True if successful, False otherwise
         """
         try:
             request_data = {
                 "telegram_username": telegram_username,
                 "chat_id": chat_id
             }
-            
-            # Sign the request data
-            signed_data, signature = sign_request_data(request_data)
-            
-            # Prepare headers with bot signature
-            headers = {}
-            if signature:
-                headers["X-Bot-Signature"] = signature
-            
-            response = self.api.put(
-                UserAPIRoutes.UPDATE_TELEGRAM_CHAT_ID,
-                data=signed_data,
-                headers=headers
-            )
+            response = self._make_signed_request("PUT", UserAPIRoutes.UPDATE_TELEGRAM_CHAT_ID, request_data)
             return response.get("success", False)
         except Exception as e:
             logger.error(f"Error updating telegram chat_id for {telegram_username}: {e}")
@@ -88,53 +88,28 @@ class UserService:
     ) -> bool:
         """
         Update notification preferences for a user by their Telegram username.
-        
-        Args:
-            telegram_username: The Telegram username
-            notifications_paused: Whether to pause notifications (optional)
-            notification_frequency: Frequency preference - 'realtime', 'daily', or 'weekly' (optional)
-            
-        Returns:
-            bool: True if successful, False otherwise
         """
+        # Build update data (body)
+        update_data = {}
+        if notifications_paused is not None:
+            update_data["notifications_paused"] = notifications_paused
+        if notification_frequency is not None:
+            # Simple validation for frequency
+            if notification_frequency not in ["realtime", "daily", "weekly"]:
+                logger.warning(f"Invalid notification frequency: {notification_frequency}")
+                return False
+            update_data["notification_frequency"] = notification_frequency
+        
+        if not update_data:
+            logger.warning("No preferences to update")
+            return False
+
         try:
-            # First, get the user's chat_id to find their user_id
-            chat_id_response = self.api.get(
-                UserAPIRoutes.GET_CHAT_ID_BY_USERNAME,
+            response = self._make_signed_request(
+                "PUT", 
+                UserAPIRoutes.UPDATE_NOTIFICATION_PREFERENCES, 
+                update_data,
                 params={"telegram_username": telegram_username}
-            )
-            chat_id = chat_id_response.get("data")
-            
-            if chat_id is None:
-                logger.warning(f"User {telegram_username} not found")
-                return False
-            
-            # Build update data
-            update_data = {
-                "telegram_username": telegram_username
-            }
-            if notifications_paused is not None:
-                update_data["notifications_paused"] = str(notifications_paused)
-            if notification_frequency is not None:
-                update_data["notification_frequency"] = notification_frequency
-            
-            if len(update_data) <= 1: # Only contains telegram_username
-                logger.warning("No preferences to update")
-                return False
-            
-            # Sign the request data (now includes telegram_username)
-            signed_data, signature = sign_request_data(update_data)
-            
-            # Prepare headers with bot signature
-            headers = {}
-            if signature:
-                headers["X-Bot-Signature"] = signature
-            
-            # Call backend API
-            response = self.api.put(
-                UserAPIRoutes.UPDATE_NOTIFICATION_PREFERENCES,
-                data=signed_data,
-                headers=headers
             )
             return response.get("success", False)
         except Exception as e:

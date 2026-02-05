@@ -1,0 +1,300 @@
+"use client";
+
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
+import { useState, useEffect } from "react";
+import platformLogoData from "@/data/platform-logo.json";
+import Image from "next/image";
+import { cn } from "@/lib/utils";
+import { useNotificationPreferences } from "@/hooks/use-notifications";
+import { NotificationFrequency } from "@/types/notifications";
+import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
+
+
+const NOTIFICATION_FREQUENCIES = [
+    {
+        value: "realtime",
+        label: "Realtime",
+    },
+    {
+        value: "daily",
+        label: "Daily Summary",
+    },
+];
+
+const NOTIFICATION_CHANNELS = [
+    {
+        value: "whatsapp",
+        label: "WhatsApp",
+        icon: platformLogoData.whatsapp.logo,
+    },
+    {
+        value: "telegram",
+        label: "Telegram",
+        icon: platformLogoData.telegram.logo,
+    },
+] as const;
+
+
+export default function NotificationsDialog({
+    open,
+    onOpenChange
+}: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void
+}) {
+    const { preferences, channelsStatus, isLoading, updatePreferences, getTelegramBotLink } = useNotificationPreferences();
+    
+    // Local state for optimistic updates and UI handling
+    const [frequency, setFrequency] = useState<string>("realtime");
+    const [emailEnabled, setEmailEnabled] = useState(true);
+    const [activeChannel, setActiveChannel] = useState<string | null>(null);
+
+    // Sync local state when preferences load
+    useEffect(() => {
+        if (preferences) {
+            setFrequency(preferences.notification_frequency);
+            setEmailEnabled(preferences.opportunity_delivery_channel?.is_email ?? true);
+            setActiveChannel(preferences.opportunity_delivery_channel?.preferred_channel || null);
+        }
+    }, [preferences]);
+
+    const handleUpdatePreferences = async (updates: {
+        frequency?: string;
+        emailEnabled?: boolean;
+        activeChannel?: string | null;
+    }) => {
+        if (!preferences) return;
+
+        try {
+            const newActive = updates.activeChannel !== undefined ? updates.activeChannel : activeChannel;
+
+            await updatePreferences({
+                notification_frequency: (updates.frequency || frequency) as NotificationFrequency,
+                opportunity_delivery_channel: {
+                    ...preferences.opportunity_delivery_channel,
+                    is_email: updates.emailEnabled !== undefined ? updates.emailEnabled : emailEnabled,
+                    preferred_channel: newActive as "telegram" | "whatsapp" | null,
+                    is_telegram: newActive === "telegram",
+                    is_whatsapp: newActive === "whatsapp",
+                }
+            });
+            toast.success("Preferences updated");
+        } catch (error) {
+            toast.error("Failed to update preferences");
+        }
+    };
+
+    const handleFrequencyChange = (value: string) => {
+        setFrequency(value);
+        handleUpdatePreferences({ frequency: value });
+    };
+
+    const handleEmailToggle = (enabled: boolean) => {
+        setEmailEnabled(enabled);
+        handleUpdatePreferences({ emailEnabled: enabled });
+    };
+
+    const handleConnect = async (channelValue: string) => {
+        if (channelValue === "telegram") {
+            if (!preferences?.opportunity_delivery_channel?.telegram_username) {
+                toast.error("Please set your Telegram username in your profile settings first.", {
+                    action: {
+                        label: "Go to Profile",
+                        onClick: () => window.location.href = "/account"
+                    },
+                });
+                return;
+            }
+
+            try {
+                const botLink = await getTelegramBotLink();
+                window.open(botLink, "_blank");
+                toast.info("Opening Telegram bot. Please start it to connect.");
+            } catch (error) {
+                toast.error("Failed to get bot link");
+            }
+        } else if (channelValue === "whatsapp") {
+            toast.info("WhatsApp connection coming soon!");
+        }
+    };
+
+    const handleDisconnect = (channelValue: string) => {
+        const newActiveChannel = activeChannel === channelValue ? null : activeChannel;
+        setActiveChannel(newActiveChannel);
+        handleUpdatePreferences({ activeChannel: newActiveChannel });
+    };
+
+    const handleSetActive = (channelValue: string) => {
+        const status = channelsStatus?.[channelValue as keyof typeof channelsStatus];
+        if (status === "not_connected") {
+            toast.error(`Please connect ${channelValue} first`);
+            return;
+        }
+        setActiveChannel(channelValue);
+        handleUpdatePreferences({ activeChannel: channelValue });
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle className="text-black">Notifications Preferences</DialogTitle>
+                    <DialogDescription className="text-slate-500">
+                        Control how often notifications are sent and where they are delivered.
+                    </DialogDescription>
+                </DialogHeader>
+
+                {isLoading ? (
+                    <div className="flex items-center justify-center py-8">
+                        <Loader2 className="w-6 h-6 animate-spin text-blue-primary" />
+                    </div>
+                ) : (
+                    <div className="flex flex-col gap-4 py-2">
+                        <div className="flex flex-col gap-3">
+                            <Label className="text-base font-semibold text-black">Update Frequency</Label>
+                            <Select value={frequency} onValueChange={handleFrequencyChange}>
+                                <SelectTrigger className="w-full border-slate-200 cursor-pointer">
+                                    <SelectValue placeholder="Select frequency" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {NOTIFICATION_FREQUENCIES.map((freq) => (
+                                        <SelectItem key={freq.value} value={freq.value}>{freq.label}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <p className="text-xs text-slate-500">Applies to the active delivery channel.</p>
+                        </div>
+
+                        <div className="h-[1px] bg-slate-100" />
+
+                        <div className="flex flex-col gap-4">
+                            <Label className="text-base font-semibold text-black">Delivery Channels</Label>
+
+                            {NOTIFICATION_CHANNELS.map((channel) => {
+                                const status = channelsStatus?.[channel.value as keyof typeof channelsStatus] || "not_connected";
+
+                                return (
+                                    <DeliveryChannels 
+                                        key={channel.value} 
+                                        channel={channel} 
+                                        status={status}
+                                        onConnect={() => handleConnect(channel.value)}
+                                        onDisconnect={() => handleDisconnect(channel.value)}
+                                        onSetActive={() => handleSetActive(channel.value)}
+                                    />
+                                );
+                            })}
+                        </div>
+
+                        <div className="h-[1px] bg-slate-100" />
+
+                        <div className="flex items-center justify-between space-x-4">
+                            <div className="flex flex-col space-y-1">
+                                <Label htmlFor="email-notifs" className="text-base font-semibold text-black">Email</Label>
+                                <span className="text-xs text-slate-500">
+                                    Receive weekly digest and important emails
+                                </span>
+                            </div>
+                            <Switch 
+                                id="email-notifs" 
+                                className="cursor-pointer" 
+                                checked={emailEnabled} 
+                                onCheckedChange={handleEmailToggle} 
+                            />
+                        </div>
+                    </div>
+                )}
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+
+
+function DeliveryChannels({ 
+    channel, 
+    status,
+    onConnect,
+    onDisconnect,
+    onSetActive
+}: { 
+    channel: typeof NOTIFICATION_CHANNELS[number], 
+    status: "active" | "connected" | "not_connected",
+    onConnect: () => void,
+    onDisconnect: () => void,
+    onSetActive: () => void
+}) {
+    const isConnected = status !== "not_connected";
+    const isActive = status === "active";
+
+    return (
+        <div className="flex items-center justify-between group">
+            <div className="flex items-center gap-3">
+                <div className="relative">
+                    <Image 
+                        src={channel.icon} 
+                        alt={channel.label} 
+                        width={32} 
+                        height={32} 
+                        className={cn(
+                            "w-8 h-8 object-cover rounded-full transition-opacity",
+                            !isConnected && "opacity-50 grayscale"
+                        )} 
+                    />
+                    {isActive && (
+                        <div className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 border-2 border-white rounded-full" />
+                    )}
+                </div>
+                <div className="flex flex-col">
+                    <span className={cn("font-medium", isConnected ? "text-black" : "text-slate-400")}>
+                        {channel.label}
+                    </span>
+                </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+                {status === "not_connected" ? (
+                    <Button
+                        variant="default"
+                        size="sm"
+                        onClick={onConnect}
+                        className="bg-blue-primary hover:bg-blue-primary/90 cursor-pointer h-8 text-xs px-4"
+                    >
+                        Connect
+                    </Button>
+                ) : (
+                    <>
+                        {status === "connected" ? (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={onSetActive}
+                                className="border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer h-8 text-xs px-3"
+                            >
+                                Set Active
+                            </Button>
+                        ) : (
+                            <div className="bg-green-50 text-green-700 text-xs px-3 py-1 rounded-md font-medium border border-green-100 h-8 flex items-center">
+                                Active
+                            </div>
+                        )}
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={onDisconnect}
+                            className="text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer h-8 px-2"
+                            title="Disconnect"
+                        >
+                            <span className="text-xs">Disconnect</span>
+                        </Button>
+                    </>
+                )}
+            </div>
+        </div>
+    );
+}
