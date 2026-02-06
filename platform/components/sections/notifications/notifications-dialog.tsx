@@ -86,7 +86,7 @@ export default function NotificationsDialog({
                                 await updatePreferences({
                                     notification_frequency: preferences?.notification_frequency || "realtime",
                                     opportunity_delivery_channel: {
-                                        ...preferences?.opportunity_delivery_channel,
+                                        ...(preferences?.opportunity_delivery_channel || {}),
                                         telegram_username: authData.username,
                                         telegram_chat_id: authData.id,
                                         is_telegram: true,
@@ -120,7 +120,7 @@ export default function NotificationsDialog({
             await updatePreferences({
                 notification_frequency: (updates.frequency || frequency) as NotificationFrequency,
                 opportunity_delivery_channel: {
-                    ...preferences.opportunity_delivery_channel,
+                    ...(preferences.opportunity_delivery_channel || {}),
                     is_email: updates.emailEnabled !== undefined ? updates.emailEnabled : emailEnabled,
                     preferred_channel: newActive as "telegram" | "whatsapp" | null,
                     is_telegram: newActive === "telegram",
@@ -151,10 +151,39 @@ export default function NotificationsDialog({
         }
     };
 
-    const handleDisconnect = (channelValue: string) => {
-        const newActiveChannel = activeChannel === channelValue ? null : activeChannel;
-        setActiveChannel(newActiveChannel);
-        handleUpdatePreferences({ activeChannel: newActiveChannel });
+    const handleDisconnect = async (channelValue: string) => {
+        if (channelValue === "telegram") {
+            try {
+                // Unlink from Better Auth
+                const result = await authClient.unlinkTelegram();
+                if (result.error) {
+                    toast.error(result.error.message || "Failed to unlink Telegram");
+                    return;
+                }
+
+                // Clear from user profile in API
+                await updatePreferences({
+                    notification_frequency: preferences?.notification_frequency || "realtime",
+                    opportunity_delivery_channel: {
+                        ...(preferences?.opportunity_delivery_channel || {}),
+                        telegram_username: null,
+                        telegram_chat_id: null,
+                        is_telegram: false,
+                        preferred_channel: activeChannel === "telegram" ? null : (activeChannel as any)
+                    }
+                });
+                
+                setActiveChannel(activeChannel === "telegram" ? null : activeChannel);
+                toast.success("Telegram disconnected");
+            } catch (error) {
+                console.error("Telegram disconnect error:", error);
+                toast.error("Failed to disconnect Telegram");
+            }
+        } else {
+            const newActiveChannel = activeChannel === channelValue ? null : activeChannel;
+            setActiveChannel(newActiveChannel);
+            handleUpdatePreferences({ activeChannel: newActiveChannel });
+        }
     };
 
     const handleSetActive = (channelValue: string) => {

@@ -177,6 +177,7 @@ export default function OnboardingForm({
           is_whatsapp: data.deliveryChannel === "whatsapp",
           whatsapp_phone_number: null,
           whatsapp_verified: false,
+          is_email: true,
         },
         invited_by_user_id: invited_by_user_id || undefined,
       });

@@ -77,14 +77,14 @@ export default function ProfileDropdownMenu() {
             <span className="text-sm">Notifications Preferences</span>
           </DropdownMenuItem>
 
-          <DropdownMenuItem
+          {/* <DropdownMenuItem
             className="cursor-pointer gap-3 py-3 focus:bg-slate-50"
             onSelect={() => router.push('/account')}
           >
             <User className="w-4 h-4 text-muted-foreground" />
             <span className="text-sm w-full">Account</span>
             <ChevronRight className="w-3 h-3 text-slate-400" />
-          </DropdownMenuItem>
+          </DropdownMenuItem> */}
 
           <DropdownMenuSeparator className="bg-slate-100" />
 

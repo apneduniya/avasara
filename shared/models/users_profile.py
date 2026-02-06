@@ -36,7 +36,7 @@ class UserProfileOrm(BaseOrm):
     # Additional information per role (store as JSON blob)
     additional_information = Column(JSON, nullable=True)
 
-    # Delivery channel (store as JSON: { telegram_username, is_mail })
+    # Delivery channel (store as JSON: { telegram_username, is_email })
     opportunity_delivery_channel = Column(JSON, nullable=True)
 
     # Invitation tracking: if user was invited by someone, store the inviter's user_id

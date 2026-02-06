@@ -84,15 +84,21 @@ export function useAuth() {
         linkedin_url: profileData?.linkedin_url ?? "",
         twitter_url: profileData?.twitter_url ?? "",
         portfolio_link: profileData?.portfolio_link ?? "",
-        additional_information: profileData?.additional_information ?? "",
+        additional_information: profileData?.additional_information ?? null,
         opportunity_delivery_channel:
           profileData?.opportunity_delivery_channel ?? {
             is_telegram: false,
-            is_mail: false,
+            is_whatsapp: false,
+            whatsapp_verified: false,
+            is_email: true,
           },
-        preferred_currency: profileData?.preferred_currency ?? "usd",
+        preferred_currency: profileData?.preferred_currency ?? "USD",
         status: profileData?.status ?? "active",
         onboarding_status: profileData?.onboarding_status ?? false,
+        onboarding_completed: profileData?.onboarding_completed ?? false,
+        technical_skills: profileData?.technical_skills ?? [],
+        notifications_paused: profileData?.notifications_paused ?? false,
+        notification_frequency: profileData?.notification_frequency ?? "realtime",
       }
     : null;
 
