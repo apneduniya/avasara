@@ -265,7 +265,7 @@ export default function NotificationsDialog({
                             </div>
                             <Switch
                                 id="email-notifs"
-                                className="cursor-pointer"
+                                className="cursor-pointer data-[state=checked]:bg-blue-primary"
                                 checked={emailEnabled}
                                 onCheckedChange={handleEmailToggle}
                             />
