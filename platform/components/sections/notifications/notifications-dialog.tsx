@@ -13,6 +13,7 @@ import { useNotificationPreferences } from "@/hooks/use-notifications";
 import { NotificationFrequency } from "@/types/notifications";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
+import { authClient } from "@/lib/auth-client";
 
 
 const NOTIFICATION_FREQUENCIES = [
@@ -53,6 +54,7 @@ export default function NotificationsDialog({
     const [frequency, setFrequency] = useState<string>("realtime");
     const [emailEnabled, setEmailEnabled] = useState(true);
     const [activeChannel, setActiveChannel] = useState<string | null>(null);
+    const [isTelegramConnecting, setIsTelegramConnecting] = useState(false);
 
     // Sync local state when preferences load
     useEffect(() => {
@@ -62,6 +64,48 @@ export default function NotificationsDialog({
             setActiveChannel(preferences.opportunity_delivery_channel?.preferred_channel || null);
         }
     }, [preferences]);
+
+    useEffect(() => {
+        if (isTelegramConnecting && open) {
+            // Give a small timeout to ensure the container is mounted
+            const timer = setTimeout(() => {
+                authClient.initTelegramWidget(
+                    "telegram-login-container",
+                    {
+                        size: "medium",
+                        showUserPhoto: false,
+                        cornerRadius: 8,
+                    },
+                    async (authData) => {
+                        try {
+                            const result = await authClient.linkTelegram(authData as any);
+                            if (result.error) {
+                                toast.error(result.error.message || "Failed to link Telegram");
+                            } else {
+                                // Sync with user_profile in our API
+                                await updatePreferences({
+                                    notification_frequency: preferences?.notification_frequency || "realtime",
+                                    opportunity_delivery_channel: {
+                                        ...preferences?.opportunity_delivery_channel,
+                                        telegram_username: authData.username,
+                                        telegram_chat_id: authData.id,
+                                        is_telegram: true,
+                                        preferred_channel: "telegram"
+                                    }
+                                });
+                                toast.success("Telegram connected successfully");
+                                setIsTelegramConnecting(false);
+                            }
+                        } catch (err) {
+                            console.error("Telegram connection error:", err);
+                            toast.error("An error occurred during Telegram connection");
+                        }
+                    }
+                );
+            }, 100);
+            return () => clearTimeout(timer);
+        }
+    }, [isTelegramConnecting, open, preferences, updatePreferences]);
 
     const handleUpdatePreferences = async (updates: {
         frequency?: string;
@@ -101,23 +145,7 @@ export default function NotificationsDialog({
 
     const handleConnect = async (channelValue: (typeof NOTIFICATION_CHANNELS)[number]["value"]) => {
         if (channelValue === "telegram") {
-            if (!preferences?.opportunity_delivery_channel?.telegram_username) {
-                toast.error("Please set your Telegram username in your profile settings first.", {
-                    action: {
-                        label: "Go to Profile",
-                        onClick: () => window.location.href = "/account"
-                    },
-                });
-                return;
-            }
-
-            try {
-                const botLink = await getTelegramBotLink();
-                window.open(botLink, "_blank");
-                toast.info("Opening Telegram bot. Please start it to connect.");
-            } catch (error) {
-                toast.error("Failed to get bot link");
-            }
+            setIsTelegramConnecting(true);
         } else if (channelValue === "whatsapp") {
             toast.info("WhatsApp connection coming soon!");
         }
@@ -191,6 +219,7 @@ export default function NotificationsDialog({
                                         onConnect={() => handleConnect(channel.value)}
                                         onDisconnect={() => handleDisconnect(channel.value)}
                                         onSetActive={() => handleSetActive(channel.value)}
+                                        isConnecting={channel.value === "telegram" && isTelegramConnecting}
                                     />
                                 );
                             })}
@@ -226,19 +255,21 @@ function DeliveryChannels({
     status,
     onConnect,
     onDisconnect,
-    onSetActive
+    onSetActive,
+    isConnecting
 }: {
     channel: typeof NOTIFICATION_CHANNELS[number],
     status: "active" | "connected" | "not_connected",
     onConnect: () => void,
     onDisconnect: () => void,
-    onSetActive: () => void
+    onSetActive: () => void,
+    isConnecting?: boolean
 }) {
     const isConnected = status !== "not_connected";
     const isActive = status === "active";
 
     return (
-        <div className="flex items-center justify-between group">
+        <div className="flex items-center justify-between group min-h-[40px]">
             <div className="flex items-center gap-3">
                 <div className="relative">
                     <Image
@@ -263,7 +294,9 @@ function DeliveryChannels({
             </div>
 
             <div className="flex items-center gap-2">
-                {status === "not_connected" ? (
+                {isConnecting ? (
+                    <div id="telegram-login-container" className="h-8"></div>
+                ) : status === "not_connected" ? (
                     <Button
                         variant="default"
                         size="sm"

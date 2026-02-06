@@ -80,4 +80,4 @@ export const AVAILABLE_DELIVERY_CHANNELS = [
 
 export const MIN_THRESHOLD_FOR_ABBREVIATION = 1000000; // 1 million
 
-export const TELEGRAM_BOT_USERNAME = "avasara_bot";
+export const TELEGRAM_BOT_USERNAME = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME;
