@@ -18,14 +18,7 @@ class OpportunityRepository:
     """Repository for opportunity database operations."""
     
     async def get_by_id(self, opportunity_id: int) -> Optional[OpportunitySchema]:
-        """Get an opportunity by ID.
-        
-        Args:
-            opportunity_id: ID of the opportunity
-            
-        Returns:
-            OpportunitySchema if found, None otherwise
-        """
+        """Get an opportunity by ID."""
         async with get_db_session() as session:
             stmt = select(OpportunityOrm).where(OpportunityOrm.id == opportunity_id)
             result = await session.execute(stmt)

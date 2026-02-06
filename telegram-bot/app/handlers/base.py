@@ -68,25 +68,24 @@ async def send_welcome(message: types.Message):
     if username and user_service.check_user_connected(username):
         # User is already connected
         return [
-            f"Hello {username}! 👋",
-            "You're already connected to Avasara Bot!",
+            f"Hey {username}! 👋 We're already connected.",
             "",
-            "You'll receive notifications about opportunities matching your skills.",
+            "I'm scouting for you in the background. I'll ping you as soon as I find something that matches your profile.",
             "",
-            f"Manage your settings at {config.FRONTEND_URL}"
+            f"Want to update what I'm looking for? Head over to {config.FRONTEND_URL}/dashboard"
         ]
     
     # User is not connected - show setup instructions
     return [
-        f"Hello {username}! 👋",
-        "I'm the Avasara Bot - I send you personalized opportunity notifications.",
+        f"Hey {username}! 👋 I'm Avasara.",
+        "I'm your personal scout, dedicated to finding the best opportunities for you while you focus on building.",
         "",
-        f"To get started:",
+        "To get me working for you:",
         f"1. Register at {config.FRONTEND_URL}",
         f"2. Add your Telegram username in settings",
         f"3. Click 'Open Telegram Bot' to connect",
         "",
-        "Then you'll receive notifications about opportunities matching your skills!"
+        "Once connected, I'll start scouting 24/7 for matches that fit your profile."
     ]
 
 
@@ -97,15 +96,15 @@ async def send_welcome(message: types.Message):
 async def help_command(message: types.Message):
     """Show available commands and bot information."""
     return [
-        "🤖 Avasara Bot Help",
+        "Avasara at your service 🫡",
         "",
-        "I send you personalized opportunity notifications based on your skills.",
+        "I'm dedicated to finding you the best opportunities, bounties, and grants while you focus on what matters.",
         "",
         "Available commands:",
         "/start - Connect your account",
         "/help - Show this help message",
         "",
-        f"Get started at: {config.FRONTEND_URL}"
+        f"Manage your profile at: {config.FRONTEND_URL}"
     ]
 
 

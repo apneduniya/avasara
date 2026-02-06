@@ -25,6 +25,7 @@ class UserProfileOrm(BaseOrm):
     # Skills
     # Store as comma-separated values for simplicity (aligns with OpportunityOrm.key_skills pattern)
     key_skills = Column(Text, nullable=False)
+    technical_skills = Column(Text, nullable=True)
     language = Column(String, nullable=True)
 
     # Links
@@ -35,7 +36,7 @@ class UserProfileOrm(BaseOrm):
     # Additional information per role (store as JSON blob)
     additional_information = Column(JSON, nullable=True)
 
-    # Delivery channel (store as JSON: { telegram_username, is_mail })
+    # Delivery channel (store as JSON: { telegram_username, is_email })
     opportunity_delivery_channel = Column(JSON, nullable=True)
 
     # Invitation tracking: if user was invited by someone, store the inviter's user_id

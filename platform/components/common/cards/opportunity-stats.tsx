@@ -11,16 +11,17 @@ import { getCurrencyFromCountry } from "@/utils/country-to-currency";
 
 
 export default function OpportunityStatsCard() {
-  const { user } = useAuth();
-  
+  const { user, isLoading: isAuthLoading } = useAuth();
+
+  // Always call hooks in the same order, regardless of loading state
   // 1. Determine if we need IP detection
   const hasUserCurrency = !!(user?.preferred_currency || user?.country);
-  
-  // 2. IP detection (only if user currency is missing)
-  const { country: detectedCountry, isLoading: isIPLoading } = useCountryFromIP({ 
-    enabled: !hasUserCurrency 
+
+  // 2. IP detection (only if user currency is missing and auth is loaded)
+  const { country: detectedCountry, isLoading: isIPLoading } = useCountryFromIP({
+    enabled: !isAuthLoading && !hasUserCurrency
   });
-  
+
   // 3. Resolve currency once we have enough info
   const currency = useMemo(() => {
     if (user?.preferred_currency) return user.preferred_currency;
@@ -31,12 +32,15 @@ export default function OpportunityStatsCard() {
     return "usd";
   }, [user?.preferred_currency, user?.country, detectedCountry, hasUserCurrency, isIPLoading]);
 
-  // 4. Fetch stats (only once currency is resolved)
-  const { stats } = useOpportunityStats(currency || "usd", { 
-    enabled: !!currency 
+  // 4. Fetch stats (only once currency is resolved and auth is loaded)
+  const { stats } = useOpportunityStats(currency || "usd", {
+    enabled: !isAuthLoading && !!currency
   });
 
-  if (!stats) return <Skeleton className="w-full h-24 rounded-4xl" />;
+  // Show loading state if auth is still loading or stats haven't loaded yet
+  if (isAuthLoading || !stats) {
+    return <Skeleton className="w-full h-24 rounded-4xl" />;
+  }
 
   const { symbol, amount } = stats.total_opportunity_value;
   const { opportunity_listed } = stats;

@@ -61,19 +61,18 @@ export const AVAILABLE_KEY_SKILLS = [
 
 export const AVAILABLE_DELIVERY_CHANNELS = [
   {
+    name: platformLogoData.whatsapp.name.charAt(0).toUpperCase() +
+      platformLogoData.whatsapp.name.slice(1).toLowerCase(),
+    description: platformLogoData.whatsapp.description,
+    icon: platformLogoData.whatsapp.logo,
+    recommended: true,
+  },
+  {
     name:
       platformLogoData.telegram.name.charAt(0).toUpperCase() +
       platformLogoData.telegram.name.slice(1).toLowerCase(),
     description: platformLogoData.telegram.description,
     icon: platformLogoData.telegram.logo,
-    recommended: true,
-  },
-  {
-    name:
-      platformLogoData.email.name.charAt(0).toUpperCase() +
-      platformLogoData.email.name.slice(1).toLowerCase(),
-    description: platformLogoData.email.description,
-    icon: platformLogoData.email.logo,
     recommended: false,
   },
 ];
@@ -81,4 +80,4 @@ export const AVAILABLE_DELIVERY_CHANNELS = [
 
 export const MIN_THRESHOLD_FOR_ABBREVIATION = 1000000; // 1 million
 
-export const TELEGRAM_BOT_USERNAME = "avasara_bot";
+export const TELEGRAM_BOT_USERNAME = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME;

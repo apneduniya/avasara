@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { Pool } from "pg";
+import { telegram } from "better-auth-telegram";
 
 const config = {
   user: "doadmin",
@@ -21,6 +22,12 @@ export const auth = betterAuth({
   trustedOrigins: [
     process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
     "https://www.useavasara.com"
+  ],
+  plugins: [
+    telegram({
+      botToken: process.env.TELEGRAM_BOT_TOKEN as string,
+      botUsername: process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME as string,
+    }),
   ],
   socialProviders: {
     google: {

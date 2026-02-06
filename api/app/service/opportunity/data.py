@@ -251,3 +251,52 @@ class OpportunityService:
         except Exception as e:
             logger.error(f"Error populating user interactions: {e}")
             return opportunities
+    async def get_liked_opportunities(
+        self,
+        user_id: str,
+        pageable: PageRequestSchema,
+        expired: bool | None = None,
+        preferred_currency: str | None = None,
+        session: AsyncSession | None = None
+    ) -> PageResponseSchema[OpportunitySchema]:
+        """Get paginated list of opportunities liked by the user."""
+        logger.debug(f"Getting liked opportunities for user {user_id} - page: {pageable.page}, size: {pageable.size}")
+        
+        try:
+            # Get effective currency
+            effective_currency = await self._get_effective_currency(
+                user_id, preferred_currency, session
+            )
+            
+            # Fetch from repository
+            opportunities, total_count = await self.opportunity_repository.get_liked_opportunities(
+                user_id=user_id,
+                pageable=pageable,
+                expired=expired,
+                session=session
+            )
+            
+            # Convert to schemas
+            opportunities_schema_list = [self._orm_to_schema(opp) for opp in opportunities]
+            
+            # Convert currency
+            opportunities_schema_list = await self._convert_and_format_opportunities(
+                opportunities_schema_list, effective_currency
+            )
+            
+            # Populate interaction status (they are all 'liked', but this ensures the schema is full)
+            await self._populate_user_interactions(opportunities_schema_list, user_id, session)
+            
+            # Calculate pagination
+            page_size = pageable.size or 25
+            total_pages = math.ceil(total_count / page_size) if total_count > 0 else 0
+            
+            return PageResponseSchema[OpportunitySchema](
+                data=opportunities_schema_list,
+                total_count=total_count,
+                page_size=page_size,
+                total_pages=total_pages
+            )
+        except Exception as e:
+            logger.error(f"Error getting liked opportunities for user {user_id}: {e}", exc_info=True)
+            raise

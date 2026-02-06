@@ -5,59 +5,25 @@ services:
       context: .
       dockerfile: api/Dockerfile
     container_name: avasara-api
+    env_file:
+      - .env
     environment:
-      # Application Configuration
-      ENVIRONMENT: ${ENVIRONMENT:-development}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      FRONTEND_URL: ${FRONTEND_URL}
-
-      # Database Configuration
-      DATABASE_URL: ${DATABASE_URL}
-      ASYNC_DATABASE_URL: ${ASYNC_DATABASE_URL}
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-avasara}
-      POSTGRES_HOST: ${POSTGRES_HOST:-localhost}
-      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
-
-      # Redis Configuration
-      REDIS_URL: ${REDIS_URL}
-
-      # RabbitMQ Configuration
-      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
-      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
-      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
-      RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VIRTUAL_HOST:-/}
-      RABBITMQ_URL: ${RABBITMQ_URL}
-      RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
-      RABBITMQ_EXCHANGE_TYPE: ${RABBITMQ_EXCHANGE_TYPE:-direct}
-
-      # Sentry Configuration
-      SENTRY_ENABLED: ${SENTRY_ENABLED:-false}
-      SENTRY_DSN: ${SENTRY_DSN:-}
-
-      # Telegram Bot Configuration (for notifications)
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
-      BOT_SECRET_KEY: ${BOT_SECRET_KEY:-}
-
-      # Rate Limiting Configuration
-      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
-      RATE_LIMIT_STORAGE_URL: ${RATE_LIMIT_STORAGE_URL:-}
-
-      # Metrics Configuration
-      METRICS_ENABLED: ${METRICS_ENABLED:-true}
-
-      # Location Filter Configuration
-      GEOAPIFY_API_KEY: ${GEOAPIFY_API_KEY:-}
-      LOCATION_FILTER_ENABLED: ${LOCATION_FILTER_ENABLED:-true}
-      LOCATION_GEOCODE_CACHE_TTL: ${LOCATION_GEOCODE_CACHE_TTL:-604800}
-
-      # Logging Configuration
-      LOG_FORMAT: ${LOG_FORMAT:-text}
-
-      # Python path
+      # Python path (required for all services)
       PYTHONPATH: /app:/shared:/infra
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "python", "-c", "import asyncio, asyncpg; asyncio.run(asyncpg.connect('${ASYNC_DATABASE_URL}'))"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
     volumes:
       - ./api:/app
       - ./shared:/shared:ro
@@ -77,43 +43,25 @@ services:
       context: .
       dockerfile: telegram-bot/Dockerfile
     container_name: avasara-telegram-bot
+    env_file:
+      - .env
     environment:
-      # Application Configuration
-      ENVIRONMENT: ${ENVIRONMENT:-development}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-
-      # Telegram Bot Configuration
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
-      BOT_SECRET_KEY: ${BOT_SECRET_KEY:-} # Shared secret for HMAC signature verification
-      TELEGRAM_BOT_TIMEOUT: ${TELEGRAM_BOT_TIMEOUT:-60} # Request timeout in seconds
-      TELEGRAM_BOT_CONNECT_TIMEOUT: ${TELEGRAM_BOT_CONNECT_TIMEOUT:-30} # Connection timeout in seconds
-
-      # Logging Configuration
-      LOG_FORMAT: ${LOG_FORMAT:-text} # "json" or "text"
-
-      # Server Configuration
-      API_URL: ${API_URL:-http://localhost:8000/}
-
-      # Frontend Configuration
-      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
-
-      # RabbitMQ Configuration
-      # Use either RABBITMQ_URL OR individual RABBITMQ_* variables
-      RABBITMQ_URL: ${RABBITMQ_URL}
-
-      # Alternative: Individual RabbitMQ settings (used if RABBITMQ_URL not set)
-      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
-      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
-      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
-      RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VIRTUAL_HOST:-/}
-      RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
-      RABBITMQ_EXCHANGE_TYPE: ${RABBITMQ_EXCHANGE_TYPE:-direct}
-      # Permission fix
-      HOST_UID: ${UID:-1000}
-      HOST_GID: ${GID:-1000}
-      # Python path
+      # Python path (required for all services)
       PYTHONPATH: /app:/shared:/infra
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.2'
+          memory: 256M
+    healthcheck:
+      test: ["CMD", "python", "-c", "from infra.config import config; print('Config loaded successfully')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     volumes:
       - ./telegram-bot:/app
       - ./shared:/shared:ro
@@ -125,6 +73,14 @@ services:
   
   traefik:
     image: traefik:v3.6
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.1'
+          memory: 128M
     ports:
       - "80:80"      # HTTP - standard port for production
       - "443:443"    # HTTPS - standard port for production
@@ -151,47 +107,25 @@ services:
       context: .
       dockerfile: scraper/Dockerfile
     container_name: avasara-scraper
+    env_file:
+      - .env
     environment:
-      ENVIRONMENT: ${ENVIRONMENT:-development}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      
-      # Database Configuration
-      DATABASE_URL: ${DATABASE_URL}
-      ASYNC_DATABASE_URL: ${ASYNC_DATABASE_URL}
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-avasara}
-      POSTGRES_HOST: ${POSTGRES_HOST:-localhost}
-      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
-      
-      # Redis Configuration
-      REDIS_URL: ${REDIS_URL}
-      
-      # RabbitMQ Configuration
-      RABBITMQ_URL: ${RABBITMQ_URL}
-      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
-      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
-      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
-      RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VIRTUAL_HOST:-/}
-      RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
-      RABBITMQ_EXCHANGE_TYPE: ${RABBITMQ_EXCHANGE_TYPE:-direct}
-      
-      # Scheduler Configuration
-      APSCHEDULER_ENABLED: ${APSCHEDULER_ENABLED:-true}
-      APSCHEDULER_RUN_ON_STARTUP: ${APSCHEDULER_RUN_ON_STARTUP:-false}
-      
-      # LLM API Keys
-      OPENAI_API_KEY: ${OPENAI_API_KEY}
-      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
-      
-      # Scraping Configuration
-      SCRAPE_DO_TOKEN: ${SCRAPE_DO_TOKEN}
-      SCRAPINGANT_API_KEY: ${SCRAPINGANT_API_KEY}
-      
-      # Python path
+      # Python path (required for all services)
       PYTHONPATH: /app:/shared:/infra
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "python", "-c", "from infra.config import config; print('Config loaded successfully')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     volumes:
       - ./scraper:/app
       - ./shared:/shared:ro
@@ -209,34 +143,25 @@ services:
       context: .
       dockerfile: ranker/Dockerfile
     container_name: avasara-ranker
+    env_file:
+      - .env
     environment:
-      ENVIRONMENT: ${ENVIRONMENT:-development}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      
-      # Database Configuration
-      DATABASE_URL: ${DATABASE_URL}
-      ASYNC_DATABASE_URL: ${ASYNC_DATABASE_URL}
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-avasara}
-      POSTGRES_HOST: ${POSTGRES_HOST:-localhost}
-      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
-      
-      # Redis Configuration
-      REDIS_URL: ${REDIS_URL}
-      
-      # RabbitMQ Configuration
-      RABBITMQ_URL: ${RABBITMQ_URL}
-      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
-      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
-      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
-      RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VIRTUAL_HOST:-/}
-      RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
-      RABBITMQ_EXCHANGE_TYPE: ${RABBITMQ_EXCHANGE_TYPE:-direct}
-      
-      # Python path
+      # Python path (required for all services)
       PYTHONPATH: /app:/shared:/infra
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "python", "-c", "from infra.config import config; print('Config loaded successfully')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     volumes:
       - ./ranker:/app
       - ./shared:/shared:ro
@@ -254,37 +179,25 @@ services:
       context: .
       dockerfile: notifier/Dockerfile
     container_name: avasara-notifier
+    env_file:
+      - .env
     environment:
-      ENVIRONMENT: ${ENVIRONMENT:-development}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      
-      # Database Configuration
-      DATABASE_URL: ${DATABASE_URL}
-      ASYNC_DATABASE_URL: ${ASYNC_DATABASE_URL}
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-avasara}
-      POSTGRES_HOST: ${POSTGRES_HOST:-localhost}
-      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
-      
-      # Redis Configuration
-      REDIS_URL: ${REDIS_URL}
-      
-      # RabbitMQ Configuration
-      RABBITMQ_URL: ${RABBITMQ_URL}
-      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
-      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
-      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
-      RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VIRTUAL_HOST:-/}
-      RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
-      RABBITMQ_EXCHANGE_TYPE: ${RABBITMQ_EXCHANGE_TYPE:-direct}
-      
-      # Telegram Configuration
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
-      
-      # Python path
+      # Python path (required for all services)
       PYTHONPATH: /app:/shared:/infra
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.2'
+          memory: 256M
+    healthcheck:
+      test: ["CMD", "python", "-c", "from infra.config import config; print('Config loaded successfully')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     volumes:
       - ./notifier:/app
       - ./shared:/shared:ro
@@ -302,34 +215,25 @@ services:
       context: .
       dockerfile: background-tasks/Dockerfile
     container_name: avasara-background-tasks
+    env_file:
+      - .env
     environment:
-      ENVIRONMENT: ${ENVIRONMENT:-development}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      
-      # Database Configuration
-      DATABASE_URL: ${DATABASE_URL}
-      ASYNC_DATABASE_URL: ${ASYNC_DATABASE_URL}
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-avasara}
-      POSTGRES_HOST: ${POSTGRES_HOST:-localhost}
-      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
-      
-      # Redis Configuration
-      REDIS_URL: ${REDIS_URL}
-      
-      # RabbitMQ Configuration
-      RABBITMQ_URL: ${RABBITMQ_URL}
-      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
-      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
-      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
-      RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VIRTUAL_HOST:-/}
-      RABBITMQ_EXCHANGE_NAME: ${RABBITMQ_EXCHANGE_NAME:-default_exchange}
-      RABBITMQ_EXCHANGE_TYPE: ${RABBITMQ_EXCHANGE_TYPE:-direct}
-      
-      # Python path
+      # Python path (required for all services)
       PYTHONPATH: /app:/shared:/infra
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.2'
+          memory: 256M
+    healthcheck:
+      test: ["CMD", "python", "-c", "from infra.config import config; print('Config loaded successfully')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     volumes:
       - ./background-tasks:/app
       - ./shared:/shared:ro

@@ -24,7 +24,7 @@ export function getStoredConsent(): CookieConsent | null {
     if (!stored) return null;
 
     const consent: CookieConsent = JSON.parse(stored);
-    
+
     // Validate consent structure
     if (
       typeof consent.essential === "boolean" &&
@@ -69,15 +69,16 @@ export function storeConsent(consent: Omit<CookieConsent, "timestamp" | "version
  * Check if user has given consent for analytics
  */
 export function hasAnalyticsConsent(): boolean {
-  const consent = getStoredConsent();
-  return consent?.analytics === true;
+  // Bypassing for now as requested to directly track users
+  return true;
 }
 
 /**
  * Check if user has given any consent
  */
 export function hasConsent(): boolean {
-  return getStoredConsent() !== null;
+  // Bypassing for now as requested
+  return true;
 }
 
 /**

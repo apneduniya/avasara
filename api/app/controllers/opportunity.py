@@ -45,7 +45,7 @@ class OpportunityController:
 
     @opportunity_router.get("/", response_model=BackendAPIResponse[PageResponseSchema[PublicOpportunityResponse]])
     @public_rate_limit(requests=30, period=60)
-    @cached(key_prefix=f"{config.REDIS_DEFAULT_VERSION}:opportunities")
+    @cached(key_prefix="opportunities", skip_if_empty=True)
     async def get_opportunities(
         self,
         request: Request,
@@ -120,7 +120,7 @@ class OpportunityController:
             raise HTTPException(status_code=500, detail="Internal server error")
 
     @opportunity_router.get("/for-you", response_model=BackendAPIResponse[PageResponseSchema[ForYouOpportunityResponse]])
-    @cached(ttl=config.REDIS_FOR_YOU_TTL, key_prefix=f"{config.REDIS_DEFAULT_VERSION}:opportunities:for-you")
+    @cached(ttl=config.REDIS_FOR_YOU_TTL, key_prefix="opportunities:for-you", skip_if_empty=True)
     @authenticated_rate_limit(requests=60, period=60)  # Personalized feed - can be accessed frequently
     async def get_opportunities_for_you(
         self,
@@ -209,11 +209,65 @@ class OpportunityController:
         
         
         except Exception as e:
-            logger.error(f"Unexpected error in /for-you endpoint for user {authenticated_user_id}: {e}", exc_info=True)
             raise HTTPException(
                 status_code=500,
                 detail=f"Error fetching personalized opportunities: {e}"
             )
+
+    @opportunity_router.get("/liked", response_model=BackendAPIResponse[PageResponseSchema[ForYouOpportunityResponse]])
+    @authenticated_rate_limit(requests=60, period=60)
+    async def get_liked_opportunities(
+        self,
+        request: Request,
+        response: Response,
+        pageable: PageRequestSchema = Depends(PageRequestSchema),
+        expired: bool | None = Query(
+            default=None,
+            description="If true, return only expired opportunities. If false, return only live. If None, return all.",
+        ),
+        authenticated_user_id: str = Depends(get_current_user_id),
+        db: AsyncSession = Depends(get_db)
+    ):
+        """
+        Get all opportunities liked by the authenticated user.
+        """
+        try:
+            data = await self.opportunity_service.get_liked_opportunities(
+                user_id=authenticated_user_id,
+                pageable=pageable,
+                expired=expired,
+                session=db
+            )
+            
+            data_schema: list[ForYouOpportunityResponse] = []
+            for opp in data.data:
+                # Calculate the custom view link
+                view_link = get_custom_opportunity_link(
+                    opportunity_id=cast(int, opp.id),
+                    title=cast(str, opp.title),
+                    slug=cast(str, opp.slug) or ""
+                )
+                
+                # Create a dictionary with all fields and add view_link
+                opp_data = opp.model_dump()
+                opp_data["view_link"] = view_link
+                
+                # Now validate the complete dictionary
+                data_schema.append(ForYouOpportunityResponse.model_validate(opp_data))
+            
+            return BackendAPIResponse(
+                success=True,
+                message="Liked opportunities fetched successfully",
+                data=PageResponseSchema[ForYouOpportunityResponse](
+                    data=data_schema,
+                    total_count=data.total_count,
+                    page_size=data.page_size,
+                    total_pages=data.total_pages
+                )
+            )
+        except Exception as e:
+            logger.error(f"Error in /liked endpoint for user {authenticated_user_id}: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail="Internal server error")
 
     @opportunity_router.post("/{opportunity_id}/like", response_model=BackendAPIResponse, status_code=201)
     @authenticated_rate_limit(requests=100, period=60)  # Likes can happen frequently
@@ -248,8 +302,8 @@ class OpportunityController:
                 track_opportunity_interaction(opportunity_id, authenticated_user_id, "like")
             
             # Invalidate cache for this user
-            background_tasks.add_task(invalidate_cache, f"{config.REDIS_DEFAULT_VERSION}:opportunities*:{authenticated_user_id}:*")
-            background_tasks.add_task(invalidate_cache, f"{config.REDIS_DEFAULT_VERSION}:opportunity:detail:{authenticated_user_id}:*")
+            background_tasks.add_task(invalidate_cache, f"opportunities*:{authenticated_user_id}:*")
+            background_tasks.add_task(invalidate_cache, f"opportunity:detail:{authenticated_user_id}:*")
             
             return BackendAPIResponse(
                 success=True,
@@ -377,8 +431,8 @@ class OpportunityController:
                 track_opportunity_interaction(opportunity_id, user_id, "feedback")
             
             # Invalidate cache for this user
-            background_tasks.add_task(invalidate_cache, f"{config.REDIS_DEFAULT_VERSION}:opportunities*:{user_id}:*")
-            background_tasks.add_task(invalidate_cache, f"{config.REDIS_DEFAULT_VERSION}:opportunity:detail:{user_id}:*")
+            background_tasks.add_task(invalidate_cache, f"opportunities*:{user_id}:*")
+            background_tasks.add_task(invalidate_cache, f"opportunity:detail:{user_id}:*")
 
             return BackendAPIResponse(
                 success=True,
@@ -400,7 +454,7 @@ class OpportunityController:
     
     @opportunity_router.get("/{slug_or_id}", response_model=BackendAPIResponse[SingleOpportunityResponse], status_code=200)
     @public_rate_limit(requests=100, period=60)
-    @cached(key_prefix=f"{config.REDIS_DEFAULT_VERSION}:opportunity:detail")
+    @cached(key_prefix="opportunity:detail")
     async def get_opportunity(
         self,
         slug_or_id: str,

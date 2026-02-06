@@ -5,7 +5,8 @@ The system already provides some fields, but you need to intelligently process a
 
 ### PRIMARY TASKS (Required):
 1. **Extract and map key_skills** - REQUIRED: Map mentioned skills to predefined categories. You MUST include at least one skill from the available list. If no specific skills are mentioned, infer from context (e.g., events about AI → ["artificial_intelligence"], blockchain events → ["blockchain"], tech meetups → ["full_stack_development"])
-2. **Determine opportunity_type** - Classify as job/internship/freelance/hackathon/scholarship/fellowship/grant/events/other
+2. **Extract technical_skills** - REQUIRED: Extract specific granular technical skills, tools, frameworks, languages, or platforms mentioned in the opportunity (e.g., "React", "Figma", "Solidity", "Node.js", "Python", "AWS", "UI/UX"). These are more specific than key_skills. If none are found, return an empty list.
+3. **Determine opportunity_type** - Classify as job/internship/freelance/hackathon/scholarship/fellowship/grant/events/other
 3. **Parse deadline** - Convert any date format to ISO format (YYYY-MM-DDTHH:MM:SS)
 4. **Extract reward_amount** - Find monetary values and convert to float
 5. **Determine currency** - Identify currency from compensation text
@@ -30,6 +31,7 @@ The system already provides some fields, but you need to intelligently process a
             "company_logo": "str|null", # Company logo URL/image link (extract from content if available)
             "deadline": "str", # ISO format datetime or null
             "key_skills": ["str"], # REQUIRED: At least 1 skill from: {available_key_skills}
+            "technical_skills": ["str"], # REQUIRED: Specific tools/tech/platforms (e.g., React, Figma) or empty list
             "opportunity_type": "str", # job/internship/freelance/hackathon/scholarship/fellowship/grant/events/other
             "location": "str", # Must be either a city name (e.g., "Mumbai", "New York") or "remote" if online/remote. Nothing else.
             "reward_amount": "float|null", # Extracted monetary value
@@ -116,7 +118,8 @@ PROMPT = """Process the following opportunity data and fill in the missing intel
 1. **Extract company_name** from the content (the company/organization offering the opportunity, distinct from platform)
 2. **Extract company_logo** URL if available in the content
 3. **Map key_skills** to the predefined skill categories (remove extra spaces)
-4. **Determine opportunity_type** based on the content
+4. **Extract technical_skills** - specific granular tools, tech, and platforms mentioned
+5. **Determine opportunity_type** based on the content
 5. **Parse deadline** to ISO format (YYYY-MM-DDTHH:MM:SS) or null
 6. **Extract reward_amount** as float from compensation text (e.g., "750 USDC" → 750.0)
 7. **Identify currency** from compensation text (default USD)

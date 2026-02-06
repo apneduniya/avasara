@@ -8,6 +8,7 @@ Answers the three key questions:
 """
 
 import logging
+import json
 from typing import Optional, List
 
 from shared.schemas.opportunity import OpportunitySchema
@@ -18,6 +19,8 @@ from shared.utils.opportunity_link import get_custom_opportunity_link
 from shared.constants import OPPORTUNITY_TYPE_LABELS, SKILL_TAGS
 from infra.currency.converter import CurrencyConverter
 from infra.redis_client import get_redis_client
+from app.service.location_matcher import NotifierLocationMatcher
+
 
 logger = logging.getLogger(__name__)
 
@@ -95,9 +98,6 @@ def get_deadline_urgency(deadline: UTCDateTime) -> Optional[str]:
     return None  # Not urgent enough to mention
 
 
-from notifier.app.service.location_matcher import NotifierLocationMatcher
-
-
 def check_location_match(opportunity: OpportunitySchema, user: UserProfileSchema) -> bool:
     """Check if opportunity location matches user based on travel patterns."""
     return NotifierLocationMatcher.check_location_match(
@@ -155,14 +155,12 @@ async def format_enriched_opportunity(
     opportunity: OpportunitySchema,
     user: UserProfileSchema,
     matched_skills: List[str]
-) -> str:
+) -> tuple[str, dict[str, str]]:
     """
     Format an opportunity into an enriched Telegram notification.
 
-    Answers:
-    - Why this opportunity? (tags, reward range)
-    - Why now? (deadline urgency)
-    - Why for me? (matched skills, location, type)
+    Returns:
+        tuple[str, dict[str, str]]: (Formatted message, tracking parameters)
     """
     # Generate cache key based on opportunity and user data
     matched_skills_sorted = sorted(matched_skills)  # Ensure consistent ordering
@@ -172,14 +170,22 @@ async def format_enriched_opportunity(
     try:
         redis = await get_redis_client()
         if redis:
-            cached_message = await redis.get(cache_key)
-            if cached_message:
-                logger.debug(f"Cache hit for opportunity {opportunity.id}")
-                return cached_message.decode('utf-8')
+            cached_data = await redis.get(cache_key)
+            if cached_data:
+                try:
+                    data = json.loads(cached_data.decode('utf-8'))
+                    if isinstance(data, dict) and "message" in data and "tracking_params" in data:
+                        logger.debug(f"Cache hit for opportunity {opportunity.id}")
+                        return data["message"], data["tracking_params"]
+                except json.JSONDecodeError:
+                    # Fallback for old cache format
+                    logger.debug(f"Old cache format for opportunity {opportunity.id}")
+                    pass
     except Exception as e:
         logger.warning(f"Cache read error: {e}")
 
     # Cache miss - format the message
+    # ... rest of the logic ...
     # Header with opportunity type and title
     opp_type_label = get_opportunity_category_label(opportunity.opportunity_type)
     title = opportunity.title
@@ -194,93 +200,56 @@ async def format_enriched_opportunity(
     # Start building message
     message_parts = []
 
-    # Header: Type (Reward Range) — Tags
-    header = f"*{opp_type_label}"
+    # Header: Title @ Company
+    title_line = f"*{title}*"
+    if opportunity.company_name:
+        title_line += f" @ {opportunity.company_name}"
+    message_parts.append(title_line)
+
+    # Reward and Match Score line
+    highlights = []
+    highlights.append(f"🎯 {calculate_match_score(matched_skills, len(opportunity.key_skills))}% match")
     if reward_str:
-        header += f" ({reward_str})"
-    if tags_str:
-        header += f" — {tags_str}"
-    header += "*"
-    message_parts.append(header)
-    message_parts.append(f"*{title}*")
-    message_parts.append("")  # Empty line
-
-    # Match Score and Overview
-    total_skills = len(opportunity.key_skills)
-    match_score = calculate_match_score(matched_skills, total_skills)
-
-    # Add match score and skill breakdown
-    match_info = f"🎯 {match_score}% Match"
-    if total_skills > 0:
-        matched_count = len(matched_skills)
-        match_info += f" • ✅ {matched_count} of {total_skills} skills"
-    message_parts.append(match_info)
-
-    # Add contextual value highlight
+        highlights.append(f"💰 {reward_str}")
+    
     contextual_highlight = get_contextual_value_highlight(opportunity, user)
     if contextual_highlight:
-        message_parts.append(contextual_highlight)
-
+        highlights.append(contextual_highlight)
+    
+    message_parts.append(" | ".join(highlights))
     message_parts.append("")  # Empty line
 
-    # Why for me? - Matched skills with reasoning
+    # Why for me? - Scout's Note
     if matched_skills:
-        # Calculate match strength for each skill
-        total_skills = len(opportunity.key_skills)
-        skill_reasoning = []
-        for skill in matched_skills[:3]:
-            # Count how many times this skill appears in opportunity requirements
-            match_count = opportunity.key_skills.count(skill)
-            match_strength = min(3, match_count)  # Max 3 stars
-            stars = "★" * match_strength + "☆" * (3 - match_strength)
-            skill_label = format_skill_for_display(skill)
-            skill_reasoning.append(f"{stars} {skill_label}")
-
-        message_parts.append("✨ *Why this match:*")
-        for reasoning in skill_reasoning:
-            message_parts.append(reasoning)
+        skills_list = ", ".join([format_skill_for_display(s) for s in matched_skills[:3]])
+        message_parts.append(f"🔍 *Scout's Note:* I found a strong fit for your {skills_list} stack.")
         message_parts.append("")  # Empty line
 
-    # Why for me? - Location match
-    if check_location_match(opportunity, user):
-        if opportunity.location and isinstance(opportunity.location, str) and len(opportunity.location) > 0:
-            if len(opportunity.location) > 1:
-                message_parts.append(f"📍 Location match: {opportunity.location[0].upper()}{opportunity.location[1:]}")
-            else:
-                message_parts.append(f"🌍 {opportunity.location.upper()}")
-
-    # Why for me? - Opportunity type context
-    if opportunity.opportunity_type in ["grant", "scholarship"]:
-        message_parts.append(f"🎯 Matches your interest in Grants & Funding")
-    elif opportunity.opportunity_type == "freelance":
-        message_parts.append(f"🎯 Matches your interest in Bounties & Freelance")
-    elif opportunity.opportunity_type == "events":
-        message_parts.append(f"🎯 Matches your interest in Events & Meetups")
-
+    # Description (Truncated for quick reading)
+    desc = opportunity.description
+    if len(desc) > 200:
+        desc = desc[:197].strip() + "..."
+    message_parts.append(desc)
     message_parts.append("")  # Empty line
 
-    # Description
-    message_parts.append(opportunity.description)
-    message_parts.append("")  # Empty line
-
-    # Why now? - Deadline urgency
+    # Footer details
+    footer_parts = []
+    
+    # Deadline urgency
     urgency = get_deadline_urgency(opportunity.deadline)
     if urgency:
-        message_parts.append(f"⏰ {urgency}")
-
-    # Additional details
-    if opportunity.company_name:
-        message_parts.append(f"🏢 {opportunity.company_name}")
+        footer_parts.append(f"⏰ {urgency}")
+    else:
+        deadline_str = opportunity.deadline.strftime("%b %d")
+        footer_parts.append(f"📅 Deadline: {deadline_str}")
 
     if opportunity.location:
         loc = opportunity.location
-        message_parts.append(f"🌍 {loc[0].upper()}{loc[1:]}" if len(loc) > 1 else f"🌍 {loc.upper()}")
+        loc_str = f"{loc[0].upper()}{loc[1:]}" if len(loc) > 1 else loc.upper()
+        footer_parts.append(f"🌍 {loc_str}")
 
-    # Deadline (always show)
-    deadline_str = opportunity.deadline.strftime("%b %d, %Y")
-    message_parts.append(f"📅 Deadline: {deadline_str}")
-
-    # Link with custom opportunity page (frontend will handle tracking)
+    if footer_parts:
+        message_parts.append(" • ".join(footer_parts))
 
     telegram_username = None
     if user.opportunity_delivery_channel and hasattr(user.opportunity_delivery_channel, 'telegram_username'):
@@ -300,12 +269,16 @@ async def format_enriched_opportunity(
 
     formatted_message = "\n".join(message_parts)
 
-    # Cache the formatted message (1 hour TTL)
+    # Cache the formatted message and tracking params (1 hour TTL)
     try:
         if redis:
-            await redis.setex(cache_key, 3600, formatted_message)
-            logger.debug(f"Cached formatted message for opportunity {opportunity.id}")
+            cache_data = {
+                "message": formatted_message,
+                "tracking_params": tracking_params
+            }
+            await redis.setex(cache_key, 3600, json.dumps(cache_data))
+            logger.debug(f"Cached formatted message and tracking for opportunity {opportunity.id}")
     except Exception as e:
         logger.warning(f"Cache write error: {e}")
 
-    return formatted_message
+    return formatted_message, tracking_params

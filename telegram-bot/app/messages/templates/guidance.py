@@ -27,9 +27,9 @@ FIRST_MATCH_SUITE = MessageSuite(
     messages=[
         Message(
             content=(
-                "🎉 *Your first match!*\n\n"
-                "This opportunity matched because of: {matched_skills}\n\n"
-                "The more skills you add, the better your matches will be."
+                "Found your first match! 🎯\n\n"
+                "I noticed this fits your {matched_skills} skills.\n\n"
+                "Want me to find more? Add a few more skills to your profile and I'll keep digging. 🛠️"
             ),
             delay_seconds=0.0
         ),

@@ -14,30 +14,19 @@ FIRST_TOUCH_CONNECTION_SUITE = MessageSuite(
     platform=Platform.TELEGRAM,
     messages=[
         Message(
-            content="✅ *Telegram connected*\n\nYou'll now receive relevant opportunities here.",
+            content="I'm Avasara. I'm now officially your scout ⚡️",
             delay_seconds=0.0
         ),
         Message(
             content=(
-                "What we'll send you 👇\n\n"
-                "• Opportunities matched to your skills\n"
-                "• Bounties, grants, jobs, hackathons\n"
-                "• No spam — only when it's relevant"
+                "I'll be scanning 24/7. When I find an opportunity that fits your stack perfectly, I'll drop it here.\n\n"
+                "No noise, just matches. 🔍"
             ),
             delay_seconds=2.0
         ),
         Message(
-            content=(
-                "📌 *What to expect*\n\n"
-                "• 2–5 alerts per day (max)\n"
-                "• Real-time, time-sensitive\n"
-                "• You can pause anytime with /pause"
-            ),
+            content="I'm on it. You focus on building. 🛠️",
             delay_seconds=4.0
-        ),
-        Message(
-            content="You're all set 🚀\nWe'll notify you as soon as something good drops.",
-            delay_seconds=6.0
         ),
     ]
 )

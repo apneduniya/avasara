@@ -9,7 +9,7 @@ import httpx
 import asyncio
 
 from shared.constants import COUNTRY_CODE_MAP, CITY_ABBREVIATIONS
-from ranker.app.core.logging import logger
+from app.core.logging import logger
 from infra.config import config
 from infra.redis_client.client import get_redis_client
 

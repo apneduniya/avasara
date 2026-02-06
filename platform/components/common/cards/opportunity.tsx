@@ -25,6 +25,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { trackGA4Event } from "@/lib/analytics";
 import DislikeDialog, { DislikeReason } from "@/components/common/dialog/dislike";
 import styles from "@/styles/confetti.module.css";
+import { useQueryClient } from "@tanstack/react-query";
+import { opportunitiesKeys } from "@/hooks/use-opportunities";
 
 
 export function OpportunityCardSkeleton() {
@@ -77,9 +79,19 @@ export function OpportunityCardSkeleton() {
   );
 }
 
-export function MiniOpportunityCardSkeleton() {
+export function MiniOpportunityCardSkeleton({
+  variant = "deadline",
+}: {
+  variant?: "deadline" | "liked";
+}) {
+  const isLiked = variant === "liked";
   return (
-    <div className="w-full flex flex-row items-center gap-4 bg-[#FEEEEC] border border-[#1B1B1B]/[10.2%] rounded-4xl p-6">
+    <div
+      className={cn(
+        "w-full flex flex-row items-center gap-4 border border-[#1B1B1B]/[10.2%] rounded-4xl p-6",
+        isLiked ? "bg-[#C6D8FF]" : "bg-[#FEEEEC]",
+      )}
+    >
       {/* Avatar */}
       <div className="w-14 h-14 rounded bg-slate-200 animate-pulse flex-shrink-0" />
 
@@ -147,7 +159,7 @@ export default function OpportunityCard({
         <div>
           <Avatar className="w-14 h-14 md:w-16 md:h-16 rounded select-none">
             <AvatarImage
-              src={opportunity.company_logo}
+              src={opportunity.company_logo || undefined}
               alt={opportunity.company_name}
             />
             <AvatarFallback className="rounded">
@@ -295,6 +307,10 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
   const [isAnimating, setIsAnimating] = useState(false);
   const [isDislikeDialogOpen, setIsDislikeDialogOpen] = useState(false);
   const opportunitiesService = new OpportunitiesService();
+  const queryClient = useQueryClient();
+
+  const isLiked = currentInteraction === "like";
+  const isDisliked = currentInteraction === "dislike";
 
   // Sync with opportunity prop changes
   useEffect(() => {
@@ -340,6 +356,9 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
           });
           // toast.info("Like removed");
         }
+
+        // Refresh liked opportunities lists
+        queryClient.invalidateQueries({ queryKey: [...opportunitiesKeys.all, "liked"] });
       } else {
         toast.error(response.error || "Failed to like opportunity");
       }
@@ -378,6 +397,9 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
             previous_dislike_reason: opportunity.user_dislike_reason,
           });
           // toast.info("Dislike removed");
+
+          // Refresh li opportunities lists
+          // queryClient.invalidateQueries({ queryKey: opportunitiesKeys.all });
         } else {
           toast.error(response.error || "Failed to remove dislike");
         }
@@ -433,6 +455,9 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
           });
           // toast.info("Dislike removed");
         }
+
+        // Refresh opportunities lists
+        queryClient.invalidateQueries({ queryKey: opportunitiesKeys.all });
       } else {
         toast.error(response.error || "Failed to record feedback");
       }
@@ -443,29 +468,31 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
     }
   };
 
-  const isLiked = currentInteraction === "like";
-  const isDisliked = currentInteraction === "dislike";
-
   return (
     <>
-      <div className={cn(
-        "flex flex-row items-center gap-3.5 pl-3.5 rounded-2xl transition-colors cursor-pointer relative z-10",
-        isDisliked
-          ? "bg-red-100 hover:bg-red-200"
-          : "bg-[#F0F0F0] hover:bg-[#E0E0E0] [&:has(button:hover)]:bg-[#F0F0F0]"
-      )}>
-        <button
-          onClick={handleDislikeClick}
-          disabled={isLoading}
+      <div
+        onClick={handleDislikeClick}
+        className={cn(
+          "flex flex-row items-center gap-3.5 pl-3.5 rounded-2xl transition-colors cursor-pointer relative z-10",
+          isLoading && "opacity-50 cursor-not-allowed",
+          isDisliked
+            ? "bg-red-100 hover:bg-red-200 has-[button:hover]:bg-red-100"
+            : "bg-[#F0F0F0] hover:bg-[#E0E0E0] has-[button:hover]:bg-[#F0F0F0]"
+        )}
+      >
+        <div
           className={cn(
-            "cursor-pointer relative z-10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors",
+            "transition-colors",
             isDisliked && "text-red-600"
           )}
         >
           <ThumbsDownIcon className="w-4 h-4" />
-        </button>
+        </div>
         <button
-          onClick={handleLike}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleLike();
+          }}
           disabled={isLoading}
           className={cn(
             "cursor-pointer p-2 rounded-full h-8 w-8 flex items-center justify-center transition-colors active:scale-95 relative z-20 disabled:opacity-50 disabled:cursor-not-allowed",
@@ -490,8 +517,10 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
 
 export function MiniOpportunityCard({
   opportunity,
+  variant = "deadline",
 }: {
   opportunity: IOpportunity;
+  variant?: "deadline" | "liked";
 }) {
   const handleMiniCardClick = () => {
     // Track GA4 opportunity_click event (business conversion)
@@ -503,6 +532,8 @@ export function MiniOpportunityCard({
     });
   };
 
+  const isLiked = variant === "liked";
+
   return (
     <>
       <Link
@@ -510,10 +541,15 @@ export function MiniOpportunityCard({
         target="_blank"
         onClick={handleMiniCardClick}
       >
-        <button className="w-full cursor-pointer flex flex-row items-center gap-4 bg-[#FEEEEC] border border-[#1B1B1B]/[10.2%] rounded-4xl p-6">
+        <button
+          className={cn(
+            "w-full cursor-pointer flex flex-row items-center gap-4 border border-[#1B1B1B]/[10.2%] rounded-4xl p-6",
+            isLiked ? "bg-[#C6D8FF]" : "bg-[#FEEEEC]"
+          )}
+        >
           <Avatar className="w-14 h-14 rounded select-none">
             <AvatarImage
-              src={opportunity.company_logo}
+              src={opportunity.company_logo || undefined}
               alt={opportunity.company_name}
             />
             <AvatarFallback className="rounded">
@@ -525,22 +561,36 @@ export function MiniOpportunityCard({
               {truncateString(removeEmojis(opportunity.title), 32)}
             </h1>
             <div className="flex flex-row items-center gap-2">
-              <CalendarIcon className="w-2.5 h-2.5 text-[#741307]" />
-              <span className="text-xs text-[#741307]">
-                {formatDeadline(opportunity.deadline)}
-              </span>
+              <div className="flex flex-row items-center gap-1">
+                <CalendarIcon
+                  className={cn(
+                    "w-2.5 h-2.5",
+                    isLiked ? "text-black" : "text-[#741307]"
+                  )}
+                />
+                <span
+                  className={cn(
+                    "text-xs",
+                    isLiked ? "text-black font-light" : "text-[#741307]"
+                  )}
+                >
+                  {formatDeadline(opportunity.deadline)}
+                </span>
+              </div>
               <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
               <span className="font-light text-xs capitalize">
                 {opportunity.opportunity_type}
               </span>
               <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
-              <MapPin className="w-2.5 h-2.5 text-black" />
-              <span className="font-light text-xs text-black capitalize">
-                {truncateString(
-                  opportunity.location || "No location specified",
-                  15,
-                )}
-              </span>
+              <div className="flex flex-row items-center gap-1">
+                <MapPin className="w-2.5 h-2.5 text-black" />
+                <span className="font-light text-xs text-black capitalize">
+                  {truncateString(
+                    opportunity.location || "No location specified",
+                    15,
+                  )}
+                </span>
+              </div>
             </div>
           </div>
         </button>

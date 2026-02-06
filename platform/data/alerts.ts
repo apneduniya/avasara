@@ -1,5 +1,4 @@
 import { AlertConfig } from "@/types/alerts";
-import { TELEGRAM_BOT_USERNAME } from "./default";
 
 /**
  * Global alert configurations
@@ -22,8 +21,8 @@ export const ALERT_CONFIGS: AlertConfig[] = [
     message: "Start the Telegram bot to receive notifications",
     variant: "warning",
     dismissible: false,
-    onInteract: "navigate",
-    navigateTo: `https://t.me/${TELEGRAM_BOT_USERNAME}?start=connect_telegram`,
+    onInteract: "open-modal",
+    modalComponent: "NotificationsDialog",
   },
   {
     id: "telegram-not-connected",
@@ -38,7 +37,22 @@ export const ALERT_CONFIGS: AlertConfig[] = [
     variant: "warning",
     dismissible: false,
     onInteract: "open-modal",
-    modalComponent: "TelegramConnectionModal",
+    modalComponent: "NotificationsDialog",
+  },
+  {
+    id: "no-preferred-channel",
+    priority: 95, // Below connection alerts, above profile completion
+    condition: (user) => {
+      return (
+        user?.onboarding_status === true &&
+        !user?.opportunity_delivery_channel?.preferred_channel
+      );
+    },
+    message: "Please select a preferred notification channel",
+    variant: "warning",
+    dismissible: false,
+    onInteract: "open-modal",
+    modalComponent: "NotificationsDialog",
   },
   // Future alerts can be added here with appropriate priority:
   // - Profile completion alerts (priority 90)

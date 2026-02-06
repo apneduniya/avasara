@@ -209,6 +209,17 @@ class APIService(BaseAPIService[ApiRoute]):
             url_path = url.value if isinstance(url, Enum) else url
             full_url = f"{self.base_url}{url_path}"
             logger.debug(f"Making {method} request to {full_url}")
+            
+            # If json data is provided, ensure it's serialized consistently with bot_auth
+            # using no spaces and sorted keys to match the signature
+            if "json" in kwargs and kwargs["json"] is not None:
+                import json
+                kwargs["data"] = json.dumps(kwargs["json"], sort_keys=True, separators=(',', ':')).encode('utf-8')
+                del kwargs["json"]
+                if "headers" not in kwargs:
+                    kwargs["headers"] = {}
+                kwargs["headers"]["Content-Type"] = "application/json"
+
             response = self.session.request(
                 method=method,
                 url=full_url,
@@ -230,27 +241,34 @@ class APIService(BaseAPIService[ApiRoute]):
             kwargs["headers"] = headers
         return self._make_request("POST", url, **kwargs)
 
-    def put(self, url: t.Union[ApiRoute, str], data: dict | None = None, headers: dict | None = None) -> dict:
+    def put(self, url: t.Union[ApiRoute, str], data: dict | None = None, params: dict | None = None, headers: dict | None = None) -> dict:
         """
         Make a PUT request to the API
         
         Args:
             url: API endpoint
             data: Request data
+            params: Optional query parameters
             headers: Optional custom headers to include in request
         """
-        kwargs = {"json": data}
+        kwargs = {"json": data, "params": params}
         if headers:
             kwargs["headers"] = headers
         return self._make_request("PUT", url, **kwargs)
 
-    def delete(self, url: t.Union[ApiRoute, str], params: dict | None = None) -> dict:
+    def delete(self, url: t.Union[ApiRoute, str], params: dict | None = None, headers: dict | None = None) -> dict:
         """Make a DELETE request to the API"""
-        return self._make_request("DELETE", url, params=params)
+        kwargs = {"params": params}
+        if headers:
+            kwargs["headers"] = headers
+        return self._make_request("DELETE", url, **kwargs)
 
-    def patch(self, url: t.Union[ApiRoute, str], data: dict | None = None) -> dict:
+    def patch(self, url: t.Union[ApiRoute, str], data: dict | None = None, params: dict | None = None, headers: dict | None = None) -> dict:
         """Make a PATCH request to the API"""
-        return self._make_request("PATCH", url, json=data)
+        kwargs = {"json": data, "params": params}
+        if headers:
+            kwargs["headers"] = headers
+        return self._make_request("PATCH", url, **kwargs)
 
     def set_auth_token(self, token: str) -> None:
         """Set authentication token for requests"""

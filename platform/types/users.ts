@@ -1,4 +1,28 @@
 // User profile types based on actual API response
+export interface DevelopersProfile {
+  github_url?: string | null;
+}
+
+export interface DesignersProfile {
+  dribbble_url?: string | null;
+  behance_url?: string | null;
+}
+
+export interface VideoEditorsProfile {
+  youtube_url?: string | null;
+}
+
+export interface OpportunityDeliveryChannel {
+  preferred_channel?: "telegram" | "whatsapp" | null;
+  is_telegram?: boolean;
+  telegram_username?: string | null;
+  telegram_chat_id?: number | null;
+  is_whatsapp?: boolean;
+  whatsapp_phone_number?: string | null;
+  whatsapp_verified?: boolean;
+  is_email?: boolean;
+}
+
 export interface BackendUserProfile {
   id: number;
   created_at: string;
@@ -8,34 +32,30 @@ export interface BackendUserProfile {
   email: string;
   city?: string | null;
   country?: string | null;
-  professional_status:
-    | "student"
-    | "professional"
-    | "freelancer"
-    | "entrepreneur"
-    | "other";
+  professional_status: "student" | "employed" | "freelancer" | "intern" | "indie hacker" | "other";
   years_of_experience?: number | null;
   key_skills: string[];
+  technical_skills: string[];
   language?: string | null;
   linkedin_url?: string | null;
   twitter_url?: string | null;
   portfolio_link?: string | null;
-  additional_information?: string | null;
-  opportunity_delivery_channel: {
-    is_telegram: boolean;
-    is_mail: boolean;
-    telegram_username?: string;
-    telegram_chat_id?: number | null;
-  };
-  preferred_currency?: string;
-  status: "active" | "inactive" | "suspended";
+  additional_information?: DevelopersProfile | DesignersProfile | VideoEditorsProfile | null;
+  opportunity_delivery_channel: OpportunityDeliveryChannel;
+  invited_by_user_id?: string | null;
+  preferred_currency: string;
+  status: "active" | "inactive";
+  onboarding_completed?: boolean;
+  onboarding_completed_at?: string | null;
+  notifications_paused?: boolean;
+  notification_frequency?: "realtime" | "daily" | "weekly";
   onboarding_status: boolean;
 }
 
 // Merged user profile (better-auth session + backend profile)
-export interface UserProfile {
+export interface UserProfile extends Omit<BackendUserProfile, "id" | "created_at" | "updated_at"> {
   // From better-auth session
-  id: string;
+  id: string; // This is the better-auth user id
   name: string;
   email: string;
   image?: string | null;
@@ -44,31 +64,5 @@ export interface UserProfile {
   updatedAt: Date;
 
   // From backend API response
-  user_id: string;
-  full_name: string;
-  location?: string | null;
-  professional_status:
-    | "student"
-    | "professional"
-    | "freelancer"
-    | "entrepreneur"
-    | "other";
-  years_of_experience?: number | null;
-  city?: string | null;
-  country?: string | null;
-  key_skills: string[];
-  language?: string | null;
-  linkedin_url?: string | null;
-  twitter_url?: string | null;
-  portfolio_link?: string | null;
-  additional_information?: string | null;
-  opportunity_delivery_channel: {
-    is_telegram: boolean;
-    is_mail: boolean;
-    telegram_username?: string;
-    telegram_chat_id?: number | null;
-  };
-  preferred_currency?: string;
-  status: "active" | "inactive" | "suspended";
-  onboarding_status: boolean;
+  location?: string | null; // UI helper often combines city/country
 }

@@ -4,6 +4,7 @@ import {
   AVAILABLE_KEY_SKILLS,
   PROFESSIONAL_STATUS,
 } from "@/data/default";
+import { DeliveryChannel } from "@/types/default";
 
 // Create proper enum types
 const ProfessionalStatusEnum = z.enum(
@@ -12,12 +13,7 @@ const ProfessionalStatusEnum = z.enum(
 const KeySkillsEnum = z.enum(
   AVAILABLE_KEY_SKILLS.map((skill) => skill.label) as [string, ...string[]],
 );
-const DeliveryChannelsEnum = z.enum(
-  AVAILABLE_DELIVERY_CHANNELS.map((channel) => channel.name) as [
-    string,
-    ...string[],
-  ],
-);
+const DeliveryChannelsEnum = z.enum(["telegram", "whatsapp"] as const);
 
 export const OnboardingSchema = z.object({
   role: ProfessionalStatusEnum,
@@ -25,9 +21,7 @@ export const OnboardingSchema = z.object({
     .array(KeySkillsEnum)
     .min(1, "Please select at least one skill")
     .max(3, "Select up to 3 skills"),
-  deliveryChannels: z
-    .array(DeliveryChannelsEnum)
-    .min(1, "Please select at least one delivery channel"),
+  deliveryChannel: DeliveryChannelsEnum,
 });
 
 export type IOnboardingSchema = z.infer<typeof OnboardingSchema>;

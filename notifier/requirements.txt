@@ -14,3 +14,9 @@ redis>=5.0
 
 # HTTP Client (for Telegram API)
 httpx>=0.27
+
+# Scheduler
+apscheduler>=3.10
+
+# Fuzzy matching
+rapidfuzz>=3.0

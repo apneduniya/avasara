@@ -15,10 +15,12 @@ import { cn } from "@/lib/utils";
 
 export type DislikeReason =
   | "not_my_skillset"
-  | "too_low_reward"
   | "wrong_location"
-  | "spam_irrelevant"
-  | "already_knew_this";
+  | "spam"
+  | "irrelevant"
+  | "already_knew_this"
+  | "other";
+
 
 interface DislikeDialogProps {
   open: boolean;
@@ -28,11 +30,12 @@ interface DislikeDialogProps {
 
 
 const DISLIKE_REASONS: Array<{ value: DislikeReason; label: string }> = [
+  { value: "irrelevant", label: "Irrelevant" },
   { value: "not_my_skillset", label: "Not my skillset" },
-  { value: "too_low_reward", label: "Too low reward" },
   { value: "wrong_location", label: "Wrong location" },
-  { value: "spam_irrelevant", label: "Spam / irrelevant" },
   { value: "already_knew_this", label: "I already knew this" },
+  { value: "spam", label: "Spam" },
+  { value: "other", label: "Other" },
 ];
 
 

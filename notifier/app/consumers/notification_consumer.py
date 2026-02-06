@@ -13,15 +13,16 @@ Note: The notifier does NOT send messages directly - that's the telegram-bot's j
 import logging
 from typing import Any
 
-from shared.queues import NotificationIntentPayload, OpportunityNotificationPayload
-from shared.events import OPPORTUNITY_NOTIFICATIONS
-from infra.rabbitmq import RabbitMQClient, RabbitMQMessage
+from shared.queues import NotificationIntentPayload
+from infra.rabbitmq import RabbitMQClient
+from infra.redis_client import get_redis_client
 
 from policies.rate_limiter import RateLimiter
 from policies.budget import NotificationBudget
 from app.repository.opportunity import OpportunityRepository
 from app.repository.users_profile import UsersProfileRepository
 from app.formatters import format_enriched_opportunity
+from app.delivery.dispatcher import DeliveryDispatcher
 
 logger = logging.getLogger(__name__)
 
@@ -29,8 +30,7 @@ logger = logging.getLogger(__name__)
 class NotificationConsumer:
     """Consumer for notification.intent queue.
     
-    Applies policies and publishes to opportunity_notifications queue.
-    The telegram-bot service consumes from that queue and delivers messages.
+    Applies policies and dispatches to various delivery channels (Telegram, Email, etc.).
     """
     
     def __init__(self):
@@ -39,6 +39,7 @@ class NotificationConsumer:
         self.users_repo = UsersProfileRepository()
         self.rate_limiter = RateLimiter()
         self.budget = NotificationBudget()
+        self.delivery_dispatcher = DeliveryDispatcher(self.rabbitmq)
     
     async def process_message(self, message: dict[str, Any]) -> None:
         """Process a notification intent message.
@@ -63,6 +64,7 @@ class NotificationConsumer:
             # Check daily budget
             budget_available = await self.budget.can_notify(payload.user_id)
             if not budget_available:
+                # BYPASS BUDGET LOGIC
                 # Check if this is a perfect match that can bypass budget limits
                 if payload.relevance_score > 0.95:
                     bypass_allowed = await self._can_bypass_budget_for_perfect_match(payload.user_id)
@@ -88,41 +90,24 @@ class NotificationConsumer:
                 return
             
             # Build notification message
-            message_text = await format_enriched_opportunity(
+            message_text, tracking_params = await format_enriched_opportunity(
                 opportunity=opportunity,
                 user=user,
                 matched_skills=payload.matched_skills
             )
             
-            # Get user's telegram username from delivery channel
-            telegram_username = None
-            if user.opportunity_delivery_channel:
-                telegram_username = user.opportunity_delivery_channel.telegram_username
+            # Dispatch to enabled delivery channels
+            dispatched_count = await self.delivery_dispatcher.dispatch(
+                user=user,
+                opportunity=opportunity,
+                message_text=message_text,
+                payload=payload,
+                tracking_params=tracking_params
+            )
             
-            # Only send to telegram bot if user has telegram username
-            if not telegram_username:
-                logger.debug(f"User {payload.user_id} has no telegram username, skipping telegram notification")
+            if dispatched_count == 0:
+                logger.info(f"No delivery channels enabled or available for user {payload.user_id}")
                 return
-            
-            # Publish to opportunity_notifications queue (for Telegram bot to handle)
-            notification = OpportunityNotificationPayload(
-                username=telegram_username,
-                message=message_text,
-                opportunity_id=payload.opportunity_id,
-                slug=opportunity.slug,
-                title=opportunity.title,
-                matched_skills=payload.matched_skills,
-                opportunity_type=payload.opportunity_type,
-                location_match=payload.location_match,
-                application_url=getattr(opportunity, 'know_more_link', None) or getattr(opportunity, 'application_url', None)
-            )
-            
-            await self.rabbitmq.publish(
-                RabbitMQMessage(
-                    body=notification.model_dump(),
-                    routing_key=OPPORTUNITY_NOTIFICATIONS
-                )
-            )
             
             # Update rate limiter and budget (or bypass counter)
             await self.rate_limiter.record_notification(payload.user_id)
@@ -144,7 +129,6 @@ class NotificationConsumer:
     async def _can_bypass_budget_for_perfect_match(self, user_id: str) -> bool:
         """Check if user can bypass budget for perfect match (1-2 per day)."""
         try:
-            from infra.redis_client import get_redis_client
             redis = await get_redis_client()
             if redis:
                 key = f"budget:bypass:{user_id}"
@@ -163,7 +147,6 @@ class NotificationConsumer:
     async def _record_perfect_match_bypass(self, user_id: str):
         """Record a perfect match bypass against daily limit."""
         try:
-            from infra.redis_client import get_redis_client
             redis = await get_redis_client()
             if redis:
                 key = f"budget:bypass:{user_id}"

@@ -2,9 +2,9 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { useOpportunitiesForYou } from "@/hooks/use-opportunities";
+import { useSmartOpportunities, useLikedOpportunities } from "@/hooks/use-opportunities";
 import OpportunityCard, { OpportunityCardSkeleton } from "@/components/common/cards/opportunity";
-import { OpportunityTypeFilter } from "@/types/opportunities";
+import { OpportunityTypeFilter, OpportunityDeadlineFilter } from "@/types/opportunities";
 import MicroCopy from "@/components/common/micro-copy";
 import posthog from "posthog-js";
 import { trackGA4Event } from "@/lib/analytics";
@@ -15,34 +15,46 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 interface DashboardOpportunitiesProps {
   type?: OpportunityTypeFilter;
+  deadline?: OpportunityDeadlineFilter;
   heading?: string;
+  isLiked?: boolean;
 }
 
 function DashboardOpportunitiesContent({
   type,
+  deadline,
   heading,
+  isLiked,
 }: DashboardOpportunitiesProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { userId, isLoading: isAuthLoading } = useAuth();
-  
+
   // Initialize page from URL or default to 1
   const [currentPage, setCurrentPage] = useState(() => {
     const page = searchParams.get("page");
     return page ? parseInt(page, 10) : 1;
   });
-  
+
+  const smartOpportunities = useSmartOpportunities(
+    userId || "",
+    { page: currentPage, type, deadline },
+    !!userId && !isLiked
+  );
+
+  const likedOpportunities = useLikedOpportunities(
+    { page: currentPage, type, deadline },
+    !!userId && !!isLiked
+  );
+
   const {
     opportunities,
     pagination,
     isLoading: isOpportunitiesLoading,
+    isRecomputing,
     error,
     hasNextPage,
-  } = useOpportunitiesForYou(
-    userId || "", 
-    { page: currentPage, type },
-    !!userId
-  );
+  } = isLiked ? likedOpportunities : smartOpportunities;
 
   const sessionStartRef = useRef<number>(Date.now());
   const opportunitiesViewedRef = useRef<Set<string>>(new Set());
@@ -89,11 +101,13 @@ function DashboardOpportunitiesContent({
       });
 
       // Track GA4 view_item_list event (SEO/business metric)
-      const listId = type || "for-you";
-      const listName = type 
-        ? `${type.charAt(0).toUpperCase() + type.slice(1)} Opportunities`
-        : "All Opportunities";
-      
+      const listId = isLiked ? "liked" : (type || "for-you");
+      const listName = isLiked
+        ? "Liked Opportunities"
+        : (type
+          ? `${type.charAt(0).toUpperCase() + type.slice(1)} Opportunities`
+          : "All Opportunities");
+
       trackGA4Event("view_item_list", {
         item_list_id: listId,
         item_list_name: listName,
@@ -104,7 +118,7 @@ function DashboardOpportunitiesContent({
         })),
       });
     }
-  }, [type, isAuthLoading, isOpportunitiesLoading, opportunities.length, currentPage]);
+  }, [type, deadline, isAuthLoading, isOpportunitiesLoading, opportunities.length, currentPage]);
 
   // Track errors
   useEffect(() => {
@@ -137,8 +151,16 @@ function DashboardOpportunitiesContent({
         className="w-[70%] flex-1 flex flex-col"
       >
         <h1 className="font-semibold my-4 md:my-7 text-2xl md:text-4xl text-black">
-          {heading || "Opportunities handpicked for you"}
+          {isRecomputing && !heading ? "All Opportunities" : (heading || "Opportunities handpicked for you")}
         </h1>
+
+        {isRecomputing && opportunities.length > 0 && (
+          <div className="mb-4 p-3 bg-blue-50 border border-blue-100 rounded-lg">
+            <p className="text-sm text-blue-700">
+              We&apos;re still personalizing your feed. Showing all opportunities in the meantime.
+            </p>
+          </div>
+        )}
 
         {/** Error and No Opportunities Message */}
         {error && (

@@ -1,0 +1,108 @@
+"""
+Welcome Match Consumer - Processes initial matches after channel connection.
+"""
+
+import logging
+import asyncio
+from typing import Any, Dict, cast
+
+from shared.queues import WelcomeMatchPayload
+from infra.rabbitmq import RabbitMQClient
+from app.repository.opportunity import OpportunityRepository
+from app.repository.users_profile import UsersProfileRepository
+from app.repository.ranking import RankingRepository
+from app.formatters.welcome_match import WelcomeMatchFormatter
+from app.delivery.dispatcher import DeliveryDispatcher
+from shared.schemas.opportunity import OpportunitySchema
+
+logger = logging.getLogger(__name__)
+
+class WelcomeMatchConsumer:
+    """Consumer for background.welcome_match queue."""
+
+    def __init__(self):
+        self.rabbitmq = RabbitMQClient()
+        self.opportunity_repo = OpportunityRepository()
+        self.users_repo = UsersProfileRepository()
+        self.ranking_repo = RankingRepository()
+        self.delivery_dispatcher = DeliveryDispatcher(self.rabbitmq)
+
+    async def process_message(self, message: Dict[str, Any]) -> None:
+        """Process a welcome match request."""
+        try:
+            payload = WelcomeMatchPayload(**message)
+            logger.info(f"📥 Processing welcome match for user {payload.user_id}")
+
+            # 1. Get user profile
+            user = await self.users_repo.get_by_user_id(payload.user_id)
+            if not user:
+                logger.warning(f"User {payload.user_id} not found")
+                return
+
+            # 2. Get pre-computed rankings
+            rankings = await self.ranking_repo.get_user_ranked_opportunities(payload.user_id, limit=3)
+            
+            if not rankings:
+                logger.info(f"No pre-computed rankings found for user {payload.user_id}. Skipping welcome sequence.")
+                return
+
+            # 3. Fetch opportunity details
+            opportunities: list[OpportunitySchema] = []
+            for r in rankings:
+                opp = await self.opportunity_repo.get_by_id(cast(int, r.opportunity_id))
+                if opp:
+                    setattr(opp, '_relevance_score', r.score)
+                    opportunities.append(opp)
+
+            if not opportunities:
+                logger.warning(f"Rankings exist but opportunities could not be loaded for {payload.user_id}")
+                return
+
+            # 4. Format and Dispatch
+            messages = WelcomeMatchFormatter.get_welcome_sequence(user, opportunities)
+
+            for i, msg_text in enumerate(messages):
+                from shared.queues import NotificationIntentPayload
+                from shared.constants.timestamp import utc_now
+                
+                # Assign current opportunity context
+                current_opp = opportunities[min(i-1, len(opportunities)-1)] if i > 0 else opportunities[0]
+                
+                mock_payload = NotificationIntentPayload(
+                    user_id=user.user_id,
+                    opportunity_id=cast(int, current_opp.id),
+                    relevance_score=getattr(current_opp, '_relevance_score', 0.9),
+                    matched_skills=user.key_skills or [],
+                    opportunity_type=current_opp.opportunity_type or "match",
+                    location_match=True,
+                    timestamp=utc_now()
+                )
+
+                # Build tracking parameters for analytics
+                score = getattr(current_opp, '_relevance_score', 0.9)
+                tracking_params = {
+                    "utm_source": "telegram",
+                    "utm_medium": "notification",
+                    "utm_campaign": "welcome_match",
+                    "opportunity_id": str(current_opp.id or 0),
+                    "match_score": str(int(score * 100))
+                }
+                if user.opportunity_delivery_channel and user.opportunity_delivery_channel.telegram_username:
+                    tracking_params["telegram_username"] = user.opportunity_delivery_channel.telegram_username
+
+                await self.delivery_dispatcher.dispatch(
+                    user=user,
+                    opportunity=current_opp,
+                    message_text=msg_text,
+                    payload=mock_payload,
+                    tracking_params=tracking_params
+                )
+                
+                if i < len(messages) - 1:
+                    await asyncio.sleep(0.8)
+
+            logger.info(f"✅ Welcome sequence dispatched for user {payload.user_id}")
+
+        except Exception as e:
+            logger.error(f"Error processing welcome match: {e}", exc_info=True)
+            raise

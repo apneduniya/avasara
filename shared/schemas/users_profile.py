@@ -9,10 +9,21 @@ class OpportunityDeliveryChannel(BaseModel):
     """
     Opportunity delivery channel. This is the channel through which the user will receive notifications about opportunities.
     """
+    # Channel selection (single choice)
+    preferred_channel: Literal["telegram", "whatsapp"] | None = None  # 'telegram' or 'whatsapp'
+
+    # Telegram configuration
     is_telegram: Optional[bool] = False
-    is_mail: Optional[bool] = False
     telegram_username: Optional[str] = None
     telegram_chat_id: Optional[int] = None  # Store chat_id for sending messages
+
+    # WhatsApp configuration
+    is_whatsapp: Optional[bool] = False
+    whatsapp_phone_number: Optional[str] = None
+    whatsapp_verified: Optional[bool] = False
+
+    # Email configuration
+    is_email: Optional[bool] = True
 
 # Additional informations for specific users
 class DevelopersProfile(BaseModel):
@@ -59,6 +70,7 @@ class UserProfileSchema(BaseSchema):
 
     # Skills
     key_skills: List[str]
+    technical_skills: List[str] = []
     language: Optional[str] = None  # main working language
 
     # Optional links for verification/context
@@ -112,6 +124,7 @@ class UserProfileSchema(BaseSchema):
 
         # skills (store as CSV in DB)
         setattr(orm, 'key_skills', ",".join(self.key_skills or []))
+        setattr(orm, 'technical_skills', ",".join(self.technical_skills or []))
         setattr(orm, 'language', self.language)
 
         # links
@@ -152,6 +165,9 @@ class UserProfileSchema(BaseSchema):
         skills_str = cast(str | None, orm.key_skills)
         skills = (skills_str or "").split(",") if skills_str else []
 
+        tech_skills_str = cast(str | None, orm.technical_skills)
+        tech_skills = (tech_skills_str or "").split(",") if tech_skills_str else []
+
         return cls(
             id=cast(int | None, orm.id),
             created_at=cast(UTCDateTime, orm.created_at),
@@ -164,6 +180,7 @@ class UserProfileSchema(BaseSchema):
             professional_status=cast(Any, orm.professional_status),  # pyright: ignore[reportArgumentType]
             years_of_experience=cast(int | None, orm.years_of_experience),
             key_skills=[s for s in (skill.strip() for skill in skills) if s],
+            technical_skills=[s for s in (skill.strip() for skill in tech_skills) if s],
             language=cast(str | None, orm.language),
             linkedin_url=cast(str | None, orm.linkedin_url),
             twitter_url=cast(str | None, orm.twitter_url),
@@ -211,6 +228,7 @@ class PartialUserProfileUpdate(BaseModel):
     
     # Skills
     key_skills: Optional[List[str]] = None
+    technical_skills: Optional[List[str]] = None
     language: Optional[str] = None
     
     # Optional links

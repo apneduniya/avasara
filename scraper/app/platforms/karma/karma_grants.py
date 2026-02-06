@@ -310,19 +310,37 @@ class KarmaGrantsResourceHub(ResourceHub):
 
         # Ensure uniqueness: check DB and local batch (fallback to uuid-based slug if still not unique)
         try_count = 0
-        base_for_suffix = slug_candidate
+        base_slug = slug_candidate
+        used_candidates = {slug_candidate}  # Track all candidates tried in this session
         while (
             slug_candidate in used_slugs or
             not slug_candidate or
             not await self.opportunity_repository.is_slug_available(slug_candidate)
         ):
-            # Always use generate_slug to adjust for a new candidate with a suffix
-            slug_candidate = generate_slug(base_for_suffix, max_length=max_length, existing_slug=slug_candidate)
+            # Generate a new candidate by adding numeric suffix to base
+            counter = try_count + 1
+            candidate = f"{base_slug}-{counter}"
+            if len(candidate) > max_length:
+                # Truncate base to fit suffix
+                base_slug = base_slug[:max_length - len(f"-{counter}")]
+                candidate = f"{base_slug}-{counter}"
+
+            # Make sure we haven't tried this exact candidate before in this session
+            while candidate in used_candidates and counter < 1000:
+                counter += 1
+                candidate = f"{base_slug}-{counter}"
+                if len(candidate) > max_length:
+                    base_slug = base_slug[:max_length - len(f"-{counter}")]
+                    candidate = f"{base_slug}-{counter}"
+
+            slug_candidate = candidate
+            used_candidates.add(slug_candidate)
             try_count += 1
+
             # Extreme edge-case escape hatch
             if try_count > 1000:
                 logger.warning(
-                    f"⚠️  Slug Generation Failed (edge case) | Platform: superteam | Opportunity ID: {opportunity.id} | Title: {opportunity.title} | "
+                    f"⚠️  Slug Generation Failed (edge case) | Platform: karma | Opportunity ID: {opportunity.id} | Title: {opportunity.title} | "
                     f"Slug: {slug_candidate} | Try count: {try_count}"
                 )
                 slug_candidate = f"opportunity-{str(uuid.uuid4())[:8]}"

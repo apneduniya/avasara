@@ -1,10 +1,9 @@
-import typing as t
+from typing import cast, Any, Callable, Dict, Awaitable
 
 from aiogram import BaseMiddleware
 from aiogram import types
 
 from app.helpers.logs import log_bot_incomming_message, log_bot_outgoing_message
-from app.core.logging import logger
 
 
 class AutoAnswerMiddleware(BaseMiddleware):
@@ -15,30 +14,37 @@ class AutoAnswerMiddleware(BaseMiddleware):
 
     async def __call__(
         self,
-        handler: t.Callable[[types.TelegramObject, t.Dict[str, t.Any]], t.Awaitable[t.Any]],
+        handler: Callable[[types.TelegramObject, dict[str, Any]], Awaitable[Any]],
         event: types.TelegramObject,
-        data: t.Dict[str, t.Any],
-    ) -> t.Any:
-        # If it's not a message (e.g. CallbackQuery), just pass through
-        if not isinstance(event, types.Message):
+        data: dict[str, Any],
+    ) -> Any:
+        # Get the message object from the event (Message or CallbackQuery)
+        message = None
+        if isinstance(event, types.Message):
+            message = event
+        elif isinstance(event, types.CallbackQuery):
+            message = event.message
+        
+        if message is None:
             return await handler(event, data)
 
-        message = event
-        log_bot_incomming_message(message)
+        log_bot_incomming_message(cast(types.Message, message))
 
         result = await handler(event, data)
 
-        log_bot_outgoing_message(message, result)
+        log_bot_outgoing_message(cast(types.Message, message), result)
 
         if result is not None:
             if isinstance(result, list):
                 for item in result:
                     # Skip empty strings - Telegram rejects them
-                    if item and item.strip():
-                        await message.answer(text=item, disable_web_page_preview=False)
+                    if item and str(item).strip():
+                        await message.answer(text=str(item), disable_web_page_preview=False)
             else:
                 # Only send if not empty
                 if result and str(result).strip():
-                    await message.answer(text=result, disable_web_page_preview=False)
+                    await message.answer(text=str(result), disable_web_page_preview=False)
             
             return None
+        
+        return result

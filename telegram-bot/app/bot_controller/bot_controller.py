@@ -82,21 +82,13 @@ class BotController:
             else:
                 raise
 
-
-    async def send_message(self, user_external_id: int, answer: str, parse_mode: str = ParseMode.HTML) -> None:
-        """Send a message to a specific user.
-
-        Args:
-            user_external_id (int): The Telegram user ID to send the message to
-            answer (str): The message text to send
-            parse_mode (str, optional): The parse mode for the message. Defaults to HTML.
-        """
-        await self._bot.send_message(user_external_id, answer, parse_mode=parse_mode)
-
     def _register_middlewares(self) -> None:
         """Register all configured middlewares with the dispatcher."""
         for middleware in self.MIDDLEWARES:
-            self._dispatcher.update.outer_middleware.register(middleware())
+            # Register for messages - this is where command handlers are
+            self._dispatcher.message.outer_middleware.register(middleware())
+            # Register for callback queries - for future use or feedback results
+            self._dispatcher.callback_query.outer_middleware.register(middleware())
 
     def _register_routers(self) -> None:
         """Register all configured routers with the dispatcher."""

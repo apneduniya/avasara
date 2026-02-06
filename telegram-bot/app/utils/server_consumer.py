@@ -91,7 +91,8 @@ class ServerConsumer:
                 application_url=get_custom_opportunity_link(
                     opportunity_id=data.opportunity_id,
                     slug=data.slug or "",
-                    title=data.title
+                    title=data.title,
+                    tracking_params=data.tracking_params
                 )
             )
             await telegram_notification_service.end()

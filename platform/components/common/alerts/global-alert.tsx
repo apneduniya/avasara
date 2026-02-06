@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useAlert } from "@/hooks/use-alert";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import TelegramConnectionModal from "@/components/common/modals/telegram-connection-modal";
+import NotificationsDialog from "@/components/sections/notifications/notifications-dialog";
 import { useRouter } from "next/navigation";
 
 
@@ -16,7 +16,7 @@ import { useRouter } from "next/navigation";
 export default function GlobalAlert() {
   const alert = useAlert();
   const router = useRouter();
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
 
   // Don't render if no alert should be shown
   if (!alert) {
@@ -26,8 +26,8 @@ export default function GlobalAlert() {
   const handleAlertClick = () => {
     switch (alert.onInteract) {
       case "open-modal":
-        if (alert.modalComponent === "TelegramConnectionModal") {
-          setIsModalOpen(true);
+        if (alert.modalComponent === "NotificationsDialog") {
+          setIsNotificationsOpen(true);
         }
         break;
       case "navigate":
@@ -86,10 +86,10 @@ export default function GlobalAlert() {
       </Alert>
 
       {/* Render appropriate modal based on alert configuration */}
-      {alert.modalComponent === "TelegramConnectionModal" && (
-        <TelegramConnectionModal
-          open={isModalOpen}
-          onOpenChange={setIsModalOpen}
+      {alert.modalComponent === "NotificationsDialog" && (
+        <NotificationsDialog
+          open={isNotificationsOpen}
+          onOpenChange={setIsNotificationsOpen}
         />
       )}
     </>

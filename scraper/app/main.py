@@ -46,9 +46,9 @@ def signal_handler(signum, frame):
 
 
 RESOURCE_HUBS_REGISTRY: dict[str, ResourceHub] = {
-    # "superteam": SuperteamBountyListingResourceHub(),
+    "superteam": SuperteamBountyListingResourceHub(),
     "luma": LumaCalendarResourceHub(),
-    # "karma": KarmaGrantsResourceHub(),
+    "karma": KarmaGrantsResourceHub(),
 }
 
 
@@ -107,7 +107,7 @@ async def main():
     logger.info("🚀 SCRAPER SERVICE READY")
     
     # Supervisor loop
-    heartbeat_interval = 30
+    heartbeat_interval = config.SERVICE_HEARTBEAT_INTERVAL
     last_heartbeat = 0
     
     # Keep running until shutdown signal

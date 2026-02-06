@@ -23,19 +23,6 @@ from infra.config import config
 from infra.postgres import get_db
 
 
-class UpdateNotificationPreferencesRequest(BaseModel):
-    """Request schema for updating notification preferences."""
-    telegram_username: str
-    notifications_paused: bool | None = None
-    notification_frequency: str | None = None  # realtime/daily/weekly
-
-
-class NotificationPreferencesResponse(BaseModel):
-    """Response schema for notification preferences."""
-    notifications_paused: bool
-    notification_frequency: str
-
-
 users_profile_router = APIRouter()
 
 
@@ -271,66 +258,4 @@ class UsersProfileController:
             raise
         except Exception as e:
             logger.error(f"Error updating telegram chat_id: {e}", exc_info=True)
-            raise HTTPException(status_code=500, detail=str(e))
-    
-    @users_profile_router.put("/preferences/notifications", response_model=BackendAPIResponse, status_code=200)
-    @critical_rate_limit(requests=10, period=60)
-    async def update_notification_preferences(
-        self,
-        update_request: UpdateNotificationPreferencesRequest,
-        request: Request,
-        response: Response,
-        db: AsyncSession = Depends(get_db),
-        _: Any = Depends(verify_bot_signature),
-    ):
-        """Update notification preferences for a user."""
-        try:
-            await self.users_profile_service.update_notification_preferences_by_username(
-                telegram_username=update_request.telegram_username,
-                notifications_paused=update_request.notifications_paused,
-                notification_frequency=update_request.notification_frequency,
-                session=db
-            )
-            
-            return BackendAPIResponse(
-                success=True, 
-                message="Notification preferences updated successfully"
-            )
-            
-        except UserProfileNotFoundError:
-            raise HTTPException(status_code=404, detail="User profile not found")
-        except Exception as e:
-            logger.error(f"Error updating notification preferences: {e}", exc_info=True)
-            raise HTTPException(status_code=500, detail=str(e))
-    
-    @users_profile_router.get("/preferences/notifications", response_model=BackendAPIResponse[NotificationPreferencesResponse], status_code=200)
-    # @critical_rate_limit(requests=10, period=60)
-    async def get_notification_preferences(
-        self,
-        request: Request,
-        response: Response,
-        telegram_username: str | None = Query(None, description="Telegram username"),
-        user_id: str | None = Query(None, description="User ID"),
-        db: AsyncSession = Depends(get_db)
-    ):
-        """Get notification preferences for a user."""
-        try:
-            if user_id:
-                user_profile = await self.users_profile_service.get_user_profile(user_id, session=db)
-            elif telegram_username:
-                user_profile = await self.users_profile_service.get_user_profile_by_telegram_username(telegram_username, session=db)
-            else:
-                raise HTTPException(status_code=400, detail="Either user_id or telegram_username must be provided")
-            
-            preferences = NotificationPreferencesResponse(
-                notifications_paused=user_profile.notifications_paused or False,
-                notification_frequency=user_profile.notification_frequency or "realtime"
-            )
-            return BackendAPIResponse(success=True, message="Notification preferences fetched successfully", data=preferences)
-        except UserProfileNotFoundError:
-            raise HTTPException(status_code=404, detail="User profile not found")
-        except HTTPException:
-            raise
-        except Exception as e:
-            logger.error(f"Error getting notification preferences: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=str(e))

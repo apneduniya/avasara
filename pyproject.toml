@@ -150,6 +150,7 @@ dependencies = [
     "pypdfium2==4.30.0",
     "pyperclip==1.9.0",
     "pypika==0.48.9",
+    "rapidfuzz==3.11.0",
     "pyproject-hooks==1.2.0",
     "pysher==1.0.8",
     "python-dateutil==2.9.0.post0",

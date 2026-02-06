@@ -5,9 +5,14 @@ export enum BackendApiEndpoint {
 
   OPPORTUNITIES = "/opportunities/",
   OPPORTUNITIES_FOR_YOU = "/opportunities/for-you",
+  OPPORTUNITIES_LIKED = "/opportunities/liked",
 
   STATS_PUBLIC_OPPORTUNITIES = "/stats/public/opportunities",
 
   INVITE_CODES_VALIDATE = "/invite-codes/validate",
   INVITE_CODES_REDEEM = "/invite-codes/redeem",
+  
+  NOTIFICATIONS_PREFERENCES = "/notifications/preferences",
+  NOTIFICATIONS_CHANNELS_STATUS = "/notifications/channels/status",
+  NOTIFICATIONS_TELEGRAM_BOT_LINK = "/notifications/telegram/bot-link",
 }

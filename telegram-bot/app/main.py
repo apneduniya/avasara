@@ -6,7 +6,6 @@ import asyncio
 from app.core.logging import logger, setup_logging
 from app.provider.bot_controller import get_bot_controller
 from app.utils.server_consumer import ServerConsumer
-from infra.rabbitmq import RabbitMQClient
 from infra.config import config
 
 # Setup logging
@@ -48,6 +47,7 @@ async def shutdown() -> None:
     # Close RabbitMQ connections
     logger.info("🔌 Closing RabbitMQ connections...")
     try:
+        from infra.rabbitmq import RabbitMQClient
         rabbitmq_client = RabbitMQClient()
         await rabbitmq_client.close()
         logger.info("✅ RabbitMQ connections closed")

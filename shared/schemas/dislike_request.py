@@ -17,10 +17,11 @@ class DislikeRequestSchema(BaseModel):
         
         valid_reasons = {
             'not_my_skillset',
-            'too_low_reward',
             'wrong_location',
-            'spam_irrelevant',
-            'already_knew_this'
+            'spam',
+            'irrelevant',
+            'already_knew_this',
+            'other'
         }
         
         if v not in valid_reasons:

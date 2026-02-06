@@ -1,0 +1,31 @@
+export type NotificationFrequency = "realtime" | "daily" | "weekly";
+
+export interface IOpportunityDeliveryChannel {
+  preferred_channel?: "telegram" | "whatsapp" | null;
+  is_telegram?: boolean;
+  telegram_username?: string | null;
+  telegram_chat_id?: number | null;
+  is_whatsapp?: boolean;
+  whatsapp_phone_number?: string | null;
+  whatsapp_verified?: boolean;
+  is_email?: boolean;
+}
+
+export interface INotificationPreferences {
+  notifications_paused: boolean;
+  notification_frequency: NotificationFrequency;
+  opportunity_delivery_channel: IOpportunityDeliveryChannel | null;
+}
+
+export interface IUpdateNotificationPreferencesRequest {
+  notifications_paused?: boolean;
+  notification_frequency?: NotificationFrequency;
+  opportunity_delivery_channel?: IOpportunityDeliveryChannel;
+}
+
+export type ChannelStatus = "active" | "connected" | "not_connected";
+
+export interface IDeliveryChannelStatus {
+  telegram: ChannelStatus;
+  whatsapp: ChannelStatus;
+}
