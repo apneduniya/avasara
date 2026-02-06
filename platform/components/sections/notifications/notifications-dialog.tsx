@@ -48,7 +48,7 @@ export default function NotificationsDialog({
     onOpenChange: (open: boolean) => void
 }) {
     const { preferences, channelsStatus, isLoading, updatePreferences, getTelegramBotLink } = useNotificationPreferences();
-    
+
     // Local state for optimistic updates and UI handling
     const [frequency, setFrequency] = useState<string>("realtime");
     const [emailEnabled, setEmailEnabled] = useState(true);
@@ -99,7 +99,7 @@ export default function NotificationsDialog({
         handleUpdatePreferences({ emailEnabled: enabled });
     };
 
-    const handleConnect = async (channelValue: string) => {
+    const handleConnect = async (channelValue: (typeof NOTIFICATION_CHANNELS)[number]["value"]) => {
         if (channelValue === "telegram") {
             if (!preferences?.opportunity_delivery_channel?.telegram_username) {
                 toast.error("Please set your Telegram username in your profile settings first.", {
@@ -173,15 +173,20 @@ export default function NotificationsDialog({
                         <div className="h-[1px] bg-slate-100" />
 
                         <div className="flex flex-col gap-4">
-                            <Label className="text-base font-semibold text-black">Delivery Channels</Label>
+                            <div>
+                                <Label className="text-base font-semibold text-black">Delivery Channels</Label>
+                                <span className="text-xs text-slate-500">
+                                    Select the delivery channel you want to use to receive notifications.
+                                </span>
+                            </div>
 
                             {NOTIFICATION_CHANNELS.map((channel) => {
                                 const status = channelsStatus?.[channel.value as keyof typeof channelsStatus] || "not_connected";
 
                                 return (
-                                    <DeliveryChannels 
-                                        key={channel.value} 
-                                        channel={channel} 
+                                    <DeliveryChannels
+                                        key={channel.value}
+                                        channel={channel}
                                         status={status}
                                         onConnect={() => handleConnect(channel.value)}
                                         onDisconnect={() => handleDisconnect(channel.value)}
@@ -200,11 +205,11 @@ export default function NotificationsDialog({
                                     Receive weekly digest and important emails
                                 </span>
                             </div>
-                            <Switch 
-                                id="email-notifs" 
-                                className="cursor-pointer" 
-                                checked={emailEnabled} 
-                                onCheckedChange={handleEmailToggle} 
+                            <Switch
+                                id="email-notifs"
+                                className="cursor-pointer"
+                                checked={emailEnabled}
+                                onCheckedChange={handleEmailToggle}
                             />
                         </div>
                     </div>
@@ -216,14 +221,14 @@ export default function NotificationsDialog({
 
 
 
-function DeliveryChannels({ 
-    channel, 
+function DeliveryChannels({
+    channel,
     status,
     onConnect,
     onDisconnect,
     onSetActive
-}: { 
-    channel: typeof NOTIFICATION_CHANNELS[number], 
+}: {
+    channel: typeof NOTIFICATION_CHANNELS[number],
     status: "active" | "connected" | "not_connected",
     onConnect: () => void,
     onDisconnect: () => void,
@@ -236,15 +241,15 @@ function DeliveryChannels({
         <div className="flex items-center justify-between group">
             <div className="flex items-center gap-3">
                 <div className="relative">
-                    <Image 
-                        src={channel.icon} 
-                        alt={channel.label} 
-                        width={32} 
-                        height={32} 
+                    <Image
+                        src={channel.icon}
+                        alt={channel.label}
+                        width={32}
+                        height={32}
                         className={cn(
                             "w-8 h-8 object-cover rounded-full transition-opacity",
                             !isConnected && "opacity-50 grayscale"
-                        )} 
+                        )}
                     />
                     {isActive && (
                         <div className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 border-2 border-white rounded-full" />
