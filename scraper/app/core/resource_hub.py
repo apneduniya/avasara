@@ -78,7 +78,7 @@ class ResourceHub(BaseResourceHub):
                 return None
 
             processed_opportunities = await self.post_process_opportunities(opportunity_data)
-            
+
             conversion_rate = (len(processed_opportunities) / len(self.resource_data)) * 100
             logger.info(
                 f"✅ Opportunity Generation Complete | "
