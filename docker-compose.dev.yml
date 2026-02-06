@@ -1,0 +1,239 @@
+services:
+  # Local PostgreSQL for development
+  postgres:
+    image: postgres:15
+    container_name: avasara-postgres-dev
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: avasara
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - monitoring
+
+  # Local Redis for development
+  redis:
+    image: redis:7-alpine
+    container_name: avasara-redis-dev
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - monitoring
+
+  # Local RabbitMQ for development
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: avasara-rabbitmq-dev
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - monitoring
+
+  # API Service (development version)
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: avasara-api-dev
+    env_file:
+      - .env
+    environment:
+      PYTHONPATH: /app:/shared:/infra
+      # Override production URLs with local development URLs
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/avasara
+      ASYNC_DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/avasara
+      REDIS_URL: redis://redis:6379
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./api:/app
+      - ./shared:/shared:ro
+      - ./infra:/infra:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    networks:
+      - monitoring
+
+  # Telegram Bot (development version)
+  telegram-bot:
+    build:
+      context: .
+      dockerfile: telegram-bot/Dockerfile
+    container_name: avasara-telegram-bot-dev
+    env_file:
+      - .env
+    environment:
+      PYTHONPATH: /app:/shared:/infra
+      API_URL: http://api:8000
+    volumes:
+      - ./telegram-bot:/app
+      - ./shared:/shared:ro
+      - ./infra:/infra:ro
+      - telegram-bot-logs:/app/logs
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from infra.config import config; print('Config loaded successfully')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - monitoring
+
+  # Scraper Worker Service (development version)
+  scraper:
+    build:
+      context: .
+      dockerfile: scraper/Dockerfile
+    container_name: avasara-scraper-dev
+    env_file:
+      - .env
+    environment:
+      PYTHONPATH: /app:/shared:/infra
+    volumes:
+      - ./scraper:/app
+      - ./shared:/shared:ro
+      - ./infra:/infra:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from infra.config import config; print('Config loaded successfully')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - monitoring
+
+  # Ranker Worker Service (development version)
+  ranker:
+    build:
+      context: .
+      dockerfile: ranker/Dockerfile
+    container_name: avasara-ranker-dev
+    env_file:
+      - .env
+    environment:
+      PYTHONPATH: /app:/shared:/infra
+    volumes:
+      - ./ranker:/app
+      - ./shared:/shared:ro
+      - ./infra:/infra:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from infra.config import config; print('Config loaded successfully')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - monitoring
+
+  # Notifier Worker Service (development version)
+  notifier:
+    build:
+      context: .
+      dockerfile: notifier/Dockerfile
+    container_name: avasara-notifier-dev
+    env_file:
+      - .env
+    environment:
+      PYTHONPATH: /app:/shared:/infra
+    volumes:
+      - ./notifier:/app
+      - ./shared:/shared:ro
+      - ./infra:/infra:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from infra.config import config; print('Config loaded successfully')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - monitoring
+
+  # Background Tasks Worker Service (development version)
+  background-tasks:
+    build:
+      context: .
+      dockerfile: background-tasks/Dockerfile
+    container_name: avasara-background-tasks-dev
+    env_file:
+      - .env
+    environment:
+      PYTHONPATH: /app:/shared:/infra
+    volumes:
+      - ./background-tasks:/app
+      - ./shared:/shared:ro
+      - ./infra:/infra:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from infra.config import config; print('Config loaded successfully')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - monitoring
+
+volumes:
+  postgres_data:
+  redis_data:
+  rabbitmq_data:
+  telegram-bot-logs:
+
+networks:
+  monitoring:
+    driver: bridge

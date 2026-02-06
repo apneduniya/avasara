@@ -30,3 +30,6 @@ lxml>=5.0
 
 # Logging
 structlog>=24.0
+
+# Fuzzy matching
+rapidfuzz>=3.0

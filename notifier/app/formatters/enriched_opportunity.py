@@ -19,6 +19,8 @@ from shared.utils.opportunity_link import get_custom_opportunity_link
 from shared.constants import OPPORTUNITY_TYPE_LABELS, SKILL_TAGS
 from infra.currency.converter import CurrencyConverter
 from infra.redis_client import get_redis_client
+from app.service.location_matcher import NotifierLocationMatcher
+
 
 logger = logging.getLogger(__name__)
 
@@ -94,9 +96,6 @@ def get_deadline_urgency(deadline: UTCDateTime) -> Optional[str]:
         return "Deadline this month"
 
     return None  # Not urgent enough to mention
-
-
-from notifier.app.service.location_matcher import NotifierLocationMatcher
 
 
 def check_location_match(opportunity: OpportunitySchema, user: UserProfileSchema) -> bool:
