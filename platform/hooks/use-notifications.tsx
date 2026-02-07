@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { NotificationsService } from "@/services/notifications";
 import { IUpdateNotificationPreferencesRequest } from "@/types/notifications";
+import { useAuth, authKeys } from "./use-auth";
 
 const notificationsService = new NotificationsService();
 
@@ -14,6 +15,7 @@ export const notificationsKeys = {
 
 export function useNotificationPreferences() {
   const queryClient = useQueryClient();
+  const { userId } = useAuth();
 
   const {
     data: preferences,
@@ -52,6 +54,11 @@ export function useNotificationPreferences() {
       if (response.success) {
         queryClient.setQueryData(notificationsKeys.preferences(), response.data);
         queryClient.invalidateQueries({ queryKey: notificationsKeys.channelsStatus() });
+        
+        // Also invalidate the user profile cache so alerts update immediately
+        if (userId) {
+          queryClient.invalidateQueries({ queryKey: authKeys.profile(userId) });
+        }
       }
     },
   });
