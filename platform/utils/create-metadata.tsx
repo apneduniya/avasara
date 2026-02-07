@@ -33,7 +33,7 @@ export function constructMetaData({
     keywords: keywords,
     metadataBase: new URL(basicInfo.website),
     alternates: {
-      canonical: url || basicInfo.website,
+      canonical: url,
     },
     icons: {
       icon: "/favicon.ico?v=1",

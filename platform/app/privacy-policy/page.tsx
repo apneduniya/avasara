@@ -3,6 +3,7 @@ import { constructMetaData } from "@/utils/create-metadata";
 export const metadata = constructMetaData({
   title: "Privacy Policy | Avasara",
   description: "Privacy Policy for Avasara - Opportunity aggregation platform",
+  url: "/privacy-policy",
 });
 
 export default function PrivacyPolicy() {
