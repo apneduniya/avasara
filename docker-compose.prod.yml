@@ -17,11 +17,11 @@ services:
     deploy:
       resources:
         limits:
+          cpus: '1.0'
+          memory: 512M
+        reservations:
           cpus: '0.5'
           memory: 256M
-        reservations:
-          cpus: '0.2'
-          memory: 128M
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/"]
       interval: 30s
@@ -82,11 +82,11 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '0.2'
-          memory: 128M
+          cpus: '0.5'
+          memory: 512M
         reservations:
-          cpus: '0.1'
-          memory: 64M
+          cpus: '0.2'
+          memory: 256M
     healthcheck:
       test: ["CMD", "python", "-c", "from infra.config import config; print('Config loaded successfully')"]
       interval: 30s
@@ -113,11 +113,11 @@ services:
     deploy:
       resources:
         limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
           cpus: '0.2'
           memory: 128M
-        reservations:
-          cpus: '0.1'
-          memory: 64M
     healthcheck:
       test: ["CMD", "python", "-c", "from infra.config import config; print('Config loaded successfully')"]
       interval: 30s
@@ -144,11 +144,11 @@ services:
     deploy:
       resources:
         limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
           cpus: '0.2'
           memory: 128M
-        reservations:
-          cpus: '0.1'
-          memory: 64M
     healthcheck:
       test: ["CMD", "python", "-c", "from infra.config import config; print('Config loaded successfully')"]
       interval: 30s
@@ -175,11 +175,11 @@ services:
     deploy:
       resources:
         limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
           cpus: '0.2'
           memory: 128M
-        reservations:
-          cpus: '0.1'
-          memory: 64M
     healthcheck:
       test: ["CMD", "python", "-c", "from infra.config import config; print('Config loaded successfully')"]
       interval: 30s
