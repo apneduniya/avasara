@@ -4,6 +4,7 @@ export const metadata = constructMetaData({
   title: "Terms and Conditions | Avasara",
   description:
     "Terms and Conditions for Avasara - Opportunity aggregation platform",
+  url: "/terms-and-conditions",
 });
 
 export default function TermsAndConditions() {

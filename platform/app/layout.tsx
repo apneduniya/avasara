@@ -11,7 +11,9 @@ import GoogleAnalytics from "@/components/analytics/google-analytics";
 import ConditionalVercelAnalytics from "@/components/analytics/vercel-analytics";
 import CookieConsent from "@/components/common/cookie-consent";
 
-export const metadata: Metadata = constructMetaData();
+export const metadata: Metadata = constructMetaData({
+  url: "/",
+});
 
 export default function RootLayout({
   children,

@@ -57,7 +57,7 @@ class StatusController:
                 }
             )
 
-    @status_router.get("/", response_model=BackendAPIResponse[StatusSchema], status_code=200)
+    @status_router.get("/", response_model=BackendAPIResponse, status_code=200)
     async def get_status(self):
         """Get current application status."""
         logger.info("Status check requested")
@@ -145,7 +145,7 @@ class StatusController:
                 background_workers=bg_workers_health
             )
             
-            return BackendAPIResponse[dict[str, Any]](
+            return BackendAPIResponse(
                 success=True,
                 message="Status retrieved successfully",
                 data={
@@ -155,7 +155,7 @@ class StatusController:
             )
         except Exception as e:
             logger.error(f"Error checking status: {e}", exc_info=True)
-            return BackendAPIResponse[dict[str, Any]](
+            return BackendAPIResponse(
                 success=False,
                 message=f"Error retrieving status: {str(e)}",
                 data={"status": "error"}
