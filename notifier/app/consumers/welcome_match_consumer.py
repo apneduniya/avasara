@@ -39,54 +39,60 @@ class WelcomeMatchConsumer:
                 logger.warning(f"User {payload.user_id} not found")
                 return
 
-            # 2. Get pre-computed rankings
-            rankings = await self.ranking_repo.get_user_ranked_opportunities(payload.user_id, limit=3)
-            
-            if not rankings:
-                logger.info(f"No pre-computed rankings found for user {payload.user_id}. Skipping welcome sequence.")
-                return
-
-            # 3. Fetch opportunity details
+            # 2. Get pre-computed rankings (Only if first connection)
             opportunities: list[OpportunitySchema] = []
-            for r in rankings:
-                opp = await self.opportunity_repo.get_by_id(cast(int, r.opportunity_id))
-                if opp:
-                    setattr(opp, '_relevance_score', r.score)
-                    opportunities.append(opp)
-
-            if not opportunities:
-                logger.warning(f"Rankings exist but opportunities could not be loaded for {payload.user_id}")
-                return
+            if payload.is_first_connection:
+                rankings = await self.ranking_repo.get_user_ranked_opportunities(payload.user_id, limit=3)
+                
+                if rankings:
+                    # 3. Fetch opportunity details
+                    for r in rankings:
+                        opp = await self.opportunity_repo.get_by_id(cast(int, r.opportunity_id))
+                        if opp:
+                            setattr(opp, '_relevance_score', r.score)
+                            opportunities.append(opp)
+                else:
+                    logger.info(f"No pre-computed rankings found for user {payload.user_id}.")
 
             # 4. Format and Dispatch
-            messages = WelcomeMatchFormatter.get_welcome_sequence(user, opportunities)
+            messages = WelcomeMatchFormatter.get_welcome_sequence(
+                user=user, 
+                opportunities=opportunities,
+                channel_type=payload.channel_type,
+                is_first_connection=payload.is_first_connection
+            )
 
             for i, msg_text in enumerate(messages):
                 from shared.queues import NotificationIntentPayload
                 from shared.constants.timestamp import utc_now
                 
-                # Assign current opportunity context
-                current_opp = opportunities[min(i-1, len(opportunities)-1)] if i > 0 else opportunities[0]
+                # Safely assign current opportunity context
+                current_opp = opportunities[min(max(0, i-1), len(opportunities)-1)] if opportunities else None
                 
                 mock_payload = NotificationIntentPayload(
                     user_id=user.user_id,
-                    opportunity_id=cast(int, current_opp.id),
-                    relevance_score=getattr(current_opp, '_relevance_score', 0.9),
+                    opportunity_id=cast(int, current_opp.id) if current_opp else 0,
+                    relevance_score=getattr(current_opp, '_relevance_score', 0.9) if current_opp else 0.0,
                     matched_skills=user.key_skills or [],
-                    opportunity_type=current_opp.opportunity_type or "match",
+                    opportunity_type=current_opp.opportunity_type if current_opp else "connection_confirmation",
                     location_match=True,
                     timestamp=utc_now()
                 )
 
                 # Build tracking parameters for analytics
-                score = getattr(current_opp, '_relevance_score', 0.9)
                 tracking_params = {
                     "utm_source": "telegram",
                     "utm_medium": "notification",
                     "utm_campaign": "welcome_match",
-                    "opportunity_id": str(current_opp.id or 0),
-                    "match_score": str(int(score * 100))
                 }
+                
+                if current_opp:
+                    score = getattr(current_opp, '_relevance_score', 0.9)
+                    tracking_params.update({
+                        "opportunity_id": str(current_opp.id or 0),
+                        "match_score": str(int(score * 100))
+                    })
+                
                 if user.opportunity_delivery_channel and user.opportunity_delivery_channel.telegram_username:
                     tracking_params["telegram_username"] = user.opportunity_delivery_channel.telegram_username
 

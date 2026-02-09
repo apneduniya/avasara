@@ -259,16 +259,23 @@ class UsersProfileService:
             
             # Detect new delivery channel connection
             newly_connected_channels = []
+            
+            # Check if any delivery channel was already connected (ignoring email)
+            existing_channel_info = existing_dict.get('opportunity_delivery_channel') or {}
+            was_any_channel_connected = (
+                existing_channel_info.get('is_telegram', False) or 
+                existing_channel_info.get('is_whatsapp', False)
+            )
+
             if 'opportunity_delivery_channel' in update_dict and update_dict['opportunity_delivery_channel'] is not None:
-                existing_channel = existing_profile.opportunity_delivery_channel or {}
                 update_channel = update_dict['opportunity_delivery_channel']
                 
-                if isinstance(existing_channel, dict) and isinstance(update_channel, dict):
+                if isinstance(existing_channel_info, dict) and isinstance(update_channel, dict):
                     # Check Telegram
-                    if update_channel.get('is_telegram', False) and not existing_channel.get('is_telegram', False):
+                    if update_channel.get('is_telegram', False) and not existing_channel_info.get('is_telegram', False):
                         newly_connected_channels.append('telegram')
                     # Check WhatsApp
-                    if update_channel.get('is_whatsapp', False) and not existing_channel.get('is_whatsapp', False):
+                    if update_channel.get('is_whatsapp', False) and not existing_channel_info.get('is_whatsapp', False):
                         newly_connected_channels.append('whatsapp')
 
             # Update profile
@@ -276,11 +283,15 @@ class UsersProfileService:
             
             # Trigger appropriate background tasks
             if newly_connected_channels:
+                # User is connecting a channel now. If they hadn't connected ANY channel before, this is the first time.
+                is_first_connection = not was_any_channel_connected
+                
                 for channel in newly_connected_channels:
                     background_tasks.add_task(
                         self.queue_publisher.publish_welcome_match_job,
                         user_id=user_id,
-                        channel_type=channel
+                        channel_type=channel,
+                        is_first_connection=is_first_connection
                     )
 
             if skills_changed:

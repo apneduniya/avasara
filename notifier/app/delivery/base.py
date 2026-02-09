@@ -13,7 +13,7 @@ class BaseDeliveryHandler(ABC):
     async def deliver(
         self, 
         user: Any, 
-        opportunity: Any, 
+        opportunity: Any | None, 
         message_text: str, 
         payload: NotificationIntentPayload,
         tracking_params: dict[str, str] | None = None
