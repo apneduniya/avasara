@@ -277,7 +277,7 @@ class UsersProfileService:
 
                     # If connecting for the first time, mark as onboarded in the channel JSON
                     if not was_already_onboarded and (update_channel.get('is_telegram', False) or update_channel.get('is_whatsapp', False)):
-                        setattr(update_channel, 'has_delivery_channel_connected_before', True)
+                        update_channel['has_delivery_channel_connected_before'] = True # type: ignore
                         update_dict['opportunity_delivery_channel'] = update_channel
 
             # Update profile
