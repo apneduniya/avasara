@@ -12,6 +12,8 @@ from shared.queues import RecomputeForUserPayload
 from shared.events import RANK_OPPORTUNITY
 from infra.rabbitmq import RabbitMQClient, RabbitMQMessage
 from app.service.ranking_trigger import RankingTriggerService
+from app.service.debounce import RankingDebounceService
+
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +69,11 @@ class RecomputeConsumer:
                 should_trigger = await self.trigger_service.trigger_scrape_recompute(
                     user_id=payload.user_id,
                     platform_name=platform_name
+                )
+
+            elif payload.reason == "no_ranked_opportunities":
+                should_trigger = await self.trigger_service.trigger_no_ranked_opportunities_recompute(
+                    user_id=payload.user_id,
                 )
             else:
                 # Manual or other triggers - no debouncing

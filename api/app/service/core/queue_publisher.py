@@ -53,7 +53,7 @@ class QueuePublisher:
     async def publish_recompute_job(
         self,
         user_id: str,
-        reason: str = "cache_miss",
+        reason: str = "no_ranked_opportunities",
         change_type: Optional[str] = None,
     ) -> None:
         """
@@ -63,7 +63,7 @@ class QueuePublisher:
         
         Args:
             user_id: User ID to recompute for
-            reason: Reason for recompute (e.g., 'cache_miss', 'user_interaction', 'profile_update')
+            reason: Reason for recompute (e.g., 'no_ranked_opportunities', 'user_interaction', 'profile_update')
             change_type: For profile updates: 'skills' or 'preferences'
         """
         # Build reason string with change type if provided

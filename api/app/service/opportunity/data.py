@@ -245,13 +245,15 @@ class OpportunityService:
                 if opp_id_str in interactions:
                     interaction_data = interactions[opp_id_str]
                     opp.user_interaction = t.cast(t.Any, interaction_data.get("interaction_type"))
-                    opp.user_dislike_reason = interaction_data.get("dislike_reason")
+                    opp.user_dislike_reason = t.cast(t.Any, interaction_data.get("dislike_reason"))
+                    opp.is_bookmarked = t.cast(t.Any, interaction_data.get("is_bookmarked"))
                     
             return opportunities
         except Exception as e:
             logger.error(f"Error populating user interactions: {e}")
             return opportunities
-    async def get_liked_opportunities(
+            
+    async def get_bookmarked_opportunities(
         self,
         user_id: str,
         pageable: PageRequestSchema,
@@ -259,8 +261,8 @@ class OpportunityService:
         preferred_currency: str | None = None,
         session: AsyncSession | None = None
     ) -> PageResponseSchema[OpportunitySchema]:
-        """Get paginated list of opportunities liked by the user."""
-        logger.debug(f"Getting liked opportunities for user {user_id} - page: {pageable.page}, size: {pageable.size}")
+        """Get paginated list of opportunities bookmarked by the user."""
+        logger.debug(f"Getting bookmarked opportunities for user {user_id} - page: {pageable.page}, size: {pageable.size}")
         
         try:
             # Get effective currency
@@ -269,7 +271,7 @@ class OpportunityService:
             )
             
             # Fetch from repository
-            opportunities, total_count = await self.opportunity_repository.get_liked_opportunities(
+            opportunities, total_count = await self.opportunity_repository.get_bookmarked_opportunities(
                 user_id=user_id,
                 pageable=pageable,
                 expired=expired,
@@ -284,7 +286,7 @@ class OpportunityService:
                 opportunities_schema_list, effective_currency
             )
             
-            # Populate interaction status (they are all 'liked', but this ensures the schema is full)
+            # Populate interaction status (they are all 'bookmarked', but this ensures the schema is full)
             await self._populate_user_interactions(opportunities_schema_list, user_id, session)
             
             # Calculate pagination
@@ -298,5 +300,5 @@ class OpportunityService:
                 total_pages=total_pages
             )
         except Exception as e:
-            logger.error(f"Error getting liked opportunities for user {user_id}: {e}", exc_info=True)
+            logger.error(f"Error getting bookmarked opportunities for user {user_id}: {e}", exc_info=True)
             raise

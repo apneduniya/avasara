@@ -20,7 +20,8 @@ class PublicOpportunityResponse(BaseModel):
     platform_name: str
     is_verified: bool | None = False
     is_featured: bool | None = False
-    user_interaction: Literal["like", "dislike", None] | None = None
+    user_interaction: Literal["like", "dislike",  None] | None = None
+    is_bookmarked: bool | None = None
     user_dislike_reason: str | None = None
     created_at: UTCDateTime | None = None
     updated_at: UTCDateTime | None = None

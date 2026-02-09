@@ -277,7 +277,7 @@ class UserOpportunityInteractionRepository(GenericRepository[UserOpportunityInte
         opportunity_ids: List[str],
         session: AsyncSession | None = None
     ) -> Dict[str, UserOpportunityInteractionOrm]:
-        """Get user interactions (like/dislike only) for multiple opportunities."""
+        """Get user interactions (like/dislike/bookmark only) for multiple opportunities."""
         if not opportunity_ids:
             return {}
         

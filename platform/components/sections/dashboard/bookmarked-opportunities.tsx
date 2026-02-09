@@ -2,27 +2,27 @@
 
 import { MiniOpportunityCard, MiniOpportunityCardSkeleton } from "@/components/common/cards/opportunity";
 import { useAuth } from "@/hooks/use-auth";
-import { useLikedOpportunities } from "@/hooks/use-opportunities";
+import { useBookmarkedOpportunities } from "@/hooks/use-opportunities";
 import Link from "next/link";
 import { ArrowRightIcon } from "lucide-react";
 
 
-export default function LikedOpportunities() {
+export default function BookmarkedOpportunities() {
     const { userId, isLoading: isAuthLoading } = useAuth();
     const {
         opportunities,
         isLoading: isOpportunitiesLoading,
-    } = useLikedOpportunities({}, !!userId);
+    } = useBookmarkedOpportunities({}, !!userId);
 
     if (isAuthLoading || isOpportunitiesLoading)
         return (
             <>
                 <div className="flex flex-col gap-5">
                     <div className="flex items-center justify-between">
-                        <h1 className="font-semibold text-2xl text-black">Liked</h1>
+                        <h1 className="font-semibold text-2xl text-black">Bookmarks</h1>
                     </div>
-                    <MiniOpportunityCardSkeleton variant="liked" />
-                    <MiniOpportunityCardSkeleton variant="liked" />
+                    <MiniOpportunityCardSkeleton variant="bookmarked" />
+                    <MiniOpportunityCardSkeleton variant="bookmarked" />
                 </div>
             </>
         );
@@ -36,10 +36,10 @@ export default function LikedOpportunities() {
         <>
             <div className="flex flex-col gap-5">
                 <div className="flex items-baseline justify-between">
-                    <h1 className="font-semibold text-2xl text-black">Liked</h1>
+                    <h1 className="font-semibold text-2xl text-black">Bookmarks</h1>
                     {opportunities.length > 3 && (
                         <Link
-                            href="/dashboard/liked"
+                            href="/dashboard/bookmarked"
                             className="text-blue-primary hover:underline text-sm font-medium flex items-center gap-1"
                         >
                             View all
@@ -48,7 +48,7 @@ export default function LikedOpportunities() {
                     )}
                 </div>
                 {topOpportunities.map((opportunity) => (
-                    <MiniOpportunityCard key={opportunity.id} opportunity={opportunity} variant="liked" />
+                    <MiniOpportunityCard key={opportunity.id} opportunity={opportunity} variant="bookmarked" />
                 ))}
             </div>
         </>

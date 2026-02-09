@@ -681,7 +681,7 @@ export class OpportunitiesService {
     }
   }
 
-  async getLiked(
+  async getBookmarked(
     params: OpportunitiesParams,
     signal?: AbortSignal,
   ): Promise<ApiResponse<PageResponse<IOpportunity>>> {
@@ -689,7 +689,7 @@ export class OpportunitiesService {
       const response: ApiResponse<PageResponse<IOpportunity>> =
         await callBackendApi(
           {
-            endpoint: BackendApiEndpoint.OPPORTUNITIES_LIKED,
+            endpoint: BackendApiEndpoint.OPPORTUNITIES_BOOKMARKED,
             method: "GET",
             params: {
               page: params.page?.toString() || "1",
@@ -706,7 +706,7 @@ export class OpportunitiesService {
       if (!response.success) {
         return buildApiResponse({
           success: false,
-          error: response.error || "Failed to get liked opportunities",
+          error: response.error || "Failed to get bookmarked opportunities",
         });
       }
 
@@ -745,7 +745,39 @@ export class OpportunitiesService {
           error instanceof Error
             ? error.message
             : "Network error. Please try again.",
-        message: "Failed to get liked opportunities",
+        message: "Failed to get bookmarked opportunities",
+      });
+    }
+  }
+
+  async bookmarkOpportunity(
+    opportunityId: string,
+  ): Promise<ApiResponse<{ interaction: "bookmark" | null }>> {
+    try {
+      const response = await callBackendApi<{ interaction: "bookmark" | null }>({
+        endpoint: `/opportunities/${opportunityId}/bookmark`,
+        method: "POST",
+      });
+
+      if (!response.success) {
+        return buildApiResponse({
+          success: false,
+          error: response.error || "Failed to bookmark opportunity",
+        });
+      }
+
+      return buildApiResponse({
+        success: true,
+        data: response.data || { interaction: null }
+      });
+    } catch (error) {
+      return buildApiResponse({
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Network error. Please try again.",
+        message: "Failed to bookmark opportunity",
       });
     }
   }

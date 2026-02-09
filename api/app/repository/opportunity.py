@@ -1,10 +1,11 @@
 from typing import List, Tuple, Literal, cast
 from contextlib import AsyncExitStack
 
-from sqlalchemy import select, func, or_, and_, cast as sa_cast, String, BigInteger
+from sqlalchemy import select, func, or_, and_, cast as sa_cast, String, BigInteger, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shared.models.opportunity import OpportunityOrm
+from shared.models.user_bookmark import UserBookmarkOrm
 from app.repository.base import GenericRepository
 from infra.postgres.session import get_db_session
 from app.core.logging import logger
@@ -29,6 +30,44 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
     def __init__(self):
         super().__init__(OpportunityOrm)
         logger.debug("Initialized OpportunityRepository")
+
+    async def increment_interaction_counts(
+        self,
+        opportunity_id: int,
+        field: Literal["like_count", "view_count", "dislike_count", "click_count", "bookmark_count"],
+        amount: int = 1,
+        session: AsyncSession | None = None
+    ) -> bool:
+        """
+        Atomically increment interaction counts for an opportunity.
+        """
+        async with AsyncExitStack() as stack:
+            s = session or await stack.enter_async_context(get_db_session())
+            try:
+                # Update both the specific field and the total interaction_count
+                # Use func.greatest to ensure counts never drop below zero
+                stmt = (
+                    update(OpportunityOrm)
+                    .where(OpportunityOrm.id == opportunity_id)
+                    .values(
+                        {
+                            field: func.greatest(0, getattr(OpportunityOrm, field) + amount),
+                            "interaction_count": func.greatest(0, OpportunityOrm.interaction_count + amount)
+                        }
+                    )
+                )
+                await s.execute(stmt)
+                if not session:
+                    await s.commit()
+                else:
+                    await s.flush()
+                logger.debug(f"Incremented {field} for opportunity {opportunity_id} by {amount}")
+                return True
+            except Exception as e:
+                logger.error(f"Error incrementing {field} for opportunity {opportunity_id}: {e}")
+                if not session:
+                    await s.rollback()
+                return False
 
     async def save_multiple(self, entities: List[OpportunityOrm]) -> List[OpportunityOrm]:
         """
@@ -294,24 +333,19 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
                 opportunities = list((await s.execute(query)).scalars().all())
             return opportunities, total_count
             
-    async def get_liked_opportunities(
+    async def get_bookmarked_opportunities(
         self,
         user_id: str,
         pageable,
         expired: bool | None = None,
         session: AsyncSession | None = None
     ) -> Tuple[List[OpportunityOrm], int]:
-        """Fetch opportunities liked by a specific user with pagination."""
-        from shared.models.user_opportunity_interaction import UserOpportunityInteractionOrm
-        
+        """Fetch opportunities bookmarked by a specific user with pagination."""
         async with AsyncExitStack() as stack:
             s = session or await stack.enter_async_context(get_db_session())
             
-            # Subquery to join with interaction table
-            # Since opportunity_id is String in interactions and BigInteger id in opportunities
             conditions = [
-                UserOpportunityInteractionOrm.user_id == user_id,
-                UserOpportunityInteractionOrm.interaction_type == 'like'
+                UserBookmarkOrm.user_id == user_id
             ]
             
             now = utc_now()
@@ -324,29 +358,27 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
             conditions.append(OpportunityOrm.is_archived.is_not(True))
 
             # Combined query with join
-            # We filter by UserOpportunityInteractionOrm and return OpportunityOrm
             stmt = (
                 select(OpportunityOrm)
                 .join(
-                    UserOpportunityInteractionOrm, 
-                    OpportunityOrm.id == sa_cast(UserOpportunityInteractionOrm.opportunity_id, BigInteger)
+                    UserBookmarkOrm, 
+                    OpportunityOrm.id == sa_cast(UserBookmarkOrm.opportunity_id, BigInteger)
                 )
                 .where(and_(*conditions))
             )
             
             # Count query
-            count_stmt = select(func.count()).select_from(UserOpportunityInteractionOrm).where(and_(
-                UserOpportunityInteractionOrm.user_id == user_id,
-                UserOpportunityInteractionOrm.interaction_type == 'like'
-            ))
+            count_stmt = select(func.count()).select_from(UserBookmarkOrm).where(
+                UserBookmarkOrm.user_id == user_id
+            )
             # If we have opportunity filters (like expired), we need the join in count too
             if expired is not None:
                 count_stmt = (
                     select(func.count())
                     .select_from(OpportunityOrm)
                     .join(
-                        UserOpportunityInteractionOrm, 
-                        OpportunityOrm.id == sa_cast(UserOpportunityInteractionOrm.opportunity_id, BigInteger)
+                        UserBookmarkOrm, 
+                        OpportunityOrm.id == sa_cast(UserBookmarkOrm.opportunity_id, BigInteger)
                     )
                     .where(and_(*conditions))
                 )
@@ -356,9 +388,9 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
             opportunities = []
             if total_count > 0:
                 sort_col = getattr(OpportunityOrm, pageable.sort or 'created_at')
-                # Sort by interaction creation time by default to show most recently liked first
+                # Sort by interaction creation time by default to show most recently bookmarked first
                 if not pageable.sort:
-                    stmt = stmt.order_by(UserOpportunityInteractionOrm.created_at.desc())
+                    stmt = stmt.order_by(UserBookmarkOrm.created_at.desc())
                 else:
                     stmt = stmt.order_by(pageable.sql_sort(sort_col))
                 

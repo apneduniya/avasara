@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { useSmartOpportunities, useLikedOpportunities } from "@/hooks/use-opportunities";
+import { useSmartOpportunities, useBookmarkedOpportunities } from "@/hooks/use-opportunities";
 import OpportunityCard, { OpportunityCardSkeleton } from "@/components/common/cards/opportunity";
 import { OpportunityTypeFilter, OpportunityDeadlineFilter } from "@/types/opportunities";
 import MicroCopy from "@/components/common/micro-copy";
@@ -17,14 +17,14 @@ interface DashboardOpportunitiesProps {
   type?: OpportunityTypeFilter;
   deadline?: OpportunityDeadlineFilter;
   heading?: string;
-  isLiked?: boolean;
+  isBookmarked?: boolean;
 }
 
 function DashboardOpportunitiesContent({
   type,
   deadline,
   heading,
-  isLiked,
+  isBookmarked,
 }: DashboardOpportunitiesProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -39,12 +39,12 @@ function DashboardOpportunitiesContent({
   const smartOpportunities = useSmartOpportunities(
     userId || "",
     { page: currentPage, type, deadline },
-    !!userId && !isLiked
+    !!userId && !isBookmarked
   );
 
-  const likedOpportunities = useLikedOpportunities(
+  const bookmarkedOpportunities = useBookmarkedOpportunities(
     { page: currentPage, type, deadline },
-    !!userId && !!isLiked
+    !!userId && !!isBookmarked
   );
 
   const {
@@ -54,7 +54,7 @@ function DashboardOpportunitiesContent({
     isRecomputing,
     error,
     hasNextPage,
-  } = isLiked ? likedOpportunities : smartOpportunities;
+  } = isBookmarked ? bookmarkedOpportunities : smartOpportunities;
 
   const sessionStartRef = useRef<number>(Date.now());
   const opportunitiesViewedRef = useRef<Set<string>>(new Set());
@@ -101,24 +101,24 @@ function DashboardOpportunitiesContent({
       });
 
       // Track GA4 view_item_list event (SEO/business metric)
-      const listId = isLiked ? "liked" : (type || "for-you");
-      const listName = isLiked
-        ? "Liked Opportunities"
-        : (type
-          ? `${type.charAt(0).toUpperCase() + type.slice(1)} Opportunities`
-          : "All Opportunities");
+    const listId = isBookmarked ? "bookmarked" : (type || "for-you");
+    const listName = isBookmarked
+      ? "Bookmarked Opportunities"
+      : (type
+        ? `${type.charAt(0).toUpperCase() + type.slice(1)} Opportunities`
+        : "Opportunities handpicked for you");
 
-      trackGA4Event("view_item_list", {
-        item_list_id: listId,
-        item_list_name: listName,
-        items: opportunities.slice(0, 10).map(opp => ({
-          item_id: opp.view_link,
-          item_name: opp.title,
-          item_category: opp.opportunity_type,
-        })),
-      });
-    }
-  }, [type, deadline, isAuthLoading, isOpportunitiesLoading, opportunities.length, currentPage]);
+    trackGA4Event("view_item_list", {
+      item_list_id: listId,
+      item_list_name: listName,
+      items: opportunities.slice(0, 10).map(opp => ({
+        item_id: opp.view_link,
+        item_name: opp.title,
+        item_category: opp.opportunity_type,
+      })),
+    });
+  }
+}, [type, deadline, isAuthLoading, isOpportunitiesLoading, opportunities.length, currentPage, isBookmarked]);
 
   // Track errors
   useEffect(() => {

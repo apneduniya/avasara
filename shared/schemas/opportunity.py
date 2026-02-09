@@ -35,6 +35,7 @@ class OpportunitySchema(BaseSchema):
     duplicate_of_id: t.Optional[int] = None
     duplicate_score: t.Optional[float] = None
     user_interaction: t.Optional[t.Literal["like", "dislike", None]] = None 
+    is_bookmarked: t.Optional[bool] = False
     user_dislike_reason: t.Optional[str] = None
     
     # Trending and interaction tracking
@@ -42,6 +43,7 @@ class OpportunitySchema(BaseSchema):
     trending_updated_at: t.Optional[UTCDateTime] = None
     interaction_count: t.Optional[int] = 0
     like_count: t.Optional[int] = 0
+    bookmark_count: t.Optional[int] = 0
     view_count: t.Optional[int] = 0
     dislike_count: t.Optional[int] = 0
     click_count: t.Optional[int] = 0
@@ -118,11 +120,13 @@ class OpportunitySchema(BaseSchema):
             duplicate_of_id=cast(int | None, orm.duplicate_of_id),
             duplicate_score=cast(float | None, orm.duplicate_score),
             user_interaction=None,
+            is_bookmarked=False,
             user_dislike_reason=None,
             trending_score=cast(float | None, orm.trending_score) or 0.0,
             trending_updated_at=cast(UTCDateTime | None, orm.trending_updated_at),
             interaction_count=cast(int | None, orm.interaction_count) or 0,
             like_count=cast(int | None, orm.like_count) or 0,
+            bookmark_count=cast(int | None, orm.bookmark_count) or 0,
             view_count=cast(int | None, orm.view_count) or 0,
             dislike_count=cast(int | None, orm.dislike_count) or 0,
             click_count=cast(int | None, orm.click_count) or 0,

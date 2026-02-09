@@ -9,6 +9,7 @@ import logging
 from typing import Dict, Any
 
 from app.repository.user_opportunity_interaction import UserOpportunityInteractionRepository
+from app.repository.user_bookmark import UserBookmarkRepository
 from app.repository.opportunity import OpportunityRepository
 from app.repository.ranking import RankingRepository
 from shared.queues import ProcessFeedbackPayload
@@ -23,12 +24,14 @@ class FeedbackConsumer:
     
     Handles user interactions with opportunities:
     - Likes: Positive signal for ranking
+    - Bookmarks: Standalone saving mechanism
     - Dislikes: Negative signal with optional reason
     - Views: Implicit interest tracking
     """
     
     def __init__(self):
         self.interaction_repo = UserOpportunityInteractionRepository()
+        self.bookmark_repo = UserBookmarkRepository()
         self.opportunity_repo = OpportunityRepository()
         self.ranking_repo = RankingRepository()
     
@@ -57,6 +60,8 @@ class FeedbackConsumer:
                     await self._handle_click(payload)
                 elif payload.interaction_type == "like":
                     await self._handle_like(payload)
+                elif payload.interaction_type == "bookmark":
+                    await self._handle_bookmark(payload)
                 elif payload.interaction_type == "dislike":
                     await self._handle_dislike(payload)
                 else:
@@ -67,6 +72,8 @@ class FeedbackConsumer:
                 logger.info(f"Persistence skipped for {payload.interaction_type}, updating counts only")
                 if payload.interaction_type == "like":
                     await self._handle_like_counts_only(payload)
+                elif payload.interaction_type == "bookmark":
+                    await self._handle_bookmark_counts_only(payload)
                 elif payload.interaction_type == "dislike":
                     await self._handle_dislike_counts_only(payload)
             
@@ -161,6 +168,20 @@ class FeedbackConsumer:
                 # Update counts: decrement dislike, increment like
                 await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "dislike_count", -1)
                 await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "like_count", 1)
+
+    async def _handle_bookmark(self, payload: ProcessFeedbackPayload) -> None:
+        """Handle bookmark interaction (standalone behavior)."""
+        # Perform toggle in bookmark table
+        result = await self.bookmark_repo.toggle_bookmark(
+            user_id=payload.user_id,
+            opportunity_id=str(payload.opportunity_id)
+        )
+        
+        # Update bookmark count on opportunity
+        if result:
+            await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "bookmark_count", 1)
+        else:
+            await self.opportunity_repo.increment_interaction_counts(payload.opportunity_id, "bookmark_count", -1)
             
     async def _handle_dislike(self, payload: ProcessFeedbackPayload) -> None:
         """Handle dislike interaction with optional reason."""
@@ -204,4 +225,8 @@ class FeedbackConsumer:
     async def _handle_dislike_counts_only(self, payload: ProcessFeedbackPayload) -> None:
         """Delegate to the idempotent handle_dislike logic."""
         await self._handle_dislike(payload)
+
+    async def _handle_bookmark_counts_only(self, payload: ProcessFeedbackPayload) -> None:
+        """Delegate to the idempotent handle_bookmark logic."""
+        await self._handle_bookmark(payload)
 
