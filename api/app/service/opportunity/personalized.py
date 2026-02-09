@@ -61,15 +61,16 @@ class PersonalizedOpportunityService:
                 limit=config.FOR_YOU_RANKING_LIMIT,
                 session=session
             )
-            
-            if ranked_opportunities is None:
-                logger.info(f"No precomputed ranking found for user {user_id}")
+
+            # Recompute if no ranking found
+            if not ranked_opportunities:
+                logger.info(f"No precomputed ranking found or empty for user {user_id}. Triggering recompute.")
 
                 # Trigger background recompute
                 background_tasks.add_task(
                     self.queue_publisher.publish_recompute_job,
                     user_id=user_id,
-                    reason="cache_miss"
+                    reason="no_ranked_opportunities"
                 )
                 return self._empty_response(pageable)
             
@@ -77,7 +78,10 @@ class PersonalizedOpportunityService:
 
             # Apply filters
             filtered_opportunities = self._apply_filters(
-                ranked_opportunities, deadline, expired, type_category
+                [opp for opp in ranked_opportunities if opp is not None],
+                deadline,
+                expired,
+                type_category
             )
 
             # Optimized: Apply pagination BEFORE expensive currency conversion

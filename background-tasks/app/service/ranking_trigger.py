@@ -20,6 +20,7 @@ class RankingTriggerService:
     PRIORITY_SCRAPE = 3  # New opportunities scraped
     PRIORITY_FEEDBACK = 2  # User feedback accumulated
     PRIORITY_PROFILE = 1  # Profile changes
+    PRIORITY_NO_RANKED_OPPORTUNITIES = 0  # No ranked opportunities
     
     def __init__(self):
         self.rabbitmq = RabbitMQClient()
@@ -145,6 +146,40 @@ class RankingTriggerService:
             logger.error(f"Error triggering scrape recompute for user {user_id}: {e}")
             return False
     
+    async def trigger_no_ranked_opportunities_recompute(
+        self,
+        user_id: str,
+    ) -> bool:
+        """
+        Trigger recompute due to no ranked opportunities.
+        """
+        try:
+            should_trigger = await self.debounce_service.should_trigger_recompute(
+                user_id=user_id,
+                trigger_type="no_ranked_opportunities"
+            )
+            
+            if not should_trigger:
+                logger.debug(f"No ranked opportunities recompute debounced for user {user_id}")
+                return False
+
+            rank_payload = {
+                "user_id": user_id,
+                "reason": f"no_ranked_opportunities",
+                "recompute_type": "user_specific"
+            }
+            
+            # Publish directly to ranker with highest priority
+            await self._publish_to_ranker(rank_payload, self.PRIORITY_NO_RANKED_OPPORTUNITIES)
+            
+            logger.info(f"Triggered no ranked opportunities recompute for user {user_id}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error triggering no ranked opportunities recompute for user {user_id}: {e}")
+            return False
+    
+
     async def _publish_to_ranker(
         self,
         payload: dict,

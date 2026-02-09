@@ -98,9 +98,10 @@ export function useSmartOpportunities(
     refetchOnWindowFocus: false,
     refetchOnMount: false,
     // If empty result, refetch every 20 seconds to check if rankings are ready
+    // Max 3 refetch attempts to avoid infinite polling
     refetchInterval: (query) => {
       const data = query.state.data as any;
-      if (data && data.total_count === 0) {
+      if (data && data.total_count === 0 && query.state.dataUpdateCount <= 2) {
         return 20_000;
       }
       return false;

@@ -3,7 +3,7 @@ Service for reading precomputed user rankings.
 """
 
 import logging
-from typing import List, Optional, cast
+from typing import cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shared.schemas.opportunity import OpportunitySchema
@@ -29,7 +29,7 @@ class RankingReadService:
         user_id: str,
         limit: int = config.RANKING_RECENT_OPPORTUNITIES_LIMIT,
         session: AsyncSession | None = None
-    ) -> Optional[List[OpportunitySchema]]:
+    ) -> list[OpportunitySchema | None]:
         """
         Get precomputed ranked opportunities for a user.
         
@@ -46,7 +46,7 @@ class RankingReadService:
             snapshot = await self.ranking_repo.get_user_ranking_snapshot(user_id, session)
             if not snapshot:
                 logger.debug(f"No ranking snapshot found for user {user_id}")
-                return None
+                return []
             
             # Get ranked opportunity IDs
             rankings = await self.ranking_repo.get_user_ranked_opportunities(
@@ -81,7 +81,7 @@ class RankingReadService:
             
         except Exception as e:
             logger.error(f"Error getting ranked opportunities for user {user_id}: {e}", exc_info=True)
-            return None
+            return []
     
     async def has_recent_ranking(
         self,

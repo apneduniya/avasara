@@ -18,6 +18,7 @@ class RankingDebounceService:
     PROFILE_SKILLS_DEBOUNCE = 0  # Immediate for critical changes
     PROFILE_PREFERENCES_DEBOUNCE = 300  # 5 minutes for minor changes
     FEEDBACK_DEBOUNCE = 900  # 15 minutes for feedback accumulation
+    NO_RANKED_OPPORTUNITIES_DEBOUNCE = 60 * 60 * 6  # 6 hours for no ranked opportunities
     
     async def _get_redis(self):
         """Get Redis client with error handling."""
@@ -37,7 +38,7 @@ class RankingDebounceService:
         
         Args:
             user_id: User ID
-            trigger_type: Type of trigger ('profile_change', 'feedback')
+            trigger_type: Type of trigger ('profile_change', 'feedback', 'no_ranked_opportunities')
             change_type: For profile_change: 'skills' or 'preferences'
             
         Returns:
@@ -56,6 +57,8 @@ class RankingDebounceService:
                     debounce_seconds = self.PROFILE_PREFERENCES_DEBOUNCE
             elif trigger_type == "feedback":
                 debounce_seconds = self.FEEDBACK_DEBOUNCE
+            elif trigger_type == "no_ranked_opportunities":
+                debounce_seconds = self.NO_RANKED_OPPORTUNITIES_DEBOUNCE
             else:
                 # Unknown trigger type, allow immediately
                 return True
