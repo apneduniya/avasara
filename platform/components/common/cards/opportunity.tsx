@@ -163,7 +163,7 @@ export default function OpportunityCard({
 
   return (
     <>
-      <div className="w-full p-4 md:pr-10 pb-6 flex gap-4 md:gap-6 border-b border-slate-200">
+      <div className="w-full p-4 md:pr-10 pb-6 pl-0 flex gap-4 md:gap-6 border-b border-slate-200">
         {/** Left Side */}
         <div>
           <Avatar className="w-14 h-14 md:w-16 md:h-16 rounded select-none">
