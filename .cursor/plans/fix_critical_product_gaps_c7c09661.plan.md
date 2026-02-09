@@ -69,6 +69,7 @@ todos:
       - register_handlers
       - notification_filter
       - cold_start_service
+isProject: false
 ---
 
 # Fix All Critical Product Gaps
@@ -111,13 +112,15 @@ graph TB
     messageSuite --> controlsHandler
 ```
 
+
+
 ---
 
 ## Gap 1: Onboarding Flow (Priority 1)
 
 ### Database Changes
 
-**Migration:** [`server/alembic/versions/TIMESTAMP_add_user_preferences.py`](server/alembic/versions/TIMESTAMP_add_user_preferences.py)Add columns to `users_profiles`:
+**Migration:** `[server/alembic/versions/TIMESTAMP_add_user_preferences.py](server/alembic/versions/TIMESTAMP_add_user_preferences.py)`Add columns to `users_profiles`:
 
 - `onboarding_completed` (Boolean, default False)
 - `onboarding_completed_at` (DateTime, nullable)
@@ -126,7 +129,7 @@ graph TB
 
 ### Message Suite Implementation
 
-**New File:** [`shared/messages/onboarding.py`](shared/messages/onboarding.py)Create 4-message onboarding suite with delays:
+**New File:** `[shared/messages/onboarding.py](shared/messages/onboarding.py)`Create 4-message onboarding suite with delays:
 
 ```python
 FIRST_TOUCH_CONNECTION_SUITE = MessageSuite(
@@ -144,7 +147,7 @@ FIRST_TOUCH_CONNECTION_SUITE = MessageSuite(
 
 ### Handler Update
 
-**Update:** [`telegram-bot/app/handlers/base.py`](telegram-bot/app/handlers/base.py)Modify `/start connect_telegram` handler to:
+**Update:** `[telegram-bot/app/handlers/base.py](telegram-bot/app/handlers/base.py)`Modify `/start connect_telegram` handler to:
 
 1. Call existing MessageSender.send_suite() (already implemented at line 52)
 2. Mark onboarding as completed via API call to backend
@@ -156,7 +159,7 @@ FIRST_TOUCH_CONNECTION_SUITE = MessageSuite(
 
 ### New Telegram Handler
 
-**New File:** [`telegram-bot/app/handlers/controls.py`](telegram-bot/app/handlers/controls.py)Implement commands:
+**New File:** `[telegram-bot/app/handlers/controls.py](telegram-bot/app/handlers/controls.py)`Implement commands:
 
 - `/pause` - Pause all notifications
 - `/resume` - Resume notifications
@@ -169,21 +172,21 @@ Each command calls backend API to update user preferences.
 
 ### Backend API Endpoints
 
-**Update:** [`server/app/controllers/users_profile.py`](server/app/controllers/users_profile.py)Add new endpoints:
+**Update:** `[server/app/controllers/users_profile.py](server/app/controllers/users_profile.py)`Add new endpoints:
 
 - `PUT /users/preferences/notifications` - Update notification preferences
 - `GET /users/preferences/notifications` - Get current preferences
 
 ### Service Layer
 
-**Update:** [`server/app/service/users/profile.py`](server/app/service/users/profile.py)Add methods:
+**Update:** `[server/app/service/users/profile.py](server/app/service/users/profile.py)`Add methods:
 
 - `update_notification_preferences(user_id, paused, frequency)`
 - `get_notification_preferences(user_id)`
 
 ### Notification Filter
 
-**Update:** [`server/app/service/notification/telegram.py`](server/app/service/notification/telegram.py)Before sending notifications, check:
+**Update:** `[server/app/service/notification/telegram.py](server/app/service/notification/telegram.py)`Before sending notifications, check:
 
 1. User has `notifications_paused == False`
 2. Respect `notification_frequency` (queue for batch if daily/weekly)
@@ -194,7 +197,7 @@ Each command calls backend API to update user preferences.
 
 ### Skills Mapping
 
-**New File:** [`server/app/static/skill_synonyms.py`](server/app/static/skill_synonyms.py)Create skill synonym mappings:
+**New File:** `[server/app/static/skill_synonyms.py](server/app/static/skill_synonyms.py)`Create skill synonym mappings:
 
 ```python
 SKILL_SYNONYMS = {
@@ -220,7 +223,7 @@ SKILL_HIERARCHY = {
 
 ### Matcher Update
 
-**Update:** [`server/app/service/opportunity/matcher.py`](server/app/service/opportunity/matcher.py)Modify `_validate_and_normalize_skills()` method to:
+**Update:** `[server/app/service/opportunity/matcher.py](server/app/service/opportunity/matcher.py)`Modify `_validate_and_normalize_skills()` method to:
 
 1. Check synonyms for each skill
 2. Map to canonical skill name
@@ -240,7 +243,7 @@ SKILL_HIERARCHY = {
 
 ### Telegram Handler
 
-**New File:** [`telegram-bot/app/handlers/feedback.py`](telegram-bot/app/handlers/feedback.py)Implement inline keyboard buttons for notifications:
+**New File:** `[telegram-bot/app/handlers/feedback.py](telegram-bot/app/handlers/feedback.py)`Implement inline keyboard buttons for notifications:
 
 - 👍 Helpful
 - 👎 Not relevant
@@ -250,7 +253,7 @@ When clicked, stores feedback via backend API.
 
 ### Notification Format
 
-**Update:** [`server/app/helpers/notification/enriched_message.py`](server/app/helpers/notification/enriched_message.py)Add match reasoning to notifications:
+**Update:** `[server/app/helpers/notification/enriched_message.py](server/app/helpers/notification/enriched_message.py)`Add match reasoning to notifications:
 
 ```javascript
 🎯 Senior Python Engineer at Stripe
@@ -271,14 +274,14 @@ When clicked, stores feedback via backend API.
 
 ### Backend API
 
-**New:** [`server/app/controllers/opportunity.py`](server/app/controllers/opportunity.py)Add endpoints:
+**New:** `[server/app/controllers/opportunity.py](server/app/controllers/opportunity.py)`Add endpoints:
 
 - `POST /opportunities/{id}/feedback` - Submit feedback (thumbs up/down)
 - `GET /opportunities/{id}/feedback` - Get feedback stats
 
 ### Ranking Adjustment
 
-**Update:** [`server/app/service/opportunity/ranker.py`](server/app/service/opportunity/ranker.py)Add 7th ranking factor:
+**Update:** `[server/app/service/opportunity/ranker.py](server/app/service/opportunity/ranker.py)`Add 7th ranking factor:
 
 - **User Feedback Score (5%)** - Boost opportunities similar to ones user liked
 
@@ -294,7 +297,7 @@ Adjust weights:
 
 ### Popular Opportunities Fallback
 
-**New File:** [`server/app/service/opportunity/cold_start.py`](server/app/service/opportunity/cold_start.py)Create service to:
+**New File:** `[server/app/service/opportunity/cold_start.py](server/app/service/opportunity/cold_start.py)`Create service to:
 
 1. Detect new users (profile < 7 days old, < 3 skills)
 2. Return trending opportunities (most viewed/clicked in past 7 days)
@@ -302,7 +305,7 @@ Adjust weights:
 
 ### Ranker Update
 
-**Update:** [`server/app/service/opportunity/data.py`](server/app/service/opportunity/data.py)In `get_opportunities_for_user()`:
+**Update:** `[server/app/service/opportunity/data.py](server/app/service/opportunity/data.py)`In `get_opportunities_for_user()`:
 
 1. Check if user is "cold start" (< 3 skills)
 2. If yes, call cold_start service
@@ -310,7 +313,7 @@ Adjust weights:
 
 ### Onboarding Prompts
 
-**New File:** [`shared/messages/guidance.py`](shared/messages/guidance.py)Create guidance messages:
+**New File:** `[shared/messages/guidance.py](shared/messages/guidance.py)`Create guidance messages:
 
 ```python
 PROFILE_INCOMPLETE = MessageSuite(
@@ -339,31 +342,31 @@ FIRST_MATCH = MessageSuite(
 
 ### Phase 2: Message Suites & Handlers (1-2 hours)
 
-5. Create message suites (onboarding, guidance)
-6. Implement controls handler (/pause, /resume, etc.)
-7. Update base handler for onboarding tracking
-8. Test message flows
+1. Create message suites (onboarding, guidance)
+2. Implement controls handler (/pause, /resume, etc.)
+3. Update base handler for onboarding tracking
+4. Test message flows
 
 ### Phase 3: Skills & Matching (2-3 hours)
 
-9. Create skill synonyms mapping
-10. Update matcher with fuzzy matching
-11. Change min_skill_overlap to 2
-12. Test matching improvements
+1. Create skill synonyms mapping
+2. Update matcher with fuzzy matching
+3. Change min_skill_overlap to 2
+4. Test matching improvements
 
 ### Phase 4: Feedback System (2-3 hours)
 
-13. Create feedback handler with inline keyboards
-14. Add feedback endpoints to API
-15. Update notification format with match reasoning
-16. Integrate feedback into ranking
+1. Create feedback handler with inline keyboards
+2. Add feedback endpoints to API
+3. Update notification format with match reasoning
+4. Integrate feedback into ranking
 
 ### Phase 5: Cold Start (1-2 hours)
 
-17. Implement cold start service
-18. Add trending opportunities logic
-19. Create guidance messages
-20. Test new user experience
+1. Implement cold start service
+2. Add trending opportunities logic
+3. Create guidance messages
+4. Test new user experience
 
 ---
 
@@ -371,16 +374,16 @@ FIRST_MATCH = MessageSuite(
 
 After implementation:
 
-- [ ] Migration runs successfully
-- [ ] New users receive 4-message onboarding sequence
-- [ ] `/pause` stops notifications
-- [ ] `/resume` restarts notifications
-- [ ] `/frequency` commands work
-- [ ] Skill matching is more accurate (test with synonyms)
-- [ ] Notifications show match reasoning
-- [ ] Feedback buttons work (thumbs up/down)
-- [ ] New users see trending opportunities
-- [ ] Profile completion prompts appear
+- Migration runs successfully
+- New users receive 4-message onboarding sequence
+- `/pause` stops notifications
+- `/resume` restarts notifications
+- `/frequency` commands work
+- Skill matching is more accurate (test with synonyms)
+- Notifications show match reasoning
+- Feedback buttons work (thumbs up/down)
+- New users see trending opportunities
+- Profile completion prompts appear
 
 ---
 
@@ -427,3 +430,4 @@ If issues arise:
 
 1. **Database:** `alembic downgrade -1` removes new columns
 2. **Notification spam:** Re-enable `/pause` universally via feature flag
+

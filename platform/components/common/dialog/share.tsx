@@ -65,22 +65,22 @@ export function ShareDialog({ url, opportunity, trigger }: ShareDialogProps) {
         <div className="grid gap-6 py-4">
             <div className="flex flex-wrap gap-4 justify-center">
                 <TwitterShareButton url={url} title={opportunity.title}>
-                    <TwitterIcon size={40} round />
+                    <TwitterIcon size={52} className="rounded-lg" />
                 </TwitterShareButton>
                 <WhatsappShareButton url={url} title={opportunity.title} separator=":: ">
-                    <WhatsappIcon size={40} round />
+                    <WhatsappIcon size={52} className="rounded-lg" />
                 </WhatsappShareButton>
                 <LinkedinShareButton url={url}>
-                    <LinkedinIcon size={40} round />
+                    <LinkedinIcon size={52} className="rounded-lg" />
                 </LinkedinShareButton>
                 <TelegramShareButton url={url} title={opportunity.title}>
-                    <TelegramIcon size={40} round />
+                    <TelegramIcon size={52} className="rounded-lg" />
                 </TelegramShareButton>
                 <RedditShareButton url={url} title={opportunity.title}>
-                    <RedditIcon size={40} round />
+                    <RedditIcon size={52} className="rounded-lg" />
                 </RedditShareButton>
                 <EmailShareButton url={url} subject={opportunity.title} body="Check out this opportunity:">
-                    <EmailIcon size={40} round />
+                    <EmailIcon size={52} className="rounded-lg" />
                 </EmailShareButton>
             </div>
 
@@ -116,7 +116,7 @@ export function ShareDialog({ url, opportunity, trigger }: ShareDialogProps) {
         return (
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogTrigger asChild>{trigger}</DialogTrigger>
-                <DialogContent className="sm:max-w-[425px]">
+                <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Share Opportunity</DialogTitle>
                         <DialogDescription>
