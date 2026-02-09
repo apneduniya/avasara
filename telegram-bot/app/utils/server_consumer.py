@@ -85,18 +85,21 @@ class ServerConsumer:
             telegram_notification_service = TelegramNotificationService(username=username)
             await telegram_notification_service.initialize()
             
+            # Only provide opportunity context if it's an actual opportunity notification
+            is_opportunity = data.opportunity_id is not None and data.opportunity_id != 0
+            
             await telegram_notification_service.send_notification(
                 text,
-                opportunity_id=data.opportunity_id,
+                opportunity_id=data.opportunity_id if is_opportunity else None,
                 application_url=get_custom_opportunity_link(
                     opportunity_id=data.opportunity_id,
                     slug=data.slug or "",
                     title=data.title,
                     tracking_params=data.tracking_params
-                )
+                ) if is_opportunity else None
             )
             await telegram_notification_service.end()
-            logger.info(f"✅ Successfully sent notification to {username} (opportunity: {data.opportunity_id})")
+            logger.info(f"✅ Successfully sent notification to {username} (opportunity: {data.opportunity_id if is_opportunity else 'N/A'})")
             
         except Exception as e:
             logger.error(f"Error processing message: {str(e)}", exc_info=True)

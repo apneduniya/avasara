@@ -25,6 +25,9 @@ class OpportunityDeliveryChannel(BaseModel):
     # Email configuration
     is_email: Optional[bool] = True
 
+    # Migration/Tracking flags
+    has_delivery_channel_connected_before: Optional[bool] = False
+
 # Additional informations for specific users
 class DevelopersProfile(BaseModel):
     """

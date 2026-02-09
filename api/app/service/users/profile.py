@@ -257,15 +257,12 @@ class UsersProfileService:
             country_changed = ('country' in update_dict and 
                               update_dict.get('country') != existing_profile.country)
             
+            # Check if a delivery channel has been connected before
+            existing_channel_info = existing_dict.get('opportunity_delivery_channel') or {}
+            was_already_onboarded = existing_channel_info.get('has_delivery_channel_connected_before', False)
+
             # Detect new delivery channel connection
             newly_connected_channels = []
-            
-            # Check if any delivery channel was already connected (ignoring email)
-            existing_channel_info = existing_dict.get('opportunity_delivery_channel') or {}
-            was_any_channel_connected = (
-                existing_channel_info.get('is_telegram', False) or 
-                existing_channel_info.get('is_whatsapp', False)
-            )
 
             if 'opportunity_delivery_channel' in update_dict and update_dict['opportunity_delivery_channel'] is not None:
                 update_channel = update_dict['opportunity_delivery_channel']
@@ -278,13 +275,19 @@ class UsersProfileService:
                     if update_channel.get('is_whatsapp', False) and not existing_channel_info.get('is_whatsapp', False):
                         newly_connected_channels.append('whatsapp')
 
+                    # If connecting for the first time, mark as onboarded in the channel JSON
+                    if not was_already_onboarded and (update_channel.get('is_telegram', False) or update_channel.get('is_whatsapp', False)):
+                        setattr(update_channel, 'has_delivery_channel_connected_before', True)
+                        update_dict['opportunity_delivery_channel'] = update_channel
+
             # Update profile
             updated_profile = await self.update_user_profile(user_id, full_update_data, session=session)
             
             # Trigger appropriate background tasks
             if newly_connected_channels:
-                # User is connecting a channel now. If they hadn't connected ANY channel before, this is the first time.
-                is_first_connection = not was_any_channel_connected
+                # User is connecting a channel now. 
+                # If they hadn't completed onboarding before, this is the first time.
+                is_first_connection = not was_already_onboarded
                 
                 for channel in newly_connected_channels:
                     background_tasks.add_task(

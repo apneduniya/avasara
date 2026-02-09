@@ -9,12 +9,12 @@ interface IBackendOnboardingData {
   full_name: string;
   email: string;
   professional_status:
-    | "student"
-    | "employed"
-    | "freelancer"
-    | "intern"
-    | "indie hacker"
-    | "other"; // Backend expects these exact values
+  | "student"
+  | "employed"
+  | "freelancer"
+  | "intern"
+  | "indie hacker"
+  | "other"; // Backend expects these exact values
   key_skills: KeySkill[];
   delivery_channel: {
     preferred_channel?: "telegram" | "whatsapp" | null;
@@ -24,6 +24,7 @@ interface IBackendOnboardingData {
     whatsapp_phone_number?: string | null;
     whatsapp_verified?: boolean;
     is_email?: boolean;
+    has_delivery_channel_connected_before?: boolean;
   };
   invited_by_user_id?: string;
   city?: string;

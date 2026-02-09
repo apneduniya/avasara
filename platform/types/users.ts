@@ -21,6 +21,7 @@ export interface OpportunityDeliveryChannel {
   whatsapp_phone_number?: string | null;
   whatsapp_verified?: boolean;
   is_email?: boolean;
+  has_delivery_channel_connected_before?: boolean;
 }
 
 export interface BackendUserProfile {

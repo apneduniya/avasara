@@ -67,7 +67,12 @@ class WelcomeMatchConsumer:
                 from shared.constants.timestamp import utc_now
                 
                 # Safely assign current opportunity context
-                current_opp = opportunities[min(max(0, i-1), len(opportunities)-1)] if opportunities else None
+                # indices: 0=Confirmation, 1=Intro, 2..2+len=Matches, last=Outro [1st msg -> Confirmation, 2nd msg -> Intro, 3rd msg -> Matches, last msg -> Outro]
+                current_opp = None
+                if opportunities and payload.is_first_connection:
+                    # Only messages at indices 2, 3, 4 are specific opportunities
+                    if 2 <= i < 2 + len(opportunities):
+                        current_opp = opportunities[i - 2]
                 
                 mock_payload = NotificationIntentPayload(
                     user_id=user.user_id,

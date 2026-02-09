@@ -121,6 +121,7 @@ class UsersProfileRepository(GenericRepository[UserProfileOrm]):
 
                 channel = user.opportunity_delivery_channel
                 channel["telegram_chat_id"] = chat_id
+                channel["has_delivery_channel_connected_before"] = True
                 setattr(user, 'opportunity_delivery_channel', channel)
                 flag_modified(user, "opportunity_delivery_channel")
                 
