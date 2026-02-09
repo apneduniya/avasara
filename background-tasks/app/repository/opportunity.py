@@ -17,7 +17,7 @@ class OpportunityRepository:
     async def increment_interaction_counts(
         self,
         opportunity_id: int,
-        field: Literal["like_count", "view_count", "dislike_count", "click_count"],
+        field: Literal["like_count", "view_count", "dislike_count", "click_count", "bookmark_count"],
         amount: int = 1
     ) -> bool:
         """
@@ -25,7 +25,7 @@ class OpportunityRepository:
 
         Args:
             opportunity_id: ID of the opportunity
-            field: Field to increment (like_count, view_count, dislike_count, click_count)
+            field: Field to increment (like_count, view_count, dislike_count, click_count, bookmark_count)
             amount: Amount to increment by (can be negative for decrement)
 
         Returns:

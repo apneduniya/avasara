@@ -11,8 +11,8 @@ export const opportunitiesKeys = {
     [...opportunitiesKeys.all, "forYou", userId, params] as const,
   allOpportunities: (params: OpportunitiesParams) =>
     [...opportunitiesKeys.all, "all", params] as const,
-  liked: (params: OpportunitiesParams) =>
-    [...opportunitiesKeys.all, "liked", params] as const,
+  bookmarked: (params: OpportunitiesParams) =>
+    [...opportunitiesKeys.all, "bookmarked", params] as const,
 };
 
 const opportunitiesService = new OpportunitiesService();
@@ -213,12 +213,12 @@ export function useOpportunities(
 }
 
 /**
- * Hook for fetching opportunities liked by the user
+ * Hook for fetching opportunities bookmarked by the user
  * @param params - Parameters for fetching opportunities
  * @param enabled - Whether the query should be enabled (default: true)
  * @returns object containing opportunities data, loading states, and helper methods
  */
-export function useLikedOpportunities(
+export function useBookmarkedOpportunities(
   params: OpportunitiesParams = {},
   enabled: boolean = true,
 ) {
@@ -228,9 +228,9 @@ export function useLikedOpportunities(
     error,
     refetch,
   } = useQuery({
-    queryKey: opportunitiesKeys.liked(params),
+    queryKey: opportunitiesKeys.bookmarked(params),
     queryFn: async ({ signal }) => {
-      const response = await opportunitiesService.getLiked(params, signal);
+      const response = await opportunitiesService.getBookmarked(params, signal);
       if (!response.success) throw new Error(response.error);
       return response.data;
     },

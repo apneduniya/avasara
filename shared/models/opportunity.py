@@ -51,6 +51,7 @@ class OpportunityOrm(BaseOrm):
     trending_updated_at = Column(DateTime(timezone=True), nullable=True)
     interaction_count = Column(Integer, nullable=True, default=0)
     like_count = Column(Integer, nullable=True, default=0)
+    bookmark_count = Column(Integer, nullable=True, default=0)
     view_count = Column(Integer, nullable=True, default=0)
     dislike_count = Column(Integer, nullable=True, default=0)
     click_count = Column(Integer, nullable=True, default=0)

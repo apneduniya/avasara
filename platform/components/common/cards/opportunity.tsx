@@ -11,6 +11,8 @@ import {
   ThumbsDownIcon,
   ArrowUpIcon,
   EllipsisVerticalIcon,
+  BookmarkIcon,
+  Share2Icon,
 } from "lucide-react";
 import Link from "next/link";
 import truncateString from "@/utils/truncate-string";
@@ -27,6 +29,12 @@ import DislikeDialog, { DislikeReason } from "@/components/common/dialog/dislike
 import styles from "@/styles/confetti.module.css";
 import { useQueryClient } from "@tanstack/react-query";
 import { opportunitiesKeys } from "@/hooks/use-opportunities";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 
 export function OpportunityCardSkeleton() {
@@ -82,14 +90,14 @@ export function OpportunityCardSkeleton() {
 export function MiniOpportunityCardSkeleton({
   variant = "deadline",
 }: {
-  variant?: "deadline" | "liked";
+  variant?: "deadline" | "bookmarked";
 }) {
-  const isLiked = variant === "liked";
+  const isBookmarked = variant === "bookmarked";
   return (
     <div
       className={cn(
         "w-full flex flex-row items-center gap-4 border border-[#1B1B1B]/[10.2%] rounded-4xl p-6",
-        isLiked ? "bg-[#C6D8FF]" : "bg-[#FEEEEC]",
+        isBookmarked ? "bg-[#C6D8FF]" : "bg-[#FEEEEC]",
       )}
     >
       {/* Avatar */}
@@ -202,7 +210,7 @@ export default function OpportunityCard({
               </Link>
               {isMobile && (
                 <div className="flex flex-row gap-1">
-                  {/* <ThreeDotsMenu /> */}
+                  <ThreeDotsMenu opportunity={opportunity} />
                   <LikeDislikeButtons opportunity={opportunity} />
                 </div>
               )}
@@ -225,7 +233,7 @@ export default function OpportunityCard({
               {formattedReward}
             </span>
             <div className="w-fit flex flex-row gap-1">
-              {/* <ThreeDotsMenu /> */}
+              <ThreeDotsMenu opportunity={opportunity} />
               <LikeDislikeButtons opportunity={opportunity} />
             </div>
           </div>
@@ -289,13 +297,96 @@ function OtherDetails({
   );
 }
 
-function ThreeDotsMenu() {
+function ThreeDotsMenu({ opportunity }: { opportunity: IOpportunity }) {
+  const [isLoading, setIsLoading] = useState(false);
+  const [isBookmarked, setIsBookmarked] = useState(
+    !!opportunity.is_bookmarked
+  );
+  const opportunitiesService = new OpportunitiesService();
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    setIsBookmarked(!!opportunity.is_bookmarked);
+  }, [opportunity.is_bookmarked]);
+
+  const handleBookmark = async () => {
+    if (isLoading) return;
+    setIsLoading(true);
+
+    try {
+      const response = await opportunitiesService.bookmarkOpportunity(
+        opportunity.id.toString()
+      );
+
+      if (response.success) {
+        const newInteraction = response.data?.interaction || null;
+        const bookmarked = newInteraction === "bookmark";
+        setIsBookmarked(bookmarked);
+
+        if (bookmarked) {
+          posthog.capture("opportunity_bookmarked", {
+            opportunity_id: opportunity.id,
+            opportunity_title: opportunity.title,
+          });
+          toast.success("Opportunity bookmarked!");
+        } else {
+          posthog.capture("opportunity_bookmark_removed", {
+            opportunity_id: opportunity.id,
+            opportunity_title: opportunity.title,
+          });
+          toast.info("Bookmark removed");
+        }
+
+        // Refresh bookmarked opportunities lists
+        queryClient.invalidateQueries({
+          queryKey: [...opportunitiesKeys.all, "bookmarked"],
+        });
+        // Also invalidate for-you etc to update the UI state of this card
+        queryClient.invalidateQueries({ queryKey: opportunitiesKeys.all });
+      } else {
+        toast.error(response.error || "Failed to bookmark opportunity");
+      }
+    } catch (error) {
+      toast.error("Failed to bookmark opportunity. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleShare = () => {
+    const shareUrl = `${window.location.origin}${opportunity.view_link}`;
+    navigator.clipboard.writeText(shareUrl);
+    toast.success("Link copied to clipboard!");
+    posthog.capture("opportunity_shared", {
+      opportunity_id: opportunity.id,
+      opportunity_title: opportunity.title,
+    });
+  };
+
   return (
-    <>
-      <button className="cursor-pointer p-2 rounded-full h-8 w-8 bg-[#F0F0F0] flex items-center justify-center hover:bg-[#E0E0E0] transition-colors">
-        <EllipsisVerticalIcon className="w-4 h-4 text-black rotate-90" />
-      </button>
-    </>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button className="cursor-pointer p-2 rounded-full h-8 w-8 bg-[#F0F0F0] flex items-center justify-center hover:bg-[#E0E0E0] transition-colors outline-none">
+          <EllipsisVerticalIcon className="w-4 h-4 text-black rotate-90" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-40 bg-white">
+        <DropdownMenuItem
+          onClick={handleBookmark}
+          disabled={isLoading}
+          className="cursor-pointer"
+        >
+          <BookmarkIcon
+            className={cn("w-4 h-4 mr-2", isBookmarked && "fill-current")}
+          />
+          <span>{isBookmarked ? "Bookmarked" : "Bookmark"}</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={handleShare} className="cursor-pointer">
+          <Share2Icon className="w-4 h-4 mr-2" />
+          <span>Share</span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -356,9 +447,6 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
           });
           // toast.info("Like removed");
         }
-
-        // Refresh liked opportunities lists
-        queryClient.invalidateQueries({ queryKey: [...opportunitiesKeys.all, "liked"] });
       } else {
         toast.error(response.error || "Failed to like opportunity");
       }
@@ -396,10 +484,6 @@ function LikeDislikeButtons({ opportunity }: { opportunity: IOpportunity }) {
             opportunity_type: opportunity.opportunity_type,
             previous_dislike_reason: opportunity.user_dislike_reason,
           });
-          // toast.info("Dislike removed");
-
-          // Refresh li opportunities lists
-          // queryClient.invalidateQueries({ queryKey: opportunitiesKeys.all });
         } else {
           toast.error(response.error || "Failed to remove dislike");
         }
@@ -520,7 +604,7 @@ export function MiniOpportunityCard({
   variant = "deadline",
 }: {
   opportunity: IOpportunity;
-  variant?: "deadline" | "liked";
+  variant?: "deadline" | "bookmarked";
 }) {
   const handleMiniCardClick = () => {
     // Track GA4 opportunity_click event (business conversion)
@@ -532,7 +616,7 @@ export function MiniOpportunityCard({
     });
   };
 
-  const isLiked = variant === "liked";
+  const isBookmarkedVariant = variant === "bookmarked";
 
   return (
     <>
@@ -544,7 +628,7 @@ export function MiniOpportunityCard({
         <button
           className={cn(
             "w-full cursor-pointer flex flex-row items-center gap-4 border border-[#1B1B1B]/[10.2%] rounded-4xl p-6",
-            isLiked ? "bg-[#C6D8FF]" : "bg-[#FEEEEC]"
+            isBookmarkedVariant ? "bg-[#C6D8FF]" : "bg-[#FEEEEC]"
           )}
         >
           <Avatar className="w-14 h-14 rounded select-none">
@@ -565,13 +649,13 @@ export function MiniOpportunityCard({
                 <CalendarIcon
                   className={cn(
                     "w-2.5 h-2.5",
-                    isLiked ? "text-black" : "text-[#741307]"
+                    isBookmarkedVariant ? "text-black" : "text-[#741307]"
                   )}
                 />
                 <span
                   className={cn(
                     "text-xs",
-                    isLiked ? "text-black font-light" : "text-[#741307]"
+                    isBookmarkedVariant ? "text-black font-light" : "text-[#741307]"
                   )}
                 >
                   {formatDeadline(opportunity.deadline)}

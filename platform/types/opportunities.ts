@@ -27,6 +27,7 @@ export interface IOpportunity {
   is_featured: boolean;
   platform_logo: IPlatformLogo;
   user_interaction?: "like" | "dislike" | null;
+  is_bookmarked?: boolean;
   user_dislike_reason?: string | null;
 }
 

@@ -214,9 +214,9 @@ class OpportunityController:
                 detail=f"Error fetching personalized opportunities: {e}"
             )
 
-    @opportunity_router.get("/liked", response_model=BackendAPIResponse[PageResponseSchema[ForYouOpportunityResponse]])
+    @opportunity_router.get("/bookmarked", response_model=BackendAPIResponse[PageResponseSchema[ForYouOpportunityResponse]])
     @authenticated_rate_limit(requests=60, period=60)
-    async def get_liked_opportunities(
+    async def get_bookmarked_opportunities(
         self,
         request: Request,
         response: Response,
@@ -229,10 +229,10 @@ class OpportunityController:
         db: AsyncSession = Depends(get_db)
     ):
         """
-        Get all opportunities liked by the authenticated user.
+        Get all opportunities bookmarked by the authenticated user.
         """
         try:
-            data = await self.opportunity_service.get_liked_opportunities(
+            data = await self.opportunity_service.get_bookmarked_opportunities(
                 user_id=authenticated_user_id,
                 pageable=pageable,
                 expired=expired,
@@ -257,7 +257,7 @@ class OpportunityController:
             
             return BackendAPIResponse(
                 success=True,
-                message="Liked opportunities fetched successfully",
+                message="Bookmarked opportunities fetched successfully",
                 data=PageResponseSchema[ForYouOpportunityResponse](
                     data=data_schema,
                     total_count=data.total_count,
@@ -266,7 +266,7 @@ class OpportunityController:
                 )
             )
         except Exception as e:
-            logger.error(f"Error in /liked endpoint for user {authenticated_user_id}: {e}", exc_info=True)
+            logger.error(f"Error in /bookmarked endpoint for user {authenticated_user_id}: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail="Internal server error")
 
     @opportunity_router.post("/{opportunity_id}/like", response_model=BackendAPIResponse, status_code=201)
@@ -318,6 +318,54 @@ class OpportunityController:
                 detail=f"Error liking opportunity: {e}"
             )
     
+    @opportunity_router.post("/{opportunity_id}/bookmark", response_model=BackendAPIResponse, status_code=201)
+    @authenticated_rate_limit(requests=100, period=60)
+    async def bookmark_opportunity(
+        self,
+        background_tasks: BackgroundTasks,
+        request: Request,
+        response: Response,
+        opportunity_id: str,
+        authenticated_user_id: str = Depends(get_current_user_id),
+        db: AsyncSession = Depends(get_db)
+    ):
+        """
+        Bookmark an opportunity (or toggle if already bookmarked).
+        
+        Stores the bookmark preference and triggers background recompute of personalized opportunities.
+        Returns the updated interaction state.
+        """
+        logger.info(f"User {authenticated_user_id} bookmarked opportunity {opportunity_id}")
+        
+        try:
+            # Use service layer for domain logic
+            new_interaction = await self.interaction_service.bookmark_opportunity(
+                user_id=authenticated_user_id,
+                opportunity_id=opportunity_id,
+                session=db
+            )
+            
+            # Track metrics
+            if config.METRICS_ENABLED:
+                track_opportunity_interaction(opportunity_id, authenticated_user_id, "bookmark")
+            
+            # Invalidate cache for this user
+            background_tasks.add_task(invalidate_cache, f"opportunities*:{authenticated_user_id}:*")
+            background_tasks.add_task(invalidate_cache, f"opportunity:detail:{authenticated_user_id}:*")
+            
+            return BackendAPIResponse(
+                success=True,
+                message="Bookmark toggle successful",
+                data={"interaction": new_interaction}
+            )
+
+        except Exception as e:
+            logger.error(f"Error bookmarking opportunity {opportunity_id} for user {authenticated_user_id}: {e}", exc_info=True)
+            raise HTTPException(
+                status_code=500,
+                detail=f"Error bookmarking opportunity: {e}"
+            )
+
     @opportunity_router.post("/{opportunity_id}/dislike", response_model=BackendAPIResponse, status_code=201)
     @authenticated_rate_limit(requests=80, period=60)  # Dislikes less frequent than likes
     async def dislike_opportunity(

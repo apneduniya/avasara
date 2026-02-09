@@ -21,7 +21,7 @@ class UserOpportunityInteractionOrm(BaseOrm):
     
     user_id = Column(String, ForeignKey('user.id', ondelete='CASCADE'), nullable=False, index=True)
     opportunity_id = Column(String, nullable=False, index=True)
-    interaction_type = Column(String, nullable=False)  # 'like' or 'dislike'
+    interaction_type = Column(String, nullable=False)  # 'like', 'dislike', 'view', 'click'
     dislike_reason = Column(String, nullable=True)  # Predefined reason code for dislikes
     dislike_feedback_text = Column(Text, nullable=True)  # Optional user text feedback
     

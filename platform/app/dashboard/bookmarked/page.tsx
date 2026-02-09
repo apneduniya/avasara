@@ -1,11 +1,11 @@
 import DashboardOpportunities from "@/components/sections/dashboard/opportunities";
 
-export default function LikedOpportunitiesPage() {
+export default function BookmarkedOpportunitiesPage() {
     return (
         <>
             <DashboardOpportunities
-                isLiked={true}
-                heading="Liked Opportunities"
+                isBookmarked={true}
+                heading="Bookmarked Opportunities"
             />
         </>
     );
