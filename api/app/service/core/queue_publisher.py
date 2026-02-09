@@ -28,7 +28,8 @@ class QueuePublisher:
     async def publish_welcome_match_job(
         self,
         user_id: str,
-        channel_type: str
+        channel_type: str,
+        is_first_connection: bool = False
     ) -> None:
         """
         Publish a welcome match job for a user who newly connected a channel.
@@ -36,10 +37,12 @@ class QueuePublisher:
         Args:
             user_id: User ID
             channel_type: 'telegram' or 'whatsapp'
+            is_first_connection: Whether this is the first time the user connects a channel
         """
         payload = WelcomeMatchPayload(
             user_id=user_id,
             channel_type=channel_type,
+            is_first_connection=is_first_connection
         )
         
         message = RabbitMQMessage(

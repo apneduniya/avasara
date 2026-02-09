@@ -40,10 +40,10 @@ export default function ProfileDropdownMenu() {
   if (isLoading) return (
     <>
       <div className="flex items-center gap-4">
-        <Skeleton className="w-[42px] h-[42px] rounded-full" />
+        <div className="w-[42px] h-[42px] rounded-full bg-slate-200 animate-pulse" />
         <div className="flex flex-col gap-2">
-          <Skeleton className="w-36 h-4 rounded-sm" />
-          <Skeleton className="w-44 h-3 rounded-sm" />
+          <div className="w-36 h-4 rounded-sm bg-slate-200 animate-pulse" />
+          <div className="w-44 h-3 rounded-sm bg-slate-200 animate-pulse" />
         </div>
       </div>
     </>

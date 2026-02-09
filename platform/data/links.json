@@ -58,5 +58,15 @@
       "label": "Events",
       "href": "/dashboard/events"
     }
+  ],
+  "addtionalMobileDashboardLinks": [
+    {
+      "label": "Ending in next week",
+      "href": "/dashboard/next-week"
+    },
+    {
+      "label": "Bookmark",
+      "href": "/dashboard/bookmarked"
+    }
   ]
 }

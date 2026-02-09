@@ -21,7 +21,7 @@ class TelegramDeliveryHandler(BaseDeliveryHandler):
     async def deliver(
         self, 
         user: UserProfileSchema, 
-        opportunity: OpportunitySchema, 
+        opportunity: OpportunitySchema | None, 
         message_text: str, 
         payload: NotificationIntentPayload,
         tracking_params: dict[str, str] | None = None
@@ -44,13 +44,17 @@ class TelegramDeliveryHandler(BaseDeliveryHandler):
         notification = OpportunityNotificationPayload(
             username=telegram_username,
             message=message_text,
-            opportunity_id=payload.opportunity_id,
-            slug=opportunity.slug,
-            title=opportunity.title,
+            opportunity_id=payload.opportunity_id if payload.opportunity_id != 0 else None,
+            slug=opportunity.slug if opportunity else None,
+            title=opportunity.title if opportunity else None,
             matched_skills=payload.matched_skills,
             opportunity_type=payload.opportunity_type,
             location_match=payload.location_match,
-            application_url=get_custom_opportunity_link(opportunity_id=cast(int, opportunity.id), title=opportunity.title, slug=opportunity.slug),
+            application_url=get_custom_opportunity_link(
+                opportunity_id=cast(int, opportunity.id), 
+                title=opportunity.title, 
+                slug=opportunity.slug
+            ) if opportunity else None,
             tracking_params=tracking_params or {}
         )
         

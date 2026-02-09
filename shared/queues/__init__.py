@@ -99,6 +99,7 @@ class WelcomeMatchPayload(BaseModel):
     """
     user_id: str
     channel_type: str  # 'telegram' or 'whatsapp'
+    is_first_connection: bool = False
     timestamp: UTCDateTime = Field(default_factory=default_utc_factory)
 
 

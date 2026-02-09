@@ -23,6 +23,7 @@ export default function BookmarkedOpportunities() {
                     </div>
                     <MiniOpportunityCardSkeleton variant="bookmarked" />
                     <MiniOpportunityCardSkeleton variant="bookmarked" />
+                    <MiniOpportunityCardSkeleton variant="bookmarked" />
                 </div>
             </>
         );

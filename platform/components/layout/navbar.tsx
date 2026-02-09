@@ -43,7 +43,7 @@ export default function Navbar({ bottomBorder = false }: NavbarProps) {
       });
     };
 
-    if (isAuthLoading) return <Skeleton className="w-52 h-16 rounded-lg" />;
+    if (isAuthLoading) return <div className="w-52 h-16 rounded-lg bg-slate-200 animate-pulse"></div>;
 
     if (isAuthenticated) {
       return (

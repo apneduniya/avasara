@@ -25,7 +25,7 @@ class DeliveryDispatcher:
     async def dispatch(
         self,
         user: UserProfileSchema,
-        opportunity: OpportunitySchema,
+        opportunity: OpportunitySchema | None,
         message_text: str,
         payload: NotificationIntentPayload,
         tracking_params: dict[str, str] | None = None
