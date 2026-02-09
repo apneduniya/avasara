@@ -15,7 +15,7 @@ type GoogleSSOProps = {
 
 export default function GoogleSSO({
   className,
-  callbackURL = "/dashboard",
+  callbackURL = "/auth",
   label = "Continue with Google",
 }: GoogleSSOProps) {
   const [isLoading, setIsLoading] = useState(false);

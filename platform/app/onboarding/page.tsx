@@ -23,9 +23,10 @@ import { OnboardingService } from "@/services/onboarding";
 import { InviteCodeService } from "@/services/invite-code";
 import { useQueryClient } from "@tanstack/react-query";
 import { authKeys } from "@/hooks/use-auth";
-import type { ProfessionalStatus, DeliveryChannel } from "@/types/default";
+import type { ProfessionalStatus } from "@/types/default";
 import { toast } from "sonner";
 import posthog from "posthog-js";
+import { trackGA4Event } from "@/lib/analytics";
 
 
 const ONBOARDING_STORAGE_KEY = "onboarding_data";
@@ -92,11 +93,16 @@ function OnboardingPageContent() {
   }, [formData]);
 
   // Redirect if already onboarded
-  // useEffect(() => {
-  //     if (isAuthenticated && isOnboardingCompleted) {
-  //         router.replace("/dashboard");
-  //     }
-  // }, [isAuthenticated, isOnboardingCompleted, router]);
+  useEffect(() => {
+    if (
+      !isLoading &&
+      isAuthenticated &&
+      isOnboardingCompleted &&
+      !isFormSubmitted
+    ) {
+      router.replace("/dashboard");
+    }
+  }, [isLoading, isAuthenticated, isOnboardingCompleted, isFormSubmitted, router]);
 
   // Redirect if not authenticated
   useEffect(() => {
@@ -133,19 +139,11 @@ function OnboardingPageContent() {
     const params = new URLSearchParams(searchParams.toString());
     params.set("step", String(step + 1));
 
-    router.push(`?${params.toString()}`);
+    router.replace(`?${params.toString()}`);
   };
 
   if (isLoading)
     return <Loading description="Preparing your onboarding process" />;
-
-  // User is authenticated and onboarded
-  // if (isAuthenticated && isOnboardingCompleted) {
-  //     return <StatusSection title="Onboarding Completed" success={true}>
-  //         <p>Looks like you've already completed your onboarding</p>
-  //         <p>Redirecting you to the dashboard. Or you can click <Link href="/dashboard" className="text-blue-primary">here</Link>.</p>
-  //     </StatusSection>
-  // }
 
   // User is not authenticated
   if (!isAuthenticated) {
@@ -198,7 +196,7 @@ function OnboardingPageContent() {
 
     // Navigate to dashboard after animation completes
     setTimeout(() => {
-      router.push("/dashboard");
+      router.replace("/dashboard");
     }, 1000); // Wait 1 second for confetti to show
   };
 
@@ -240,13 +238,9 @@ function OnboardingPageContent() {
       async () => {
         // Get invite code info from localStorage
         const storedInviteCode =
-          typeof window !== "undefined"
-            ? localStorage.getItem("invite_code")
-            : null;
+          localStorage.getItem("invite_code") || null;
         const invitedByUserId =
-          typeof window !== "undefined"
-            ? localStorage.getItem("inviter_user_id")
-            : null;
+          localStorage.getItem("inviter_user_id") || null;
 
         const response = await onboardingService.submitOnboarding({
           full_name: user.full_name || user.name || "",
@@ -287,10 +281,8 @@ function OnboardingPageContent() {
             );
           }
           // Clean up stored invite code
-          if (typeof window !== "undefined") {
-            localStorage.removeItem("invite_code");
-            localStorage.removeItem("inviter_user_id");
-          }
+          localStorage.removeItem("invite_code");
+          localStorage.removeItem("inviter_user_id");
         }
 
         // Invalidate the cached profile so it refetches with fresh data
@@ -299,20 +291,14 @@ function OnboardingPageContent() {
         });
 
         // Clear sessionStorage after successful submission
-        if (typeof window !== "undefined") {
-          sessionStorage.removeItem(ONBOARDING_STORAGE_KEY);
-        }
+        sessionStorage.removeItem(ONBOARDING_STORAGE_KEY);
 
         // Track GA4 onboarding_complete event (business conversion)
-        // Import dynamically to avoid SSR issues
-        if (typeof window !== "undefined") {
-          const { trackGA4Event } = await import("@/lib/analytics");
-          trackGA4Event("onboarding_complete", {
-            skills_count: data.keySkills.length,
-            professional_status: data.role,
-            delivery_channel: data.deliveryChannel,
-          });
-        }
+        trackGA4Event("onboarding_complete", {
+          skills_count: data.keySkills.length,
+          professional_status: data.role,
+          delivery_channel: data.deliveryChannel,
+        });
 
         return { userName: user.name || user.full_name || "User" };
       },
