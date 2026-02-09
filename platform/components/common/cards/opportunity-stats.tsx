@@ -39,7 +39,7 @@ export default function OpportunityStatsCard() {
 
   // Show loading state if auth is still loading or stats haven't loaded yet
   if (isAuthLoading || !stats) {
-    return <Skeleton className="w-full h-24 rounded-4xl" />;
+    return <div className="w-full h-24 rounded-4xl bg-slate-200 animate-pulse"></div>;
   }
 
   const { symbol, amount } = stats.total_opportunity_value;

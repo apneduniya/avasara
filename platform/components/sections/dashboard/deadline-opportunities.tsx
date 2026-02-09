@@ -24,6 +24,7 @@ export default function DeadlineOpportunities() {
           </div>
           <MiniOpportunityCardSkeleton />
           <MiniOpportunityCardSkeleton />
+          <MiniOpportunityCardSkeleton />
         </div>
       </>
     );

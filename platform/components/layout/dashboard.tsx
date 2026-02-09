@@ -144,6 +144,14 @@ function TabletNav() {
             </span>
           </Link>
         ))}
+        {/* Addtional Dashboard Links for mobile navs */}
+        {links.addtionalMobileDashboardLinks.map((link, index) => (
+          <Link key={index} href={link.href} onClick={handleClick}>
+            <span className="text-sm hover:text-blue-primary transition-colors text-slate-600 cursor-pointer">
+              {link.label}
+            </span>
+          </Link>
+        ))}
         {/* Notifications Preferences */}
         <hr />
         <span className="text-sm hover:text-blue-primary transition-colors text-slate-600 cursor-pointer" onClick={(e) => { e.preventDefault(); handleClick(); setShowNotifications(true); }}>

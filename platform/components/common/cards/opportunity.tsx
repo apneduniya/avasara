@@ -40,9 +40,9 @@ import { ShareDialog } from "@/components/common/dialog/share";
 
 export function OpportunityCardSkeleton() {
   return (
-    <div className="w-full p-4 md:pr-10 pb-6 flex gap-4 md:gap-6 border-b border-slate-200">
+    <div className="w-full p-4 md:pr-10 pb-6 pl-0 flex gap-4 md:gap-6 border-b border-slate-200">
       {/* Left Side - Avatar */}
-      <div className="w-14 h-14 md:w-16 md:h-16 rounded-full bg-slate-200 animate-pulse flex-shrink-0" />
+      <div className="w-14 h-14 md:w-16 md:h-16 rounded bg-slate-200 animate-pulse flex-shrink-0" />
 
       {/* Middle Section */}
       <div className="flex flex-col justify-between gap-3 md:gap-7 flex-1 min-w-0">
@@ -98,7 +98,7 @@ export function MiniOpportunityCardSkeleton({
     <div
       className={cn(
         "w-full flex flex-row items-center gap-4 border border-[#1B1B1B]/[10.2%] rounded-4xl p-6",
-        isBookmarked ? "bg-[#C6D8FF]" : "bg-[#FEEEEC]",
+        // isBookmarked ? "bg-[#C6D8FF]" : "bg-[#FEEEEC]",
       )}
     >
       {/* Avatar */}
