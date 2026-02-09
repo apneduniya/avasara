@@ -210,7 +210,7 @@ export default function OpportunityCard({
                 </button>
               </Link>
               {isMobile && (
-                <div className="flex flex-row gap-1">
+                <div className="flex flex-row gap-1 items-center">
                   <ThreeDotsMenu opportunity={opportunity} />
                   <LikeDislikeButtons opportunity={opportunity} />
                 </div>
@@ -233,7 +233,7 @@ export default function OpportunityCard({
             <span className="text-base md:text-xl text-green-600 whitespace-nowrap">
               {formattedReward}
             </span>
-            <div className="w-fit flex flex-row gap-1">
+            <div className="w-fit flex flex-row gap-1 items-center">
               <ThreeDotsMenu opportunity={opportunity} />
               <LikeDislikeButtons opportunity={opportunity} />
             </div>
