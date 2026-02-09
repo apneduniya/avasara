@@ -35,6 +35,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ShareDialog } from "@/components/common/dialog/share";
 
 
 export function OpportunityCardSkeleton() {
@@ -353,16 +354,6 @@ function ThreeDotsMenu({ opportunity }: { opportunity: IOpportunity }) {
     }
   };
 
-  const handleShare = () => {
-    const shareUrl = `${window.location.origin}${opportunity.view_link}`;
-    navigator.clipboard.writeText(shareUrl);
-    toast.success("Link copied to clipboard!");
-    posthog.capture("opportunity_shared", {
-      opportunity_id: opportunity.id,
-      opportunity_title: opportunity.title,
-    });
-  };
-
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -381,10 +372,16 @@ function ThreeDotsMenu({ opportunity }: { opportunity: IOpportunity }) {
           />
           <span>{isBookmarked ? "Bookmarked" : "Bookmark"}</span>
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={handleShare} className="cursor-pointer">
-          <Share2Icon className="w-4 h-4 mr-2" />
-          <span>Share</span>
-        </DropdownMenuItem>
+        <ShareDialog
+          url={opportunity.view_link}
+          opportunity={opportunity}
+          trigger={
+            <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="cursor-pointer">
+              <Share2Icon className="w-4 h-4 mr-2" />
+              <span>Share</span>
+            </DropdownMenuItem>
+          }
+        />
       </DropdownMenuContent>
     </DropdownMenu>
   );

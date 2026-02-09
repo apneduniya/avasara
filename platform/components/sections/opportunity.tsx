@@ -9,6 +9,7 @@ import formatDeadline from "@/utils/format-deadline";
 import { toast } from "sonner";
 import { differenceInCalendarDays } from "date-fns";
 import { cn } from "@/lib/utils";
+import { ShareDialog } from "@/components/common/dialog/share";
 
 
 interface OpportunitySectionProps {
@@ -38,25 +39,6 @@ export default function OpportunitySection({ opportunity, url }: OpportunitySect
     });
   };
 
-  const handleShareClick = () => {
-    navigator.clipboard.writeText(url);
-    toast.success("Link copied to clipboard");
-
-    // Track
-    posthog.capture("opportunity_shared", {
-      opportunity_id: opportunity.id,
-      opportunity_title: opportunity.title,
-      company_name: opportunity.company_name,
-      opportunity_type: opportunity.opportunity_type,
-      reward_amount: opportunity.formatted_reward_amount,
-    });
-    trackGA4Event("opportunity_shared", {
-      opportunity_id: opportunity.id.toString(),
-      opportunity_type: opportunity.opportunity_type,
-      link_url: url,
-      link_text: "Share",
-    });
-  };
 
   return (
     <>
@@ -101,6 +83,7 @@ export default function OpportunitySection({ opportunity, url }: OpportunitySect
               deadline={opportunity.deadline}
               location={opportunity.location || ""}
             />
+
             <div className="flex flex-col lg:flex-row gap-3 lg:gap-7 items-center">
               <Link
                 href={opportunity.know_more_link}
@@ -113,10 +96,25 @@ export default function OpportunitySection({ opportunity, url }: OpportunitySect
                   <ArrowUpIcon className="w-3.5 h-3.5 md:w-4 md:h-4 rotate-45" />
                 </button>
               </Link>
-              <button className="w-full px-6 py-2.5 flex gap-3 justify-center items-center border border-slate-200 cursor-pointer hover:bg-slate-100 transition-colors rounded" onClick={handleShareClick}>
-                <Share2Icon className="w-3.5 h-3.5 text-slate-500" />
-                <span className="text-xs md:text-sm text-slate-500">Share</span>
-              </button>
+              <ShareDialog
+                url={url}
+                opportunity={opportunity}
+                trigger={
+                  <button
+                    className="w-full px-6 py-2.5 flex gap-3 justify-center items-center border border-slate-200 cursor-pointer hover:bg-slate-100 transition-colors rounded"
+                    onClick={() => {
+                      // Optional: track when share button is clicked to open dialog
+                      posthog.capture("opportunity_share_opened", {
+                        opportunity_id: opportunity.id,
+                        opportunity_title: opportunity.title,
+                      });
+                    }}
+                  >
+                    <Share2Icon className="w-3.5 h-3.5 text-slate-500" />
+                    <span className="text-xs md:text-sm text-slate-500">Share</span>
+                  </button>
+                }
+              />
             </div>
           </div>
         </div>
