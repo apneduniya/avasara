@@ -14,16 +14,20 @@ export default function LogoutConfirmDialog({
 }) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[400px]">
+            <DialogContent className="max-w-[400px]!">
                 <DialogHeader>
-                    <DialogTitle className="text-black">Log out of Avasara?</DialogTitle>
-                    <DialogDescription className="text-slate-500">
+                    <DialogTitle className="text-black text-center xs:text-left">Log out of Avasara?</DialogTitle>
+                    <DialogDescription className="text-slate-500 text-center xs:text-left">
                         Are you sure you want to log out? You will need to sign in again to access your account.
                     </DialogDescription>
                 </DialogHeader>
-                <DialogFooter className="mt-4 flex flex-row gap-2 justify-end">
-                    <Button variant="outline" className="border-slate-200 text-slate-600 hover:bg-slate-50 cursor-poniter" onClick={() => onOpenChange(false)}>Cancel</Button>
-                    <Button variant="destructive" className="bg-red-600 hover:bg-red-700 cursor-poniter" onClick={onConfirm}>Logout</Button>
+                <DialogFooter className="mt-4 flex flex-col-reverse xs:flex-row xs:justify-end gap-2 w-full">
+                    <Button variant="outline" className="border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer w-full xs:w-auto" onClick={() => onOpenChange(false)}>
+                        Cancel
+                    </Button>
+                    <Button variant="destructive" className="bg-red-600 hover:bg-red-700 cursor-pointer w-full xs:w-auto" onClick={onConfirm}>
+                        Logout
+                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

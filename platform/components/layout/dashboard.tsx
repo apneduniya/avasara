@@ -16,6 +16,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import truncateString from "@/utils/truncate-string";
 import { Skeleton } from "@/components/ui/skeleton";
 import GlobalAlert from "@/components/common/alerts/global-alert";
+import NotificationsDialog from "@/components/sections/notifications/notifications-dialog";
+import LogoutConfirmDialog from "@/components/common/profile/logout-confirm-dialog";
+import posthog from "posthog-js";
+
 
 export default function DashboardOutlet({
   children,
@@ -66,6 +70,17 @@ function TabletNav() {
   const [isActive, setIsActive] = useState(false);
   const { user, logout, isLoading } = useAuth();
   const router = useRouter();
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
+  const handleLogout = () => {
+    // Track logout event before resetting PostHog
+    posthog.capture("user_logout");
+    posthog.reset();
+
+    logout();
+    router.push("/");
+  };
 
   const handleClick = () => {
     setIsActive(!isActive);
@@ -98,11 +113,6 @@ function TabletNav() {
     </button>
   );
 
-  function handleLogout() {
-    logout();
-    router.push("/");
-  }
-
   const userDetails = (
     <>
       <div className="w-full flex items-center gap-4 border-b border-slate-200 p-8 pb-4">
@@ -134,6 +144,11 @@ function TabletNav() {
             </span>
           </Link>
         ))}
+        {/* Notifications Preferences */}
+        <hr />
+        <span className="text-sm hover:text-blue-primary transition-colors text-slate-600 cursor-pointer" onClick={(e) => { e.preventDefault(); handleClick(); setShowNotifications(true); }}>
+          <span className="text-sm">Notifications Preferences</span>
+        </span>
         {/* Logout */}
         <hr />
         {isLoading ? (
@@ -141,7 +156,7 @@ function TabletNav() {
         ) : (
           <span
             className="text-sm transition-colors text-red-600 hover:text-red-700 flex items-center cursor-pointer"
-            onClick={handleLogout}
+            onClick={(e) => { e.preventDefault(); handleClick(); setShowLogoutConfirm(true); }}
           >
             Logout
           </span>
@@ -167,6 +182,9 @@ function TabletNav() {
         {menu}
         {isActive && menuItems}
       </div>
+
+      <NotificationsDialog open={showNotifications} onOpenChange={setShowNotifications} />
+      <LogoutConfirmDialog open={showLogoutConfirm} onOpenChange={setShowLogoutConfirm} onConfirm={handleLogout} />
     </>
   );
 }
