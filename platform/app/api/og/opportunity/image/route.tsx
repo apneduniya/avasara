@@ -1,189 +1,217 @@
-import { ImageResponse } from 'next/og';
-import basicInfo from '@/data/basic.json';
-import truncateString from '@/utils/truncate-string';
+import { ImageResponse } from "next/og";
+import { NextRequest } from "next/server";
+import basicInfo from "@/data/basic.json";
 
-export const runtime = 'edge';
+export const runtime = "edge";
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://useavasara.com';
-const ASSET_URL = `${APP_URL}/assets`;
-
-// --- Helpers ---
-
-async function loadGoogleFont(family: string, weight: number, text: string) {
-  const API = `https://fonts.googleapis.com/css2?family=${family}:wght@${weight}&text=${encodeURIComponent(text)}`;
-  const css = await (await fetch(API)).text();
-  const resource = css.match(/src: url\((.+)\) format\('(opentype|truetype)'\)/);
-  if (!resource) return null;
-  const res = await fetch(resource[1]);
-  return res.arrayBuffer();
-}
-
-const resolveUrl = (url: string | null, fallback: string): string => {
-  if (!url) return fallback;
-  if (/^https?:\/\//i.test(url)) return url;
-  return new URL(url.startsWith('/') ? url : `/${url}`, APP_URL).toString();
-};
-
-// --- Main Handler ---
-
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url);
+    const url = new URL(request.url);
 
-    // 1. Extract parameters matching the call site in [slug]/page.tsx
-    const title = truncateString(decodeURIComponent(searchParams.get('title') || ''), 80);
-    const type = searchParams.get('type')?.toLowerCase() || 'opportunity';
-    const company = truncateString(searchParams.get('company') || '', 24);
-    const reward = searchParams.get('reward') || '';
-    const logo = resolveUrl(searchParams.get('logo'), `${ASSET_URL}/logo.png`);
+    // Get parameters from URL
+    const title = url.searchParams.get('title') || '';
+    const rewardText = url.searchParams.get('reward') || '';
+    const deadlineText = url.searchParams.get('deadline') || '';
+    const opportunityType = url.searchParams.get('type') || '';
+    const companyName = url.searchParams.get('company') || '';
+    const location = url.searchParams.get('location') || '';
 
-    // 2. Background and Icon Mapping
-    const bgColors = ['#FFFBEB', '#FAFAF9', '#ECFDF5', '#EFF6FF', '#EEF2FF'];
-    const bgColor = bgColors[Math.floor(Math.random() * bgColors.length)];
-
-    const typeIcon = (() => {
-      switch (type) {
-        case 'job':
-        case 'internship':
-        case 'freelance':
-        case 'bounty':
-          return 'briefcase-02.svg';
-        case 'project':
-          return 'permanent-job.svg';
-        case 'hackathon':
-        case 'events':
-          return 'user-group-02.svg';
-        case 'scholarship':
-        case 'fellowship':
-          return 'graduation-scroll.svg';
-        case 'grant':
-          return 'bank.svg';
-        default:
-          return 'briefcase-02.svg';
-      }
-    })();
-
-    // 3. Load Fonts
-    const allText = `${title}${type}${company}${reward}${basicInfo.name}`;
-    const [fontRubikBold, fontInterMedium] = await Promise.all([
-      loadGoogleFont('Rubik', 700, allText),
-      loadGoogleFont('Inter', 500, allText),
-    ]);
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://useavasara.com";
 
     return new ImageResponse(
       (
         <div
           style={{
-            height: '100%',
-            width: '100%',
-            display: 'flex',
-            backgroundColor: '#ffffff',
+            height: "100%",
+            width: "100%",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "#ffffff",
+            backgroundImage: "linear-gradient(to bottom, #f8fafc 0%, #ffffff 100%)",
           }}
         >
-          {/* Left Column: Brand/Logo Section */}
+          {/* Main Container */}
           <div
             style={{
-              backgroundColor: bgColor,
-              height: '100%',
-              width: '32%',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRight: '1px solid #f1f5f9',
+              display: "flex",
+              flexDirection: "column",
+              width: "100%",
+              height: "100%",
+              padding: "60px 80px",
+              justifyContent: "space-between",
             }}
           >
+            {/* Header */}
             <div
               style={{
-                display: 'flex',
-                padding: '20px',
+                display: "flex",
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                width: "100%",
               }}
             >
-              <img
-                src={logo}
-                alt="Logo"
-                width={160}
-                height={160}
-                style={{ objectFit: 'contain', borderRadius: '4px' }}
-              />
-            </div>
-          </div>
-
-          {/* Right Column: Content Section */}
-          <div
-            style={{
-              height: '100%',
-              width: '68%',
-              display: 'flex',
-              flexDirection: 'column',
-              padding: '60px 70px',
-              justifyContent: 'space-between',
-            }}
-          >
-            {/* Top: Type and Title */}
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <div style={{ display: 'flex', alignItems: 'center', marginBottom: '40px' }}>
-                <img
-                  src={`${ASSET_URL}/icons/${typeIcon}`}
-                  width={32}
-                  height={32}
-                  alt="icon"
-                />
-                <span
-                  style={{
-                    fontSize: 24,
-                    marginLeft: '12px',
-                    color: '#64748b',
-                    fontWeight: 500,
-                    fontFamily: 'Inter',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
-                  }}
-                >
-                  {type}
-                </span>
-              </div>
-
               <div
                 style={{
-                  fontSize: 60,
-                  fontWeight: 700,
-                  color: '#0f172a',
-                  lineHeight: 1.1,
-                  fontFamily: 'Rubik',
-                  letterSpacing: '-0.03em',
+                  display: "flex",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: "16px",
+                }}
+              >
+                {/* Using PNG logo for OG image as SVGs are not supported in Satori <img> tags */}
+                <img src={`${baseUrl}/assets/logo.png`} alt={basicInfo.name} width={64} height={64} />
+              </div>
+              <div
+                style={{
+                  fontSize: "18px",
+                  color: "#64748b",
+                  textTransform: "capitalize",
+                  fontWeight: "600",
+                }}
+              >
+                {opportunityType}
+              </div>
+            </div>
+
+            {/* Content */}
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "32px",
+                flex: 1,
+                justifyContent: "center",
+              }}
+            >
+              {/* Title */}
+              <div
+                style={{
+                  fontSize: "56px",
+                  fontWeight: "800",
+                  lineHeight: "1.2",
+                  color: "#0f172a",
+                  letterSpacing: "-0.02em",
                 }}
               >
                 {title}
               </div>
-            </div>
 
-            {/* Bottom: Reward and Sponsor */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'flex-end',
-                width: '100%',
-              }}
-            >
-              <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-                {reward && (
-                  <div style={{ display: 'flex', alignItems: 'center' }}>
-                    <span style={{ fontSize: 48, fontWeight: 700, color: '#00a63a', fontFamily: 'Rubik' }}>
-                      {reward}
-                    </span>
+              {/* Metadata Row */}
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "row",
+                  gap: "40px",
+                  alignItems: "center",
+                  marginTop: "16px",
+                }}
+              >
+                {/* Reward */}
+                {rewardText && (
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: "12px",
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        fontSize: "24px",
+                        fontWeight: "700",
+                        color: "#059669",
+                      }}
+                    >
+                      {`💰 ${rewardText}`}
+                    </div>
+                  </div>
+                )}
+
+                {/* Deadline */}
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: "12px",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      fontSize: "24px",
+                      fontWeight: "600",
+                      color: "#dc2626",
+                    }}
+                  >
+                    {`📅 ${deadlineText}`}
+                  </div>
+                </div>
+
+                {/* Location */}
+                {location && (
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: "12px",
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        fontSize: "24px",
+                        fontWeight: "600",
+                        color: "#64748b",
+                        textTransform: "capitalize",
+                      }}
+                    >
+                      {`📍 ${location}`}
+                    </div>
                   </div>
                 )}
               </div>
 
-              {company && (
-                <div style={{ display: 'flex', alignItems: 'center' }}>
-                  <span style={{ fontSize: 24, color: '#64748b', marginRight: '8px', fontFamily: 'Inter' }}>
-                    by {company}
-                  </span>
+            </div>
+
+            {/* Footer */}
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                width: "100%",
+                paddingTop: "32px",
+                borderTop: "2px solid #e2e8f0",
+              }}
+            >
+              {companyName && (
+                <div
+                  style={{
+                    fontSize: "20px",
+                    color: "#64748b",
+                    fontWeight: "500",
+                  }}
+                >
+                  {companyName}
                 </div>
               )}
+              <div
+                style={{
+                  fontSize: "20px",
+                  color: "#2563eb",
+                  fontWeight: "700",
+                }}
+              >
+                View Opportunity →
+              </div>
             </div>
           </div>
         </div>
@@ -191,14 +219,14 @@ export async function GET(request: Request) {
       {
         width: 1200,
         height: 630,
-        fonts: [
-          ...(fontInterMedium ? [{ name: 'Inter', data: fontInterMedium, weight: 500 as const, style: 'normal' as const }] : []),
-          ...(fontRubikBold ? [{ name: 'Rubik', data: fontRubikBold, weight: 700 as const, style: 'normal' as const }] : []),
-        ],
-      },
+        headers: {
+          "Cache-Control": "public, max-age=31536000, immutable",
+        },
+      }
     );
-  } catch (e: any) {
-    console.error(`OG Error: ${e.message}`);
-    return new Response('Failed to generate image', { status: 500 });
+  } catch (error) {
+    console.error("Error generating OG image:", error);
+    return new Response("Failed to generate image", { status: 500 });
   }
 }
+

@@ -1,5 +1,4 @@
 import { Metadata } from "next";
-import { WithContext, JobPosting, Event, Grant, WebPage, Organization } from "schema-dts";
 import { constructMetaData } from "@/utils/create-metadata";
 import basicInfo from "@/data/basic.json";
 import OpportunityClient from "./client";
@@ -9,161 +8,162 @@ import { Suspense } from "react";
 
 
 async function getOpportunity(slug: string): Promise<{ opportunity: ISingleOpportunity | null; error: string | null }> {
-  try {
-    const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
-    if (!apiUrl) {
-      throw new Error("API_BASE_URL not configured");
+    try {
+        const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+        if (!apiUrl) {
+            throw new Error("API_BASE_URL not configured");
+        }
+
+        const response = await fetch(`${apiUrl}/opportunities/${slug}`, {
+            headers: {
+                "Content-Type": "application/json",
+            },
+            next: { revalidate: 300 }, // Revalidate every 5 minutes
+        });
+
+        if (!response.ok) {
+            const errorText = await response.text();
+            let errorMessage = "Opportunity not found";
+            try {
+                const errorData = JSON.parse(errorText);
+                errorMessage = errorData.detail || errorMessage;
+            } catch {
+                // If response is not JSON, use default message
+            }
+            return { opportunity: null, error: errorMessage };
+        }
+
+        const data = await response.json();
+        return { opportunity: data.data || null, error: null };
+    } catch (error) {
+        console.error("Error fetching opportunity:", error);
+        return { opportunity: null, error: error instanceof Error ? error.message : "Failed to fetch opportunity" };
     }
-
-    const response = await fetch(`${apiUrl}/opportunities/${slug}`, {
-      headers: {
-        "Content-Type": "application/json",
-      },
-      next: { revalidate: 300 }, // Revalidate every 5 minutes
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      let errorMessage = "Opportunity not found";
-      try {
-        const errorData = JSON.parse(errorText);
-        errorMessage = errorData.detail || errorMessage;
-      } catch {
-        // If response is not JSON, use default message
-      }
-      return { opportunity: null, error: errorMessage };
-    }
-
-    const data = await response.json();
-    return { opportunity: data.data || null, error: null };
-  } catch (error) {
-    console.error("Error fetching opportunity:", error);
-    return { opportunity: null, error: error instanceof Error ? error.message : "Failed to fetch opportunity" };
-  }
 }
 
 export async function generateMetadata({
-  params,
+    params,
 }: {
-  params: Promise<{ slug: string }>;
+    params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
-  const { slug } = await params;
-  const { opportunity } = await getOpportunity(slug);
+    const { slug } = await params;
+    const { opportunity } = await getOpportunity(slug);
 
-  if (!opportunity) {
-    return constructMetaData({
-      title: "Opportunity Not Found",
-      description: "The opportunity you're looking for doesn't exist.",
+    if (!opportunity) {
+        return constructMetaData({
+            title: "Opportunity Not Found",
+            description: "The opportunity you're looking for doesn't exist.",
+        });
+    }
+
+    // Format reward for display
+    const rewardText = opportunity.reward_amount
+        ? `${opportunity.currency?.toUpperCase() || "USD"} ${opportunity.reward_amount.toLocaleString()}`
+        : "";
+
+    // Format deadline
+    const deadline = new Date(opportunity.deadline);
+    const deadlineText = deadline.toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
     });
-  }
 
-  // Format reward for display
-  const rewardText = opportunity.reward_amount
-    ? `${opportunity.currency?.toUpperCase() || "USD"} ${opportunity.reward_amount.toLocaleString()}`
-    : "";
+    // Create SEO-optimized title (optimize for 50-60 chars, brand at end)
+    // Google shows ~60 chars, but we want the key info first
+    const titleMaxLength = 60;
+    const brandSuffix = ` | ${basicInfo.name}`;
+    const titlePrefix = opportunity.title.length + brandSuffix.length > titleMaxLength
+        ? opportunity.title.substring(0, titleMaxLength - brandSuffix.length - 3) + "..."
+        : opportunity.title;
+    const title = `${titlePrefix}${brandSuffix}`;
 
-  // Format deadline
-  const deadline = new Date(opportunity.deadline);
-  const deadlineText = deadline.toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
+    // Create rich description with key details
+    const descriptionParts = [
+        opportunity.description,
+        opportunity.company_name && `by ${opportunity.company_name}`,
+        rewardText && `Reward: ${rewardText}`,
+        `Deadline: ${deadlineText}`,
+        opportunity.location && `Location: ${opportunity.location}`,
+    ].filter(Boolean);
 
-  // Create SEO-optimized title (optimize for 50-60 chars, brand at end)
-  // Google shows ~60 chars, but we want the key info first
-  const titleMaxLength = 60;
-  const brandSuffix = ` | ${basicInfo.name}`;
-  const titlePrefix = opportunity.title.length + brandSuffix.length > titleMaxLength
-    ? opportunity.title.substring(0, titleMaxLength - brandSuffix.length - 3) + "..."
-    : opportunity.title;
-  const title = `${titlePrefix}${brandSuffix}`;
+    const description = descriptionParts.join(" • ");
+    const finalDescription = description.length > 160 
+        ? description.substring(0, 157).split(" ").slice(0, -1).join(" ") + "..."
+        : description;
 
-  // Create rich description with key details
-  const descriptionParts = [
-    opportunity.description,
-    opportunity.company_name && `by ${opportunity.company_name}`,
-    rewardText && `Reward: ${rewardText}`,
-    `Deadline: ${deadlineText}`,
-    opportunity.location && `Location: ${opportunity.location}`,
-  ].filter(Boolean);
+    // Build canonical URL
+    const canonicalUrl = `${basicInfo.website}/opportunities/${slug}`;
 
-  const description = descriptionParts.join(" • ");
-  const finalDescription = description.length > 160
-    ? description.substring(0, 157).split(" ").slice(0, -1).join(" ") + "..."
-    : description;
+    // Construct OG image URL with parameters
+    const ogParams = new URLSearchParams({
+        title: opportunity.title.length > 60 ? opportunity.title.substring(0, 57) + "..." : opportunity.title,
+        reward: rewardText,
+        deadline: deadlineText,
+        type: opportunity.opportunity_type,
+        company: opportunity.company_name || '',
+        location: opportunity.location || ''
+    });
 
-  // Build canonical URL
-  const canonicalUrl = `${basicInfo.website}/opportunities/${slug}`;
+    const ogImageUrl = `${basicInfo.website}/api/og/opportunity/image?${ogParams.toString()}`;
 
-  // Construct OG image URL with parameters
-  const ogParams = new URLSearchParams({
-    title: opportunity.title.length > 60 ? opportunity.title.substring(0, 57) + "..." : opportunity.title,
-    type: opportunity.opportunity_type,
-    company: opportunity.company_name || '',
-    reward: opportunity.formatted_reward_amount || '',
-    logo: opportunity.company_logo || ''
-  });
+    // Keywords from skills
+    const keywords = [
+        opportunity.opportunity_type,
+        ...(opportunity.key_skills || []),
+        opportunity.platform_name,
+        opportunity.company_name,
+        "opportunity",
+        "job",
+        "grant",
+        "scholarship",
+        "hackathon",
+        "freelance",
+    ]
+        .filter(Boolean)
+        .join(", ");
 
-  const ogImageUrl = `${basicInfo.website}/api/og/opportunity/image?${ogParams.toString()}`;
-
-  // Keywords from skills
-  const keywords = [
-    opportunity.opportunity_type,
-    ...(opportunity.key_skills || []),
-    opportunity.platform_name,
-    opportunity.company_name,
-    "opportunity",
-    "job",
-    "grant",
-    "scholarship",
-    "hackathon",
-    "freelance",
-  ]
-    .filter(Boolean)
-    .join(", ");
-
-  return constructMetaData({
-    title,
-    description: finalDescription,
-    ogImage: ogImageUrl,
-    url: canonicalUrl,
-    keywords,
-    type: "article",
-  });
+    return constructMetaData({
+        title,
+        description: finalDescription,
+        ogImage: ogImageUrl,
+        url: canonicalUrl,
+        keywords,
+        type: "article",
+    });
 }
 
 export default async function OpportunityPage({
-  params,
-  searchParams,
+    params,
+    searchParams,
 }: {
-  params: Promise<{ slug: string }>;
-  searchParams: Promise<{ telegram_username?: string }>;
+    params: Promise<{ slug: string }>;
+    searchParams: Promise<{ telegram_username?: string }>;
 }) {
-  const { slug } = await params;
-  const resolvedSearchParams = await searchParams;
-  const { opportunity, error } = await getOpportunity(slug);
+    const { slug } = await params;
+    const resolvedSearchParams = await searchParams;
+    const { opportunity, error } = await getOpportunity(slug);
 
-  if (!opportunity) {
-    return (
-      <StatusSection title="Opportunity Not Found" success={false}>
-        <p>{error || "The opportunity you're looking for doesn't exist."}</p>
-        <p className="mt-2 text-xs">
-          <a href="/" className="text-blue-500 hover:underline">
-            Return to home
-          </a>
-        </p>
-      </StatusSection>
-    );
-  }
+    if (!opportunity) {
+        return (
+            <StatusSection title="Opportunity Not Found" success={false}>
+                <p>{error || "The opportunity you're looking for doesn't exist."}</p>
+                <p className="mt-2 text-xs">
+                    <a href="/" className="text-blue-500 hover:underline">
+                        Return to home
+                    </a>
+                </p>
+            </StatusSection>
+        );
+    }
 
-  // Format deadline
-  const deadline = new Date(opportunity.deadline);
-  const deadlineText = deadline.toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
+    // Format deadline
+    const deadline = new Date(opportunity.deadline);
+    const deadlineText = deadline.toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+    });
 
   // Breadcrumb Structured Data (JSON-LD) for SEO
   const breadcrumbData = {
@@ -191,170 +191,98 @@ export default async function OpportunityPage({
     ],
   };
 
-  // Structured Data (JSON-LD) for SEO using schema-dts
-  const isJob = ["job", "internship", "freelance"].includes(opportunity.opportunity_type);
-  const isEvent = ["events", "hackathon"].includes(opportunity.opportunity_type);
-  // Fellowships and Grants often fit better as FinancialProduct or similar, but WebPage is safest if they don't fit Job/Event perfectly.
-  // However, specifically for generic "Grant" or "Scholarship", schema.org has "Grant".
-  const isGrant = ["grant", "scholarship", "fellowship"].includes(opportunity.opportunity_type);
+  // Structured Data (JSON-LD) for SEO
+  const isJob = opportunity.opportunity_type === "job";
+  const isGrant = opportunity.opportunity_type === "grant" || opportunity.opportunity_type === "scholarship";
+  const isEvent = opportunity.opportunity_type === "events" || opportunity.opportunity_type === "hackathon";
 
-  let structuredData: WithContext<JobPosting | Event | Grant | WebPage>;
-
-  const baseSchema = {
+  const structuredData = {
     "@context": "https://schema.org",
+    "@type": isJob ? "JobPosting" : isGrant ? "Grant" : isEvent ? "Event" : "Event",
     name: opportunity.title,
+    title: opportunity.title,
     description: opportunity.description,
-    image: `${basicInfo.website}/api/og/opportunity/image?title=${encodeURIComponent(opportunity.title)}`,
-    url: `${basicInfo.website}/opportunities/${slug}`,
-    mainEntityOfPage: {
-      "@type": "WebPage",
-      "@id": `${basicInfo.website}/opportunities/${slug}`,
-    },
-  } as const;
-
-  const organization: Organization = {
-    "@type": "Organization",
-    name: opportunity.company_name || basicInfo.name,
-    url: basicInfo.website,
-    logo: `${basicInfo.website}${basicInfo.logo}`,
-  };
-
-  if (isJob) {
-    const jobPosted = opportunity.created_at;
-    const employmentTypeMap: Record<string, "FULL_TIME" | "PART_TIME" | "CONTRACTOR" | "TEMPORARY" | "INTERN"> = {
-      "job": "FULL_TIME",
-      "internship": "INTERN",
-      "freelance": "CONTRACTOR",
-    };
-
-    const jobSchema: WithContext<JobPosting> = {
-      ...baseSchema,
-      "@context": "https://schema.org",
-      "@type": "JobPosting",
-      title: opportunity.title,
-      datePosted: jobPosted,
-      validThrough: opportunity.deadline,
-      employmentType: employmentTypeMap[opportunity.opportunity_type] || "FULL_TIME",
-      hiringOrganization: organization,
-      baseSalary: opportunity.reward_amount ? {
+    datePosted: opportunity.created_at,
+    dateModified: opportunity.updated_at,
+    validThrough: opportunity.deadline,
+    ...(isJob && {
+      employmentType: "FULL_TIME",
+      hiringOrganization: {
+        "@type": "Organization",
+        name: opportunity.company_name || basicInfo.name,
+        sameAs: basicInfo.website,
+      },
+      jobLocation: {
+        "@type": "Place",
+        address: {
+          "@type": "PostalAddress",
+          addressLocality: opportunity.location || "Remote",
+          addressRegion: "Global",
+          addressCountry: "US",
+        },
+      },
+    }),
+    ...(isEvent && {
+      startDate: opportunity.created_at, // Fallback to created_at if no start date
+      endDate: opportunity.deadline,
+      eventStatus: "https://schema.org/EventScheduled",
+      eventAttendanceMode: opportunity.location?.toLowerCase().includes("remote") || !opportunity.location
+        ? "https://schema.org/OnlineEventAttendanceMode"
+        : "https://schema.org/OfflineEventAttendanceMode",
+      location: opportunity.location?.toLowerCase().includes("remote") || !opportunity.location
+        ? {
+            "@type": "VirtualLocation",
+            url: `${basicInfo.website}/opportunities/${slug}`,
+          }
+        : {
+            "@type": "Place",
+            name: opportunity.location,
+            address: {
+              "@type": "PostalAddress",
+              addressLocality: opportunity.location,
+            },
+          },
+      organizer: {
+        "@type": "Organization",
+        name: opportunity.company_name || basicInfo.name,
+        url: basicInfo.website,
+      },
+      image: `${basicInfo.website}/api/og/opportunity/image?title=${encodeURIComponent(opportunity.title)}`,
+    }),
+    ...((!isJob && !isEvent && opportunity.company_name) && {
+      hiringOrganization: {
+        "@type": "Organization",
+        name: opportunity.company_name,
+      },
+    }),
+    ...((!isJob && !isEvent && opportunity.location) && {
+      jobLocation: {
+        "@type": "Place",
+        address: {
+          "@type": "PostalAddress",
+          addressLocality: opportunity.location,
+        },
+      },
+    }),
+    ...(opportunity.reward_amount && {
+      baseSalary: {
         "@type": "MonetaryAmount",
         currency: opportunity.currency || "USD",
         value: {
           "@type": "QuantitativeValue",
           value: opportunity.reward_amount,
-          unitText: "YEAR" // Assumption, can be refined if data supports it
-        }
-      } : undefined,
-    };
-
-    // Location Handling for Jobs
-    if (opportunity.location?.toLowerCase().includes("remote") || !opportunity.location) {
-      jobSchema.jobLocationType = "TELECOMMUTE";
-      jobSchema.applicantLocationRequirements = {
-        "@type": "Country",
-        name: "Worldwide" // Note: Google prefers ISO codes but "Worldwide" is common fallback if strict code unknown.
-        // For strict compliance, this should be specific countries.
-      };
-    } else {
-      jobSchema.jobLocation = {
-        "@type": "Place",
-        address: {
-          "@type": "PostalAddress",
-          addressLocality: opportunity.location,
-          // addressCountry: "US" // Removed hardcoded US based on user feedback
-        }
-      };
-    }
-    structuredData = jobSchema;
-
-  } else if (isEvent) {
-    // For events, use deadline as both start and end date if no explicit start date exists
-    // This is a common pattern for opportunities/events where registration deadline = event date
-    const eventStartDate = opportunity.created_at; // Could be improved with explicit startDate field
-    const eventEndDate = opportunity.deadline;
-
-    // Ensure location is always present and properly structured
-    const isRemoteEvent = !opportunity.location || opportunity.location.toLowerCase().includes("remote") || opportunity.location.toLowerCase().includes("online");
-
-    const eventLocation: any = isRemoteEvent
-      ? {
-          "@type": "VirtualLocation" as const,
-          url: `${basicInfo.website}/opportunities/${slug}`,
-          name: "Online Event"
-        }
-      : {
-          "@type": "Place" as const,
-          name: opportunity.location,
-          address: {
-            "@type": "PostalAddress" as const,
-            addressLocality: opportunity.location,
-            addressCountry: "US" // Default to US, can be made configurable
-          }
-        };
-
-    structuredData = {
-      ...baseSchema,
-      "@context": "https://schema.org",
-      "@type": "Event",
-      name: opportunity.title,
-      description: opportunity.description,
-      startDate: eventStartDate,
-      endDate: eventEndDate,
-      eventStatus: "https://schema.org/EventScheduled",
-      eventAttendanceMode: isRemoteEvent
-        ? "https://schema.org/OnlineEventAttendanceMode"
-        : "https://schema.org/OfflineEventAttendanceMode",
-      location: eventLocation,
-      organizer: organization,
-      // For hackathons/events, performer represents participants/teams, not the organizer
-      performer: opportunity.opportunity_type === "hackathon"
-        ? {
-            "@type": "Organization",
-            name: "Event Participants"
-          }
-        : organization, // For other events, organizer might also be performer
-      // Offers should represent registration/ticket pricing, not necessarily the reward
-      offers: opportunity.reward_amount && opportunity.reward_amount > 0
-        ? {
-            "@type": "Offer",
-            url: `${basicInfo.website}/opportunities/${slug}`,
-            price: opportunity.reward_amount.toString(),
-            priceCurrency: opportunity.currency || "USD",
-            availability: "https://schema.org/InStock",
-            validFrom: opportunity.created_at,
-            description: opportunity.opportunity_type === "hackathon" ? "Registration Fee" : "Event Fee"
-          }
-        : {
-            "@type": "Offer",
-            url: `${basicInfo.website}/opportunities/${slug}`,
-            price: "0",
-            priceCurrency: "USD",
-            availability: "https://schema.org/InStock",
-            validFrom: opportunity.created_at,
-            description: "Free Event"
-          },
-      // Add image for better rich results
-      image: opportunity.company_logo
-        ? `${basicInfo.website}${opportunity.company_logo}`
-        : `${basicInfo.website}/api/og/opportunity/image?title=${encodeURIComponent(opportunity.title)}`
-    };
-  } else if (isGrant) {
-    // Schema.org has a "Grant" type, often under FinancialProduct or Intangible
-    structuredData = {
-      ...baseSchema,
-      "@context": "https://schema.org",
-      "@type": "Grant",
-      name: opportunity.title,
-      sponsor: organization,
-    };
-  } else {
-    // Fallback for generic WebPage
-    structuredData = {
-      ...baseSchema,
-      "@context": "https://schema.org",
+        },
+      },
+    }),
+    ...(opportunity.key_skills && opportunity.key_skills.length > 0 && {
+      skills: opportunity.key_skills.join(", "),
+    }),
+    url: `${basicInfo.website}/opportunities/${slug}`,
+    mainEntityOfPage: {
       "@type": "WebPage",
-    };
-  }
+      "@id": `${basicInfo.website}/opportunities/${slug}`,
+    },
+  };
 
   return (
     <>
@@ -363,43 +291,43 @@ export default async function OpportunityPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbData) }}
       />
-
+      
       {/* Opportunity Structured Data for SEO */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
 
-      {/* Visible SEO-friendly content - NOT hidden (Google penalizes hidden content) */}
-      <div className="sr-only">
-        <p>{opportunity.description}</p>
-        {opportunity.company_name && <p>Company: {opportunity.company_name}</p>}
-        <p>Platform: {opportunity.platform_name}</p>
-        <p>Type: {opportunity.opportunity_type}</p>
-        <p>Deadline: {deadlineText}</p>
-        {opportunity.location && <p>Location: {opportunity.location}</p>}
-        {opportunity.reward_amount && (
-          <p>
-            Reward: {opportunity.currency?.toUpperCase() || "USD"} {opportunity.reward_amount.toLocaleString()}
-          </p>
-        )}
-        {opportunity.key_skills && opportunity.key_skills.length > 0 && (
-          <p>Skills: {opportunity.key_skills.join(", ")}</p>
-        )}
-      </div>
+            {/* Visible SEO-friendly content - NOT hidden (Google penalizes hidden content) */}
+            <div className="sr-only">
+                <p>{opportunity.description}</p>
+                {opportunity.company_name && <p>Company: {opportunity.company_name}</p>}
+                <p>Platform: {opportunity.platform_name}</p>
+                <p>Type: {opportunity.opportunity_type}</p>
+                <p>Deadline: {deadlineText}</p>
+                {opportunity.location && <p>Location: {opportunity.location}</p>}
+                {opportunity.reward_amount && (
+                    <p>
+                        Reward: {opportunity.currency?.toUpperCase() || "USD"} {opportunity.reward_amount.toLocaleString()}
+                    </p>
+                )}
+                {opportunity.key_skills && opportunity.key_skills.length > 0 && (
+                    <p>Skills: {opportunity.key_skills.join(", ")}</p>
+                )}
+            </div>
 
-      {/* Client component handles redirect */}
-      <Suspense fallback={
-        <StatusSection title="Loading opportunity..." success={true}>
-          <p>Please wait while we load the details.</p>
-        </StatusSection>
-      }>
-        <OpportunityClient
-          slug={slug}
-          opportunity={opportunity}
-          telegramUsername={resolvedSearchParams.telegram_username}
-        />
-      </Suspense>
-    </>
-  );
+            {/* Client component handles redirect */}
+            <Suspense fallback={
+                <StatusSection title="Loading opportunity..." success={true}>
+                    <p>Please wait while we load the details.</p>
+                </StatusSection>
+            }>
+                <OpportunityClient
+                    slug={slug}
+                    opportunity={opportunity}
+                    telegramUsername={resolvedSearchParams.telegram_username}
+                />
+            </Suspense>
+        </>
+    );
 }
