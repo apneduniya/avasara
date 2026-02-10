@@ -130,6 +130,13 @@ export async function generateMetadata({
     url: canonicalUrl,
     keywords,
     type: "article",
+    themeColor: "#3b82f6",
+    label1: "Reward",
+    data1: rewardText || "Not Specified",
+    label2: "Deadline",
+    data2: deadlineText,
+    publishedTime: opportunity.created_at,
+    section: opportunity.opportunity_type,
   });
 }
 
@@ -278,19 +285,19 @@ export default async function OpportunityPage({
 
     const eventLocation: any = isRemoteEvent
       ? {
-          "@type": "VirtualLocation" as const,
-          url: `${basicInfo.website}/opportunities/${slug}`,
-          name: "Online Event"
-        }
+        "@type": "VirtualLocation" as const,
+        url: `${basicInfo.website}/opportunities/${slug}`,
+        name: "Online Event"
+      }
       : {
-          "@type": "Place" as const,
-          name: opportunity.location,
-          address: {
-            "@type": "PostalAddress" as const,
-            addressLocality: opportunity.location,
-            addressCountry: "US" // Default to US, can be made configurable
-          }
-        };
+        "@type": "Place" as const,
+        name: opportunity.location,
+        address: {
+          "@type": "PostalAddress" as const,
+          addressLocality: opportunity.location,
+          addressCountry: "US" // Default to US, can be made configurable
+        }
+      };
 
     structuredData = {
       ...baseSchema,
@@ -309,30 +316,30 @@ export default async function OpportunityPage({
       // For hackathons/events, performer represents participants/teams, not the organizer
       performer: opportunity.opportunity_type === "hackathon"
         ? {
-            "@type": "Organization",
-            name: "Event Participants"
-          }
+          "@type": "Organization",
+          name: "Event Participants"
+        }
         : organization, // For other events, organizer might also be performer
       // Offers should represent registration/ticket pricing, not necessarily the reward
       offers: opportunity.reward_amount && opportunity.reward_amount > 0
         ? {
-            "@type": "Offer",
-            url: `${basicInfo.website}/opportunities/${slug}`,
-            price: opportunity.reward_amount.toString(),
-            priceCurrency: opportunity.currency || "USD",
-            availability: "https://schema.org/InStock",
-            validFrom: opportunity.created_at,
-            description: opportunity.opportunity_type === "hackathon" ? "Registration Fee" : "Event Fee"
-          }
+          "@type": "Offer",
+          url: `${basicInfo.website}/opportunities/${slug}`,
+          price: opportunity.reward_amount.toString(),
+          priceCurrency: opportunity.currency || "USD",
+          availability: "https://schema.org/InStock",
+          validFrom: opportunity.created_at,
+          description: opportunity.opportunity_type === "hackathon" ? "Registration Fee" : "Event Fee"
+        }
         : {
-            "@type": "Offer",
-            url: `${basicInfo.website}/opportunities/${slug}`,
-            price: "0",
-            priceCurrency: "USD",
-            availability: "https://schema.org/InStock",
-            validFrom: opportunity.created_at,
-            description: "Free Event"
-          },
+          "@type": "Offer",
+          url: `${basicInfo.website}/opportunities/${slug}`,
+          price: "0",
+          priceCurrency: "USD",
+          availability: "https://schema.org/InStock",
+          validFrom: opportunity.created_at,
+          description: "Free Event"
+        },
       // Add image for better rich results
       image: opportunity.company_logo
         ? `${basicInfo.website}${opportunity.company_logo}`

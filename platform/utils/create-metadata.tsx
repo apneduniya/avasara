@@ -11,6 +11,13 @@ export function constructMetaData({
   url,
   keywords,
   type = "website",
+  themeColor = "#ffffff",
+  label1,
+  data1,
+  label2,
+  data2,
+  publishedTime,
+  section,
 }: {
   title?: string;
   description?: string;
@@ -21,6 +28,13 @@ export function constructMetaData({
   url?: string;
   keywords?: string;
   type?: "website" | "article";
+  themeColor?: string;
+  label1?: string;
+  data1?: string;
+  label2?: string;
+  data2?: string;
+  publishedTime?: string;
+  section?: string;
 } = {}): Metadata {
   const finalTitle = title || `${basicInfo.name} - ${basicInfo.title}`;
   const finalDescription = description || basicInfo.description;
@@ -53,9 +67,15 @@ export function constructMetaData({
           width: 1200,
           height: 630,
           alt: finalTitle,
+          type: "image/png",
         },
       ],
       locale: "en_US",
+      ...(type === "article" && {
+        publishedTime: publishedTime,
+        authors: authors ? [authors.url] : [basicInfo.authors.url],
+        section: section,
+      }),
     },
     authors: authors || basicInfo.authors,
     creator: creator || basicInfo.authors.name,
@@ -64,7 +84,14 @@ export function constructMetaData({
       card: "summary_large_image",
       title: finalTitle,
       description: finalDescription,
-      images: [finalOgImage],
+      images: [
+        {
+          url: finalOgImage,
+          width: 1200,
+          height: 630,
+          alt: finalTitle,
+        },
+      ],
       creator: basicInfo.socials.twitter_handle,
       site: basicInfo.socials.twitter_handle,
     },
@@ -73,8 +100,16 @@ export function constructMetaData({
       statusBarStyle: "default",
       capable: true,
     },
+    themeColor: themeColor,
     other: {
       "whatsapp-author": basicInfo.name,
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:type": "image/png",
+      ...(label1 && data1 && { "twitter:label1": label1, "twitter:data1": data1 }),
+      ...(label2 && data2 && { "twitter:label2": label2, "twitter:data2": data2 }),
+      ...(publishedTime && { "article:published_time": publishedTime }),
+      ...(section && { "article:section": section }),
     },
     robots: {
       index: true,
