@@ -99,11 +99,10 @@ export async function generateMetadata({
   // Construct OG image URL with parameters
   const ogParams = new URLSearchParams({
     title: opportunity.title.length > 60 ? opportunity.title.substring(0, 57) + "..." : opportunity.title,
-    reward: rewardText,
-    deadline: deadlineText,
     type: opportunity.opportunity_type,
     company: opportunity.company_name || '',
-    location: opportunity.location || ''
+    reward: opportunity.formatted_reward_amount || '',
+    logo: opportunity.company_logo || ''
   });
 
   const ogImageUrl = `${basicInfo.website}/api/og/opportunity/image?${ogParams.toString()}`;
