@@ -242,21 +242,6 @@ class UsersProfileService:
 
                     update_dict['opportunity_delivery_channel'] = merged_channel
 
-            # Merge data
-            merged_dict = {**existing_dict, **update_dict}
-            merged_dict['user_id'] = user_id
-            full_update_data = UserProfileSchema(**merged_dict)
-            
-            # Detect changes
-            skills_changed = ('key_skills' in update_dict and 
-                            set(update_dict.get('key_skills', [])) != set(existing_profile.key_skills or []))
-            currency_changed = ('preferred_currency' in update_dict and 
-                              update_dict.get('preferred_currency') != existing_profile.preferred_currency)
-            location_changed = ('city' in update_dict and 
-                              update_dict.get('city') != existing_profile.city)
-            country_changed = ('country' in update_dict and 
-                              update_dict.get('country') != existing_profile.country)
-            
             # Check if a delivery channel has been connected before
             existing_channel_info = existing_dict.get('opportunity_delivery_channel') or {}
             was_already_onboarded = existing_channel_info.get('has_delivery_channel_connected_before', False)
@@ -277,15 +262,27 @@ class UsersProfileService:
 
                     # If connecting for the first time, mark as onboarded in the channel JSON
                     if not was_already_onboarded and (update_channel.get('is_telegram', False) or update_channel.get('is_whatsapp', False)):
-                        setattr(update_channel, 'has_delivery_channel_connected_before', True)
+                        update_channel['has_delivery_channel_connected_before'] = True # type: ignore
                         update_dict['opportunity_delivery_channel'] = update_channel
+
+            # Merge data
+            merged_dict = {**existing_dict, **update_dict}
+            merged_dict['user_id'] = user_id
+            full_update_data = UserProfileSchema(**merged_dict)
+            
+            # Detect changes
+            skills_changed = ('key_skills' in update_dict and 
+                            set(update_dict.get('key_skills', [])) != set(existing_profile.key_skills or []))
+            location_changed = ('city' in update_dict and 
+                              update_dict.get('city') != existing_profile.city)
+            country_changed = ('country' in update_dict and 
+                              update_dict.get('country') != existing_profile.country)
 
             # Update profile
             updated_profile = await self.update_user_profile(user_id, full_update_data, session=session)
             
             # Trigger appropriate background tasks
             if newly_connected_channels:
-                # User is connecting a channel now. 
                 # If they hadn't completed onboarding before, this is the first time.
                 is_first_connection = not was_already_onboarded
                 

@@ -40,11 +40,22 @@ async function getAllOpportunities(): Promise<Opportunity[]> {
         const data = await response.json();
         if (data.success && data.data?.data) {
           const pageOpportunities = data.data.data
-            .filter((opp: Opportunity) => opp.slug) // Only include opportunities that HAVE a slug to avoid redirects
-            .map((opp: Opportunity) => {
+            .filter((opp: any) => opp.slug || opp.id || opp.view_link)
+            .map((opp: any) => {
+              // Extract slug from view_link if slug is null
+              let extractedSlug = opp.slug;
+              if (!extractedSlug && opp.view_link) {
+                try {
+                  const parts = opp.view_link.split("/");
+                  extractedSlug = parts[parts.length - 1];
+                } catch (e) {
+                  extractedSlug = null;
+                }
+              }
+
               return {
                 id: opp.id,
-                slug: opp.slug,
+                slug: extractedSlug || opp.id.toString(),
                 updated_at: opp.updated_at,
               };
             });
