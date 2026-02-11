@@ -135,7 +135,7 @@ crewai==0.186.1
     # via
     #   avasara (.././pyproject.toml)
     #   composio-crewai
-cryptography==45.0.7
+cryptography==46.0.5
     # via
     #   avasara (.././pyproject.toml)
     #   paramiko
