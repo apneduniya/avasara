@@ -1,6 +1,6 @@
-import { Metadata } from "next";
+import { Metadata, Viewport } from "next";
 import { WithContext, JobPosting, Event, Grant, WebPage, Organization } from "schema-dts";
-import { constructMetaData } from "@/utils/create-metadata";
+import { constructMetaData, constructViewport } from "@/utils/create-metadata";
 import basicInfo from "@/data/basic.json";
 import OpportunityClient from "./client";
 import StatusSection from "@/components/sections/status";
@@ -40,6 +40,10 @@ async function getOpportunity(slug: string): Promise<{ opportunity: ISingleOppor
     console.error("Error fetching opportunity:", error);
     return { opportunity: null, error: error instanceof Error ? error.message : "Failed to fetch opportunity" };
   }
+}
+
+export async function generateViewport(): Promise<Viewport> {
+  return constructViewport("#3b82f6");
 }
 
 export async function generateMetadata({
@@ -130,7 +134,6 @@ export async function generateMetadata({
     url: canonicalUrl,
     keywords,
     type: "article",
-    themeColor: "#3b82f6",
     label1: "Reward",
     data1: rewardText || "Not Specified",
     label2: "Deadline",
