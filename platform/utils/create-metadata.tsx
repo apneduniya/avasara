@@ -103,6 +103,7 @@ export function constructMetaData({
     themeColor: themeColor,
     other: {
       "whatsapp-author": basicInfo.name,
+      "og:logo": `${basicInfo.website}/assets/logo.png`,
       "og:image:width": "1200",
       "og:image:height": "630",
       "og:image:type": "image/png",
