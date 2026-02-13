@@ -4,6 +4,7 @@ export enum BackendApiEndpoint {
   USERS_ONBOARDING_STATUS = "/users/onboarding-status",
 
   OPPORTUNITIES = "/opportunities/",
+  OPPORTUNITIES_SEARCH = "/opportunities/search",
   OPPORTUNITIES_FOR_YOU = "/opportunities/for-you",
   OPPORTUNITIES_BOOKMARKED = "/opportunities/bookmarked",
 
@@ -11,7 +12,7 @@ export enum BackendApiEndpoint {
 
   INVITE_CODES_VALIDATE = "/invite-codes/validate",
   INVITE_CODES_REDEEM = "/invite-codes/redeem",
-  
+
   NOTIFICATIONS_PREFERENCES = "/notifications/preferences",
   NOTIFICATIONS_CHANNELS_STATUS = "/notifications/channels/status",
   NOTIFICATIONS_TELEGRAM_BOT_LINK = "/notifications/telegram/bot-link",

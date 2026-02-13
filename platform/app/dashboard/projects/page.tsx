@@ -3,7 +3,7 @@ import DashboardOpportunities from "@/components/sections/dashboard/opportunitie
 export default function DashboardProjectsPage() {
   return (
     <>
-      <DashboardOpportunities type="projects" heading="Projects" />
+      <DashboardOpportunities type="projects" heading="Jobs & Internships" />
     </>
   );
 }
