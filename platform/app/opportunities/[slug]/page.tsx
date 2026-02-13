@@ -6,6 +6,8 @@ import OpportunityClient from "./client";
 import StatusSection from "@/components/sections/status";
 import { ISingleOpportunity } from "@/types/opportunities";
 import { Suspense } from "react";
+import { auth } from "@/lib/auth";
+import { headers as getNextHeaders } from "next/headers";
 
 
 async function getOpportunity(slug: string): Promise<{ opportunity: ISingleOpportunity | null; error: string | null }> {
@@ -15,10 +17,23 @@ async function getOpportunity(slug: string): Promise<{ opportunity: ISingleOppor
       throw new Error("API_BASE_URL not configured");
     }
 
+    // Official better-auth way to get session in Server Components
+    const headersList = await getNextHeaders();
+    const session = await auth.api.getSession({
+      headers: headersList,
+    });
+
+    const fetchHeaders: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+
+    // If session exists, pass the token
+    if (session?.session?.token) {
+      fetchHeaders["Authorization"] = `Bearer ${session.session.token}`;
+    }
+
     const response = await fetch(`${apiUrl}/opportunities/${slug}`, {
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: fetchHeaders,
       next: { revalidate: 300 }, // Revalidate every 5 minutes
     });
 
