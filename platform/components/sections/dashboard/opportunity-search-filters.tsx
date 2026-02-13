@@ -14,14 +14,14 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-    DialogFooter,
-    DialogClose,
-} from "@/components/ui/dialog";
+    ResponsiveDialog,
+    ResponsiveDialogContent,
+    ResponsiveDialogHeader,
+    ResponsiveDialogTitle,
+    ResponsiveDialogTrigger,
+    ResponsiveDialogFooter,
+    ResponsiveDialogClose,
+} from "@/components/ui/responsive-dialog";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
@@ -174,8 +174,8 @@ export default function OpportunitySearchFilters({ type, totalResults, isLoading
 
                 <div className="flex items-center gap-2 w-full sm:w-auto">
                     {/* Filters Dialog Trigger */}
-                    <Dialog>
-                        <DialogTrigger asChild className="flex-1">
+                    <ResponsiveDialog>
+                        <ResponsiveDialogTrigger asChild className="flex-1">
                             <Button variant="outline" className="gap-2 relative bg-white">
                                 <SlidersHorizontal className="h-4 w-4" />
                                 <span className="">Filters</span>
@@ -185,30 +185,30 @@ export default function OpportunitySearchFilters({ type, totalResults, isLoading
                                     </Badge>
                                 )}
                             </Button>
-                        </DialogTrigger>
-                        <DialogContent>
-                            <DialogHeader>
-                                <DialogTitle>Filter Opportunities</DialogTitle>
-                            </DialogHeader>
-                            <div className="grid gap-4 py-4">
+                        </ResponsiveDialogTrigger>
+                        <ResponsiveDialogContent className="sm:max-w-md">
+                            <ResponsiveDialogHeader className="px-4 sm:px-0 text-left">
+                                <ResponsiveDialogTitle>Filter Opportunities</ResponsiveDialogTitle>
+                            </ResponsiveDialogHeader>
+                            <div className="grid gap-4 py-4 px-4 sm:px-0">
                                 {[
                                     { id: "location", label: "Location", placeholder: "e.g. San Francisco", value: location, onChange: setLocation },
                                     { id: "skills", label: "Skills", placeholder: "e.g. React, Rust (comma separated)", value: skills, onChange: setSkills },
                                 ].map((field) => (
                                     <div key={field.id} className="grid grid-cols-4 items-center gap-4">
-                                        <Label htmlFor={field.id} className="text-right">{field.label}</Label>
+                                        <Label htmlFor={field.id} className="text-left sm:text-right text-xs sm:text-sm">{field.label}</Label>
                                         <Input
                                             id={field.id}
                                             placeholder={field.placeholder}
                                             value={field.value}
                                             onChange={(e) => field.onChange(e.target.value)}
-                                            className="col-span-3"
+                                            className="col-span-3 h-9 text-xs sm:text-sm"
                                         />
                                     </div>
                                 ))}
 
                                 <div className="grid grid-cols-4 items-center gap-4">
-                                    <Label htmlFor="remote" className="text-right">Remote Only</Label>
+                                    <Label htmlFor="remote" className="text-left sm:text-right text-xs sm:text-sm">Remote Only</Label>
                                     <div className="col-span-3 flex items-center">
                                         <Switch
                                             id="remote"
@@ -220,19 +220,19 @@ export default function OpportunitySearchFilters({ type, totalResults, isLoading
                                 </div>
 
                                 <div className="grid grid-cols-4 items-center gap-4">
-                                    <Label className="text-right">Reward</Label>
+                                    <Label className="text-left sm:text-right text-xs sm:text-sm">Reward</Label>
                                     <div className="col-span-3 flex gap-2">
-                                        <Input placeholder="Min" type="number" value={minReward} onChange={(e) => setMinReward(e.target.value)} />
+                                        <Input placeholder="Min" type="number" value={minReward} onChange={(e) => setMinReward(e.target.value)} className="h-9 text-xs sm:text-sm" />
                                         <span className="self-center">-</span>
-                                        <Input placeholder="Max" type="number" value={maxReward} onChange={(e) => setMaxReward(e.target.value)} />
+                                        <Input placeholder="Max" type="number" value={maxReward} onChange={(e) => setMaxReward(e.target.value)} className="h-9 text-xs sm:text-sm" />
                                     </div>
                                 </div>
 
                                 <div className="grid grid-cols-4 items-center gap-4">
-                                    <Label htmlFor="deadline" className="text-right">Deadline</Label>
+                                    <Label htmlFor="deadline" className="text-left sm:text-right text-xs sm:text-sm">Deadline</Label>
                                     <div className="col-span-3">
                                         <Select value={deadline} onValueChange={setDeadline}>
-                                            <SelectTrigger className="w-full">
+                                            <SelectTrigger className="w-full h-9 text-xs sm:text-sm">
                                                 <SelectValue placeholder="Any time" />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -249,21 +249,22 @@ export default function OpportunitySearchFilters({ type, totalResults, isLoading
                                     </div>
                                 </div>
                             </div>
-                            <DialogFooter className="flex justify-between sm:justify-between w-full">
-                                <Button variant="ghost" onClick={handleClearFilters}>
+                            <ResponsiveDialogFooter className="flex flex-row justify-between w-full px-4 sm:px-0 pb-6 sm:pb-0 gap-2">
+                                <Button variant="ghost" onClick={handleClearFilters} className="text-xs sm:text-sm underline">
                                     Clear All
                                 </Button>
-                                <DialogClose asChild>
+                                <ResponsiveDialogClose asChild>
                                     <Button
                                         onClick={handleApplyFilters}
-                                        className="bg-blue-primary hover:bg-blue-primary/90 cursor-pointer"
+                                        className="bg-blue-primary hover:bg-blue-primary/90 cursor-pointer h-9 text-xs sm:text-sm"
                                     >
                                         Apply Filters
                                     </Button>
-                                </DialogClose>
-                            </DialogFooter>
-                        </DialogContent>
-                    </Dialog>
+                                </ResponsiveDialogClose>
+                            </ResponsiveDialogFooter>
+                        </ResponsiveDialogContent>
+                    </ResponsiveDialog>
+
 
                     {/* Sort Select */}
                     <Select value={sort} onValueChange={setSort}>

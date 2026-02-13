@@ -2,28 +2,19 @@
 
 import * as React from "react";
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from "@/components/ui/dialog";
-import {
-    Drawer,
-    DrawerClose,
-    DrawerContent,
-    DrawerDescription,
-    DrawerFooter,
-    DrawerHeader,
-    DrawerTitle,
-    DrawerTrigger,
-} from "@/components/ui/drawer";
+    ResponsiveDialog,
+    ResponsiveDialogClose,
+    ResponsiveDialogContent,
+    ResponsiveDialogDescription,
+    ResponsiveDialogFooter,
+    ResponsiveDialogHeader,
+    ResponsiveDialogTitle,
+    ResponsiveDialogTrigger,
+} from "@/components/ui/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CheckIcon, CopyIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
 import useMediaQuery from "@/hooks/use-media-query";
 import {
     TwitterShareButton,
@@ -112,42 +103,28 @@ export function ShareDialog({ url, opportunity, trigger }: ShareDialogProps) {
         </div>
     );
 
-    if (isDesktop) {
-        return (
-            <Dialog open={open} onOpenChange={setOpen}>
-                <DialogTrigger asChild>{trigger}</DialogTrigger>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Share Opportunity</DialogTitle>
-                        <DialogDescription>
-                            Share this opportunity with your network via social media or copy the link directly.
-                        </DialogDescription>
-                    </DialogHeader>
-                    {shareContent}
-                </DialogContent>
-            </Dialog>
-        );
-    }
-
     return (
-        <Drawer open={open} onOpenChange={setOpen}>
-            <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-            <DrawerContent>
-                <DrawerHeader className="text-left">
-                    <DrawerTitle>Share Opportunity</DrawerTitle>
-                    <DrawerDescription>
-                        Share this opportunity with your network.
-                    </DrawerDescription>
-                </DrawerHeader>
-                <div className="px-4 pb-4">
+        <ResponsiveDialog open={open} onOpenChange={setOpen}>
+            <ResponsiveDialogTrigger asChild>{trigger}</ResponsiveDialogTrigger>
+            <ResponsiveDialogContent>
+                <ResponsiveDialogHeader className="text-left">
+                    <ResponsiveDialogTitle>Share Opportunity</ResponsiveDialogTitle>
+                    <ResponsiveDialogDescription>
+                        Share this opportunity with your network via social media or copy the link directly.
+                    </ResponsiveDialogDescription>
+                </ResponsiveDialogHeader>
+                <div className="px-4 sm:px-0">
                     {shareContent}
                 </div>
-                <DrawerFooter className="pt-2">
-                    <DrawerClose asChild>
-                        <Button variant="outline">Close</Button>
-                    </DrawerClose>
-                </DrawerFooter>
-            </DrawerContent>
-        </Drawer>
+                {!isDesktop && (
+                    <ResponsiveDialogFooter className="pt-2">
+                        <ResponsiveDialogClose asChild>
+                            <Button variant="outline">Close</Button>
+                        </ResponsiveDialogClose>
+                    </ResponsiveDialogFooter>
+                )}
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }
+

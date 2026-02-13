@@ -1,6 +1,12 @@
 "use client";
 
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+    ResponsiveDialog,
+    ResponsiveDialogContent,
+    ResponsiveDialogDescription,
+    ResponsiveDialogHeader,
+    ResponsiveDialogTitle,
+} from "@/components/ui/responsive-dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -172,7 +178,7 @@ export default function NotificationsDialog({
                         preferred_channel: activeChannel === "telegram" ? null : (activeChannel as any)
                     }
                 });
-                
+
                 setActiveChannel(activeChannel === "telegram" ? null : activeChannel);
                 toast.success("Telegram disconnected");
             } catch (error) {
@@ -197,21 +203,21 @@ export default function NotificationsDialog({
     };
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle className="text-black">Notifications Preferences</DialogTitle>
-                    <DialogDescription className="text-slate-500">
+        <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+            <ResponsiveDialogContent>
+                <ResponsiveDialogHeader className="px-4 sm:px-0 text-left">
+                    <ResponsiveDialogTitle className="text-black">Notifications Preferences</ResponsiveDialogTitle>
+                    <ResponsiveDialogDescription className="text-slate-500 text-left">
                         Control how often notifications are sent and where they are delivered.
-                    </DialogDescription>
-                </DialogHeader>
+                    </ResponsiveDialogDescription>
+                </ResponsiveDialogHeader>
 
                 {isLoading ? (
                     <div className="flex items-center justify-center py-8">
                         <Loader2 className="w-6 h-6 animate-spin text-blue-primary" />
                     </div>
                 ) : (
-                    <div className="flex flex-col gap-4 py-2">
+                    <div className="flex flex-col gap-4 py-2 px-4 sm:px-0">
                         <div className="flex flex-col gap-3">
                             <Label className="text-base font-semibold text-black">Update Frequency</Label>
                             <Select value={frequency} onValueChange={handleFrequencyChange}>
@@ -232,7 +238,7 @@ export default function NotificationsDialog({
                         <div className="flex flex-col gap-4">
                             <div>
                                 <Label className="text-base font-semibold text-black">Delivery Channels</Label>
-                                <span className="text-xs text-slate-500">
+                                <span className="text-xs text-slate-500 block">
                                     Select the delivery channel you want to use to receive notifications.
                                 </span>
                             </div>
@@ -256,7 +262,7 @@ export default function NotificationsDialog({
 
                         <div className="h-[1px] bg-slate-100" />
 
-                        <div className="flex items-center justify-between space-x-4">
+                        <div className="flex items-center justify-between space-x-4 pb-6 sm:pb-0">
                             <div className="flex flex-col space-y-1">
                                 <Label htmlFor="email-notifs" className="text-base font-semibold text-black">Email</Label>
                                 <span className="text-xs text-slate-500">
@@ -272,10 +278,11 @@ export default function NotificationsDialog({
                         </div>
                     </div>
                 )}
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }
+
 
 
 
