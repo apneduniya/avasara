@@ -1,7 +1,7 @@
 from shared.models.core.pageable import PageResponseSchema
 from app.schema.opportunity import ForYouOpportunityResponse
 import typing as t
-from typing import cast, Literal
+from typing import cast, Literal, List
 
 from fastapi import APIRouter, HTTPException, Query, Depends, BackgroundTasks, Request
 from fastapi_restful.cbv import cbv
@@ -73,6 +73,10 @@ class OpportunityController:
         """
         Get a paginated list of opportunities. Its a public endpoint.
         """
+        # Defensive: Don't cache deep pages to prevent Redis bloat
+        if pageable.page and pageable.page > 3:
+            request.state.skip_cache = True
+
         try:
             # Let the service handle currency preference and parallel data fetching
             data = await self.opportunity_service.get_paged_opportunities(
@@ -152,6 +156,10 @@ class OpportunityController:
         Requires authentication. Users can only get personalized opportunities for themselves.
         Rewards are automatically converted to the user's preferred currency from their profile.
         """
+        # Defensive: Don't cache deep pages to prevent Redis bloat
+        if pageable.page and pageable.page > 3:
+            request.state.skip_cache = True
+
         logger.info(
             f"Fetching personalized opportunities for authenticated user: {authenticated_user_id}, "
             f"deadline filter: {deadline}, expired: {expired}, type: {type}"
@@ -213,6 +221,86 @@ class OpportunityController:
                 status_code=500,
                 detail=f"Error fetching personalized opportunities: {e}"
             )
+
+    @opportunity_router.get("/search", response_model=BackendAPIResponse[PageResponseSchema[PublicOpportunityResponse]])
+    @public_rate_limit(requests=50, period=60)
+    @cached(ttl=300, key_prefix="opportunities:search", skip_if_empty=True)
+    async def search_opportunities(
+        self,
+        request: Request,
+        response: Response,
+        pageable: PageRequestSchema = Depends(PageRequestSchema),
+        q: str | None = Query(default=None, description="Search query"),
+        type: str | None = Query(default=None, description="Category filter"),
+        location: str | None = Query(default=None, description="Location filter"),
+        remote: bool = Query(default=False, description="Remote only"),
+        min_reward: float | None = Query(default=None, description="Minimum reward amount"),
+        max_reward: float | None = Query(default=None, description="Maximum reward amount"),
+        skills: List[str] = Query(default=[], description="Skills required"),
+        deadline: Literal['day', 'week', 'month', 'year'] | None = Query(default=None, description="Deadline window"),
+        expired: bool = Query(default=False, description="Include expired"),
+        sort_by: Literal['relevance', 'trending', 'newest', 'deadline'] = Query(default="relevance", description="Sort criteria"),
+        currency: str | None = Query(default=None, description="Target currency"),
+        authenticated_user_id: str | None = Depends(get_optional_user_id),
+        db: AsyncSession = Depends(get_db)
+    ):
+        """
+        Public search endpoint for opportunities.
+        Supports advanced filtering and ranking.
+
+        Caching Strategy:
+        - TTL: 5 minutes (300s) to keep it fresh and prevent cache bloat.
+        - Skip deep pages (>3) to prevent scraper pollution.
+        """
+        # Defensive: Don't cache deep pages to prevent Redis bloat
+        if pageable.page and pageable.page > 3:
+            request.state.skip_cache = True
+        
+        try:
+            data = await self.opportunity_service.search_opportunities(
+                pageable=pageable,
+                query=q,
+                location=location,
+                remote_only=remote,
+                min_reward=min_reward,
+                max_reward=max_reward,
+                skills=skills,
+                type_category=type,
+                deadline=deadline,
+                expired=expired,
+                sort_by=sort_by,
+                preferred_currency=currency,
+                user_id=authenticated_user_id,
+                session=db
+            )
+
+            if config.METRICS_ENABLED:
+                track_opportunities_fetched("/opportunities/search", bool(q or type or location or skills))
+
+            data_schema: list[PublicOpportunityResponse] = []
+            for opp in data.data:
+                view_link = get_custom_opportunity_link(
+                    opportunity_id=cast(int, opp.id),
+                    title=cast(str, opp.title),
+                    slug=cast(str, opp.slug) or ""
+                )
+                opp_data = opp.model_dump()
+                opp_data["view_link"] = view_link
+                data_schema.append(PublicOpportunityResponse.model_validate(opp_data))
+
+            return BackendAPIResponse(
+                success=True,
+                message="Search results fetched successfully",
+                data=PageResponseSchema[PublicOpportunityResponse](
+                    data=data_schema,
+                    total_count=data.total_count,
+                    page_size=data.page_size,
+                    total_pages=data.total_pages
+                )
+            )
+        except Exception as e:
+            logger.error(f"Error in search_opportunities: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail="Internal server error")
 
     @opportunity_router.get("/bookmarked", response_model=BackendAPIResponse[PageResponseSchema[ForYouOpportunityResponse]])
     @authenticated_rate_limit(requests=60, period=60)

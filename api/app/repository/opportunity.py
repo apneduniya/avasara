@@ -1,7 +1,7 @@
 from typing import List, Tuple, Literal, cast
 from contextlib import AsyncExitStack
 
-from sqlalchemy import select, func, or_, and_, cast as sa_cast, String, BigInteger, update
+from sqlalchemy import select, func, or_, and_, cast as sa_cast, String, BigInteger, update, case
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shared.models.opportunity import OpportunityOrm
@@ -13,6 +13,7 @@ from app.service.opportunity.filter.deadline import get_deadline_range
 from app.service.opportunity.filter.type import get_opportunity_types_for_category
 from shared.utils.slug import generate_slug
 from shared.constants.timestamp import utc_now
+from shared.models.core.pageable import PageRequestSchema
 
 
 class OpportunityRepository(GenericRepository[OpportunityOrm]):
@@ -183,7 +184,7 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
     async def get_opportunities_by_skills(
         self,
         skills: List[str],
-        pageable,
+        pageable: PageRequestSchema,
         expired: bool = False,
         type_category: str | None = None,
         session: AsyncSession | None = None
@@ -247,7 +248,7 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
 
     async def get_paged_items_with_filters(
         self,
-        pageable,
+        pageable: PageRequestSchema,
         deadline_keyword: Literal['day', 'week', 'month', 'year'] | None = None,
         expired: bool = False,
         type_category: str | None = None,
@@ -291,7 +292,7 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
     async def get_opportunities_by_skills_and_deadline(
         self,
         skills: List[str],
-        pageable,
+        pageable: PageRequestSchema,
         deadline_keyword: Literal['day', 'week', 'month', 'year'] | None,
         expired: bool = False,
         type_category: str | None = None,
@@ -336,7 +337,7 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
     async def get_bookmarked_opportunities(
         self,
         user_id: str,
-        pageable,
+        pageable: PageRequestSchema,
         expired: bool | None = None,
         session: AsyncSession | None = None
     ) -> Tuple[List[OpportunityOrm], int]:
@@ -392,6 +393,120 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
                 if not pageable.sort:
                     stmt = stmt.order_by(UserBookmarkOrm.created_at.desc())
                 else:
+                    stmt = stmt.order_by(pageable.sql_sort(sort_col))
+                
+                stmt = stmt.limit(pageable.size).offset(pageable.offset)
+                opportunities = list((await s.execute(stmt)).scalars().all())
+                
+            return opportunities, total_count
+
+    async def search_paged_items(
+        self,
+        pageable: PageRequestSchema,
+        query: str | None = None,
+        location: str | None = None,
+        remote_only: bool = False,
+        min_reward: float | None = None,
+        max_reward: float | None = None,
+        skills: List[str] | None = None,
+        type_category: str | None = None,
+        deadline_keyword: Literal['day', 'week', 'month', 'year'] | None = None,
+        expired: bool = False,
+        sort_by: Literal['relevance', 'trending', 'newest', 'deadline'] = "relevance",
+        session: AsyncSession | None = None
+    ) -> Tuple[List[OpportunityOrm], int]:
+        """
+        Advanced search for opportunities with optimized PostgreSQL logic.
+        Combines text search, filtering, and multi-signal ranking.
+        """
+        async with AsyncExitStack() as stack:
+            s = session or await stack.enter_async_context(get_db_session())
+            
+            conditions = []
+            now = utc_now()
+            
+            # 1. Base Filters
+            conditions.append(OpportunityOrm.is_archived.is_not(True))
+            
+            if expired:
+                conditions.append(OpportunityOrm.deadline < now)
+            else:
+                conditions.append(OpportunityOrm.deadline >= now)
+                if range_dt := get_deadline_range(deadline_keyword):
+                    conditions.append(OpportunityOrm.deadline <= range_dt[1])
+
+            if types := get_opportunity_types_for_category(type_category):
+                conditions.append(OpportunityOrm.opportunity_type.in_(types))
+
+            # 2. Advanced Filters
+            if location:
+                conditions.append(OpportunityOrm.location.ilike(f"%{location}%"))
+            
+            if remote_only:
+                conditions.append(or_(
+                    OpportunityOrm.location.ilike("%remote%"),
+                    OpportunityOrm.location.is_(None)
+                ))
+
+            if min_reward is not None:
+                conditions.append(OpportunityOrm.reward_amount >= min_reward)
+            
+            if max_reward is not None:
+                conditions.append(OpportunityOrm.reward_amount <= max_reward)
+
+            if skills:
+                skill_conditions = [OpportunityOrm.key_skills.ilike(f"%{skill}%") for skill in skills]
+                conditions.append(or_(*skill_conditions))
+
+            # 3. Text Search Logic
+            search_rank = None
+            if query and query.strip():
+                # For PostgreSQL, we combine title/description/company for search
+                # Using simple ilike for broad matching if no FTS index is guaranteed, 
+                # but adding a relevance rank simulation
+                q = f"%{query.strip()}%"
+                conditions.append(or_(
+                    OpportunityOrm.title.ilike(q),
+                    OpportunityOrm.description.ilike(q),
+                    OpportunityOrm.company_name.ilike(q),
+                    OpportunityOrm.key_skills.ilike(q)
+                ))
+                
+                # Simple relevance booster: title match is better than description
+                search_rank = case(
+                    (OpportunityOrm.title.ilike(q), 10),
+                    (OpportunityOrm.company_name.ilike(q), 5),
+                    else_=1
+                )
+
+            # 4. Sorting & Ranking Logic
+            # Optimization: Use trending_score as a foundation for "relevance"
+            
+            combined_conditions = and_(*conditions)
+            
+            # Count
+            count_stmt = select(func.count()).select_from(OpportunityOrm).where(combined_conditions)
+            total_count = (await s.execute(count_stmt)).scalar() or 0
+            
+            opportunities = []
+            if total_count > 0:
+                stmt = select(OpportunityOrm).where(combined_conditions)
+                
+                if sort_by == "relevance":
+                    # Best searchable logic: combine trending_score with search rank if available
+                    rank_score = OpportunityOrm.trending_score
+                    if search_rank is not None:
+                        rank_score = (rank_score * 0.3) + (search_rank * 0.7)
+                    stmt = stmt.order_by(rank_score.desc(), OpportunityOrm.created_at.desc())
+                elif sort_by == "trending":
+                    stmt = stmt.order_by(OpportunityOrm.trending_score.desc(), OpportunityOrm.created_at.desc())
+                elif sort_by == "newest":
+                    stmt = stmt.order_by(OpportunityOrm.created_at.desc())
+                elif sort_by == "deadline":
+                    stmt = stmt.order_by(OpportunityOrm.deadline.asc())
+                else:
+                    # Default to created_at
+                    sort_col = getattr(OpportunityOrm, pageable.sort or 'created_at')
                     stmt = stmt.order_by(pageable.sql_sort(sort_col))
                 
                 stmt = stmt.limit(pageable.size).offset(pageable.offset)
