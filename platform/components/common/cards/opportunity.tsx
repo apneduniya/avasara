@@ -152,6 +152,13 @@ export default function OpportunityCard({
       reward_amount: opportunity.formatted_reward_amount,
     });
 
+    // Track external redirect intent
+    posthog.capture("opportunity_external_redirect", {
+      opportunity_id: opportunity.id,
+      opportunity_title: opportunity.title,
+      url: opportunity.view_link
+    });
+
     // Track GA4 opportunity_click event (business conversion)
     trackGA4Event("opportunity_click", {
       opportunity_id: opportunity.id.toString(),

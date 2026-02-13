@@ -32,6 +32,8 @@ import {
 } from "next-share";
 import { toast } from "sonner";
 import { IOpportunity, ISingleOpportunity } from "@/types/opportunities";
+import posthog from "posthog-js";
+import { useAuth } from "@/hooks/use-auth";
 
 
 interface ShareDialogProps {
@@ -41,38 +43,73 @@ interface ShareDialogProps {
 }
 
 export function ShareDialog({ url, opportunity, trigger }: ShareDialogProps) {
+    const { userId } = useAuth();
     const [open, setOpen] = React.useState(false);
     const [copied, setCopied] = React.useState(false);
     const isDesktop = useMediaQuery("(min-width: 768px)");
 
+    // Append referral ID to the URL if user is logged in
+    const referralUrl = React.useMemo(() => {
+        if (!userId) return url;
+        const separator = url.includes("?") ? "&" : "?";
+        return `${url}${separator}ref=${userId}`;
+    }, [url, userId]);
+
     const handleCopy = () => {
-        navigator.clipboard.writeText(url);
+        navigator.clipboard.writeText(referralUrl);
         setCopied(true);
+        posthog.capture("opportunity_shared", {
+            platform: "copy_link",
+            opportunity_id: opportunity.id,
+            url: referralUrl,
+            referred_by: userId
+        });
         toast.success("Link copied to clipboard");
         setTimeout(() => setCopied(false), 2000);
+    };
+
+    const handleShareClick = (platform: string) => {
+        posthog.capture("opportunity_shared", {
+            platform: platform,
+            opportunity_id: opportunity.id,
+            url: referralUrl,
+            referred_by: userId
+        });
     };
 
     const shareContent = (
         <div className="grid gap-6 py-4">
             <div className="flex flex-wrap gap-4 justify-center">
-                <TwitterShareButton url={url} title={opportunity.title}>
-                    <TwitterIcon size={52} className="rounded-lg" />
-                </TwitterShareButton>
-                <WhatsappShareButton url={url} title={opportunity.title} separator=":: ">
-                    <WhatsappIcon size={52} className="rounded-lg" />
-                </WhatsappShareButton>
-                <LinkedinShareButton url={url}>
-                    <LinkedinIcon size={52} className="rounded-lg" />
-                </LinkedinShareButton>
-                <TelegramShareButton url={url} title={opportunity.title}>
-                    <TelegramIcon size={52} className="rounded-lg" />
-                </TelegramShareButton>
-                <RedditShareButton url={url} title={opportunity.title}>
-                    <RedditIcon size={52} className="rounded-lg" />
-                </RedditShareButton>
-                <EmailShareButton url={url} subject={opportunity.title} body="Check out this opportunity:">
-                    <EmailIcon size={52} className="rounded-lg" />
-                </EmailShareButton>
+                <div onClick={() => handleShareClick("whatsapp")}>
+                    <WhatsappShareButton url={referralUrl} title={opportunity.title} separator=": ">
+                        <WhatsappIcon size={52} className="rounded-lg" />
+                    </WhatsappShareButton>
+                </div>
+                <div onClick={() => handleShareClick("twitter")}>
+                    <TwitterShareButton url={referralUrl} title={opportunity.title}>
+                        <TwitterIcon size={52} className="rounded-lg" />
+                    </TwitterShareButton>
+                </div>
+                <div onClick={() => handleShareClick("linkedin")}>
+                    <LinkedinShareButton url={referralUrl}>
+                        <LinkedinIcon size={52} className="rounded-lg" />
+                    </LinkedinShareButton>
+                </div>
+                <div onClick={() => handleShareClick("telegram")}>
+                    <TelegramShareButton url={referralUrl} title={opportunity.title}>
+                        <TelegramIcon size={52} className="rounded-lg" />
+                    </TelegramShareButton>
+                </div>
+                <div onClick={() => handleShareClick("reddit")}>
+                    <RedditShareButton url={referralUrl} title={opportunity.title}>
+                        <RedditIcon size={52} className="rounded-lg" />
+                    </RedditShareButton>
+                </div>
+                <div onClick={() => handleShareClick("email")}>
+                    <EmailShareButton url={referralUrl} subject={opportunity.title} body="Check out this opportunity:">
+                        <EmailIcon size={52} className="rounded-lg" />
+                    </EmailShareButton>
+                </div>
             </div>
 
             <div className="grid gap-2">
@@ -82,7 +119,7 @@ export function ShareDialog({ url, opportunity, trigger }: ShareDialogProps) {
                 <div className="flex items-center gap-2">
                     <Input
                         id="link"
-                        value={url}
+                        value={referralUrl}
                         readOnly
                         className="h-9 text-xs bg-slate-50 border-slate-200"
                     />

@@ -345,7 +345,7 @@ export default async function OpportunityPage({
         },
       // Add image for better rich results
       image: opportunity.company_logo
-        ? `${basicInfo.website}${opportunity.company_logo}`
+        ? `${opportunity.company_logo}`
         : `${basicInfo.website}/api/og/opportunity/image?title=${encodeURIComponent(opportunity.title)}`
     };
   } else if (isGrant) {

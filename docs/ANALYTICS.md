@@ -37,6 +37,15 @@ Avasara uses three specialized tools to ensure full visibility without redundant
 - `notification_feedback`: User ratings (👍/👎/💾).
 - `user_signed_up`: Initial registration.
 - `onboarding_completed`: Profile completion with skills data.
+- `opportunity_search_performed`: Tracks user search queries and filter usage to identify content gaps and user intent. Properties: `query`, `source`, `filters`, `results_count`.
+- `opportunity_search_empty`: Tracks when a search returns zero results to identify missing content. Properties: `query`, `filters`.
+- `opportunity_shared`: Tracks which platform users use to share opportunities. Properties: `platform`, `opportunity_id`.
+- `opportunity_external_redirect`: Tracks when a user clicks to leave the platform for an external opportunity. Properties: `opportunity_id`, `url`.
+
+### Referral & Attribution Strategy
+- **Referral Tracking**: Every share link includes a `ref` parameter containing the `userId` of the sharer.
+- **Attribution**: PostHog automatically captures UTM parameters and the `ref` parameter from the URL.
+- **Viral Loop**: By tracking `referred_by` in the `opportunity_shared` event, we can identify our most active community members.
 
 ---
 

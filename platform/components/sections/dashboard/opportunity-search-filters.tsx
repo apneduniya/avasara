@@ -28,6 +28,7 @@ import { Switch } from "@/components/ui/switch";
 import { OpportunityTypeFilter } from "@/types/opportunities";
 import { useDebounceValue } from "@/hooks/use-debounce";
 import { cn } from "@/lib/utils";
+import { safeCapture } from "@/lib/posthog-utils";
 
 
 interface OpportunitySearchFiltersProps {
@@ -77,7 +78,17 @@ export default function OpportunitySearchFilters({ type, totalResults, isLoading
         const params = new URLSearchParams(searchParams.toString());
 
         // Update query if changed
-        if (debouncedQuery) params.set("q", debouncedQuery);
+        if (debouncedQuery) {
+            params.set("q", debouncedQuery);
+            // Track search query performance
+            safeCapture("opportunity_search_performed", {
+                query: debouncedQuery,
+                source: "search_bar",
+                results_count: totalResults,
+                opportunity_type: type,
+                sort: sort
+            });
+        }
         else params.delete("q");
 
         // Update sort
@@ -103,6 +114,16 @@ export default function OpportunitySearchFilters({ type, totalResults, isLoading
         Object.entries(filterValues).forEach(([key, value]) => {
             if (value) params.set(key, String(value));
             else params.delete(key);
+        });
+
+        // Track filter application
+        safeCapture("opportunity_search_performed", {
+            query: query,
+            source: "filter_dialog",
+            filters: filterValues,
+            results_count: totalResults,
+            opportunity_type: type,
+            sort: sort
         });
 
         params.delete("page");
