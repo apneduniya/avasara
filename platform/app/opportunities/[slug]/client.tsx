@@ -121,9 +121,9 @@ export default function OpportunityClient({
   return (
     <>
       <Navbar bottomBorder />
-      <div className="flex flex-col gap-32 w-full h-full">
+      <main className="flex flex-col gap-32 w-full h-full">
         <OpportunitySection opportunity={opportunity} url={url} />
-      </div>
+      </main>
       <Footer />
     </>
   );

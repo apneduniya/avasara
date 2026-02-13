@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { useSmartOpportunities, useBookmarkedOpportunities } from "@/hooks/use-opportunities";
+import { useSmartOpportunities, useBookmarkedOpportunities, useSearchOpportunities } from "@/hooks/use-opportunities";
 import OpportunityCard, { OpportunityCardSkeleton } from "@/components/common/cards/opportunity";
 import { OpportunityTypeFilter, OpportunityDeadlineFilter } from "@/types/opportunities";
 import MicroCopy from "@/components/common/micro-copy";
@@ -12,6 +12,8 @@ import TransparentButton from "@/components/common/buttons/transparent";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
 import { useRouter, useSearchParams } from "next/navigation";
+import OpportunitySearchFilters from "@/components/sections/dashboard/opportunity-search-filters";
+import { IOpportunity } from "@/types/opportunities";
 
 interface DashboardOpportunitiesProps {
   type?: OpportunityTypeFilter;
@@ -36,16 +38,29 @@ function DashboardOpportunitiesContent({
     return page ? parseInt(page, 10) : 1;
   });
 
-  const smartOpportunities = useSmartOpportunities(
-    userId || "",
-    { page: currentPage, type, deadline },
-    !!userId && !isBookmarked
-  );
+  // Determine if we are searching (presence of search params)
+  const isUserSearching = ["q", "location", "remote", "min_reward", "max_reward", "skills", "sort"].some(k => !!searchParams.get(k)) ||
+    (searchParams.get("deadline") && searchParams.get("deadline") !== "all");
 
-  const bookmarkedOpportunities = useBookmarkedOpportunities(
-    { page: currentPage, type, deadline },
-    !!userId && !!isBookmarked
-  );
+  // We need to parse search params for the hook
+  const searchHookParams = {
+    page: currentPage,
+    size: 25,
+    q: searchParams.get("q") || undefined,
+    location: searchParams.get("location") || undefined,
+    remote: searchParams.get("remote") === "true",
+    min_reward: searchParams.get("min_reward") ? Number(searchParams.get("min_reward")) : undefined,
+    max_reward: searchParams.get("max_reward") ? Number(searchParams.get("max_reward")) : undefined,
+    skills: searchParams.get("skills")?.split(","),
+    deadline: (searchParams.get("deadline") as any) || deadline,
+    expired: searchParams.get("expired") === "true",
+    sort: searchParams.get("sort") || undefined,
+    type: (searchParams.get("type") as any) || type,
+  };
+
+  const smartOpportunities = useSmartOpportunities(userId || "", { page: currentPage, type, deadline }, !!userId && !isBookmarked && !isUserSearching);
+  const bookmarkedOpportunities = useBookmarkedOpportunities({ page: currentPage, type, deadline }, !!userId && !!isBookmarked && !isUserSearching);
+  const searchOpportunities = useSearchOpportunities(searchHookParams, !!isUserSearching);
 
   const {
     opportunities,
@@ -54,7 +69,7 @@ function DashboardOpportunitiesContent({
     isRecomputing,
     error,
     hasNextPage,
-  } = isBookmarked ? bookmarkedOpportunities : smartOpportunities;
+  } = isUserSearching ? searchOpportunities : (isBookmarked ? bookmarkedOpportunities : smartOpportunities);
 
   const sessionStartRef = useRef<number>(Date.now());
   const opportunitiesViewedRef = useRef<Set<string>>(new Set());
@@ -101,24 +116,24 @@ function DashboardOpportunitiesContent({
       });
 
       // Track GA4 view_item_list event (SEO/business metric)
-    const listId = isBookmarked ? "bookmarked" : (type || "for-you");
-    const listName = isBookmarked
-      ? "Bookmarked Opportunities"
-      : (type
-        ? `${type.charAt(0).toUpperCase() + type.slice(1)} Opportunities`
-        : "Opportunities handpicked for you");
+      const listId = isBookmarked ? "bookmarked" : (type || "for-you");
+      const listName = isBookmarked
+        ? "Bookmarked Opportunities"
+        : (type
+          ? `${type.charAt(0).toUpperCase() + type.slice(1)} Opportunities`
+          : "Opportunities handpicked for you");
 
-    trackGA4Event("view_item_list", {
-      item_list_id: listId,
-      item_list_name: listName,
-      items: opportunities.slice(0, 10).map(opp => ({
-        item_id: opp.view_link,
-        item_name: opp.title,
-        item_category: opp.opportunity_type,
-      })),
-    });
-  }
-}, [type, deadline, isAuthLoading, isOpportunitiesLoading, opportunities.length, currentPage, isBookmarked]);
+      trackGA4Event("view_item_list", {
+        item_list_id: listId,
+        item_list_name: listName,
+        items: opportunities.slice(0, 10).map((opp: IOpportunity) => ({
+          item_id: opp.view_link,
+          item_name: opp.title,
+          item_category: opp.opportunity_type,
+        })),
+      });
+    }
+  }, [type, deadline, isAuthLoading, isOpportunitiesLoading, opportunities.length, currentPage, isBookmarked]);
 
   // Track errors
   useEffect(() => {
@@ -151,10 +166,20 @@ function DashboardOpportunitiesContent({
         className="w-[70%] flex-1 flex flex-col"
       >
         <h1 className="font-semibold my-4 md:my-7 text-2xl md:text-4xl text-black">
-          {isRecomputing && !heading ? "All Opportunities" : (heading || "Opportunities handpicked for you")}
+          {isUserSearching
+            ? "Search Results"
+            : (isRecomputing && !heading ? "All Opportunities" : (heading || "Opportunities handpicked for you"))
+          }
         </h1>
 
-        {isRecomputing && opportunities.length > 0 && (
+        <OpportunitySearchFilters
+          type={type}
+          totalResults={pagination?.totalCount}
+          isLoading={isOpportunitiesLoading}
+          isUserSearching={!!isUserSearching}
+        />
+
+        {isRecomputing && !isUserSearching && opportunities.length > 0 && (
           <div className="mb-4 p-3 bg-blue-50 border border-blue-100 rounded-lg">
             <p className="text-sm text-blue-700">
               We&apos;re still personalizing your feed. Showing all opportunities in the meantime.
@@ -178,18 +203,12 @@ function DashboardOpportunitiesContent({
         )}
 
         <div className="flex flex-col gap-3">
-          {opportunities.map((opportunity) => (
+          {opportunities.map((opportunity: IOpportunity) => (
             <OpportunityCard key={opportunity.view_link.split("/").pop()} opportunity={opportunity} />
           ))}
-          {
-            (isAuthLoading || isOpportunitiesLoading) && (
-              <>
-                <OpportunityCardSkeleton />
-                <OpportunityCardSkeleton />
-                <OpportunityCardSkeleton />
-              </>
-            )
-          }
+          {(isAuthLoading || isOpportunitiesLoading) && Array.from({ length: 3 }).map((_, i) => (
+            <OpportunityCardSkeleton key={i} />
+          ))}
         </div>
 
         {pagination && pagination.totalPages && pagination.totalPages > 1 && (
@@ -212,11 +231,16 @@ function DashboardOpportunitiesContent({
                 <span className="text-center text-xs md:text-sm">Previous</span>
               </TransparentButton>
 
-              {/** Page Number */}
-              <div className="text-center text-xs md:text-sm text-gray-600">
-                Page {pagination.currentPage} of {pagination.totalPages} (
-                {pagination.totalCount} total)
-              </div>
+              {
+                pagination.totalPages > 1 &&
+                <>
+                  {/** Page Number */}
+                  <div className="text-center text-xs md:text-sm text-gray-600">
+                    Page {pagination.currentPage} of {pagination.totalPages} (
+                    {pagination.totalCount} total)
+                  </div>
+                </>
+              }
 
               {/** Next Button */}
               <TransparentButton
@@ -237,7 +261,7 @@ function DashboardOpportunitiesContent({
             </div>
           </div>
         )}
-      </section>
+      </section >
     </>
   );
 }

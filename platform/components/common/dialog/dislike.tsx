@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/ui/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -66,17 +66,17 @@ export default function DislikeDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Help us improve</DialogTitle>
-          <DialogDescription>
-            Why don't you like this opportunity? Your feedback helps us show you
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent className="sm:max-w-md">
+        <ResponsiveDialogHeader className="text-left">
+          <ResponsiveDialogTitle>Help us improve</ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>
+            Why don&apos;t you like this opportunity? Your feedback helps us show you
             better matches.
-          </DialogDescription>
-        </DialogHeader>
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
 
-        <div className="flex flex-col gap-4 py-4">
+        <div className="flex flex-col gap-4 py-4 px-4 sm:px-0">
           {/* Reason buttons */}
           <div className="flex flex-col gap-2">
             {DISLIKE_REASONS.map((reason) => (
@@ -86,7 +86,7 @@ export default function DislikeDialog({
                 className={cn(
                   "w-full justify-start text-left cursor-pointer",
                   selectedReason === reason.value &&
-                    "bg-blue-primary text-white hover:bg-blue-primary/90",
+                  "bg-blue-primary text-white hover:bg-blue-primary/90",
                 )}
                 onClick={() => setSelectedReason(reason.value)}
               >
@@ -114,7 +114,7 @@ export default function DislikeDialog({
           </div>
 
           {/* Action buttons */}
-          <div className="flex flex-row gap-2 justify-end pt-2">
+          <div className="flex flex-row gap-2 justify-end pt-2 pb-6 sm:pb-0">
             <Button variant="outline" onClick={handleCancel}>
               Cancel
             </Button>
@@ -127,8 +127,9 @@ export default function DislikeDialog({
             </Button>
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }
+
 

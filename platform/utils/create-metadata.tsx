@@ -1,5 +1,14 @@
-import { Metadata } from "next";
+import { Metadata, Viewport } from "next";
 import basicInfo from "@/data/basic.json";
+
+export function constructViewport(themeColor: string = "#2563eb"): Viewport {
+  return {
+    themeColor: themeColor,
+    width: "device-width",
+    initialScale: 1,
+    maximumScale: 1,
+  };
+}
 
 export function constructMetaData({
   title,
@@ -11,7 +20,6 @@ export function constructMetaData({
   url,
   keywords,
   type = "website",
-  themeColor = "#ffffff",
   label1,
   data1,
   label2,
@@ -28,7 +36,6 @@ export function constructMetaData({
   url?: string;
   keywords?: string;
   type?: "website" | "article";
-  themeColor?: string;
   label1?: string;
   data1?: string;
   label2?: string;
@@ -100,7 +107,6 @@ export function constructMetaData({
       statusBarStyle: "default",
       capable: true,
     },
-    themeColor: themeColor,
     other: {
       "whatsapp-author": basicInfo.name,
       "og:logo": `${basicInfo.website}/assets/logo.png`,

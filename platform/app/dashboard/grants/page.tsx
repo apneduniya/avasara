@@ -3,7 +3,7 @@ import DashboardOpportunities from "@/components/sections/dashboard/opportunitie
 export default function DashboardGrantsPage() {
   return (
     <>
-      <DashboardOpportunities type="grants" heading="Grants" />
+      <DashboardOpportunities type="grants" heading="Scholarships & Grants" />
     </>
   );
 }

@@ -3,7 +3,7 @@ import "./globals.css";
 import { Suspense } from "react";
 
 import { fontClassName } from "@/components/fonts";
-import { constructMetaData } from "@/utils/create-metadata";
+import { constructMetaData, constructViewport } from "@/utils/create-metadata";
 import Providers from "@/providers";
 import { Toaster } from "@/components/ui/sonner";
 import { PostHogPageView } from "@/lib/posthog";
@@ -14,6 +14,8 @@ import CookieConsent from "@/components/common/cookie-consent";
 export const metadata: Metadata = constructMetaData({
   url: "/",
 });
+
+export const viewport = constructViewport();
 
 export default function RootLayout({
   children,

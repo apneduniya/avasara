@@ -681,6 +681,96 @@ export class OpportunitiesService {
     }
   }
 
+  async search(
+    params: OpportunitiesParams,
+    signal?: AbortSignal,
+  ): Promise<ApiResponse<PageResponse<IOpportunity>>> {
+    const startTime = performance.now();
+    try {
+      const apiParams: Record<string, any> = {
+        page: params.page?.toString() || "1",
+        size: params.size?.toString() || "25",
+        sort_by: params.sort?.toString() || "relevance",
+        direction: params.direction || "DESC",
+      };
+
+      if (params.q) apiParams.q = params.q;
+      if (params.location) apiParams.location = params.location;
+      if (params.remote !== undefined) apiParams.remote = params.remote;
+      if (params.min_reward) apiParams.min_reward = params.min_reward;
+      if (params.max_reward) apiParams.max_reward = params.max_reward;
+      if (params.skills && params.skills.length > 0)
+        apiParams.skills = params.skills;
+      if (params.deadline) apiParams.deadline = params.deadline;
+      if (params.expired !== undefined) apiParams.expired = params.expired;
+      if (params.currency) apiParams.currency = params.currency;
+      if (params.type) apiParams.type = params.type;
+      if (params.sort) apiParams.sort_by = params.sort; // Ensure sort maps to sort_by
+
+      const response: ApiResponse<PageResponse<IOpportunity>> =
+        await callBackendApi(
+          {
+            endpoint: BackendApiEndpoint.OPPORTUNITIES_SEARCH,
+            method: "GET",
+            params: apiParams as Record<string, string>,
+          },
+          signal,
+        );
+
+      if (!response.success) {
+        return buildApiResponse({
+          success: false,
+          error: response.error || "Failed to search opportunities",
+        });
+      }
+
+      const opportunitiesData = response.data;
+      if (!opportunitiesData) {
+        return buildApiResponse({
+          success: false,
+          error: "Invalid data format received from backend",
+        });
+      }
+
+      // Map over the actual opportunities array and add platform logos
+      const opportunitiesWithLogos = opportunitiesData.data.map(
+        (opportunity) => ({
+          ...opportunity,
+          platform_logo:
+            platformLogoData[
+            opportunity.platform_name as keyof typeof platformLogoData
+            ],
+        }),
+      );
+
+      // Return the complete paginated response with updated opportunities
+      const paginatedResponse: PageResponse<IOpportunity> = {
+        data: opportunitiesWithLogos,
+        total_pages: opportunitiesData.total_pages,
+        total_count: opportunitiesData.total_count,
+        page_size: opportunitiesData.page_size,
+      };
+
+      const totalTime = performance.now() - startTime;
+      if (process.env.NODE_ENV === "development") {
+        console.log(
+          `[Frontend Timing] /search | Total: ${(totalTime/1000).toFixed(2)}s`
+        );
+      }
+
+      return buildApiResponse({ success: true, data: paginatedResponse });
+    } catch (error) {
+      return buildApiResponse({
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Network error. Please try again.",
+        message: "Failed to search opportunities",
+      });
+    }
+  }
+
   async getBookmarked(
     params: OpportunitiesParams,
     signal?: AbortSignal,

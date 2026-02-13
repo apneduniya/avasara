@@ -10,15 +10,15 @@ export interface IOpportunity {
   deadline: string;
   key_skills: string[];
   opportunity_type:
-    | "job"
-    | "internship"
-    | "freelance"
-    | "hackathon"
-    | "scholarship"
-    | "fellowship"
-    | "grant"
-    | "events"
-    | "other";
+  | "job"
+  | "internship"
+  | "freelance"
+  | "hackathon"
+  | "scholarship"
+  | "fellowship"
+  | "grant"
+  | "events"
+  | "other";
   location: string;
   reward_amount: number;
   formatted_reward_amount: number;
@@ -66,6 +66,16 @@ export interface OpportunitiesForYouParams extends IPaginationParams {
 }
 
 export interface OpportunitiesParams extends IPaginationParams {
+  q?: string;
+  location?: string;
+  remote?: boolean;
+  min_reward?: number;
+  max_reward?: number;
+  skills?: string[];
   deadline?: OpportunityDeadlineFilter;
+  expired?: boolean;
+  sort?: string;
+  direction?: "ASC" | "DESC";
+  currency?: string;
   type?: OpportunityTypeFilter;
 }

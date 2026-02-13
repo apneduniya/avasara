@@ -302,3 +302,71 @@ class OpportunityService:
         except Exception as e:
             logger.error(f"Error getting bookmarked opportunities for user {user_id}: {e}", exc_info=True)
             raise
+
+    async def search_opportunities(
+        self,
+        pageable: PageRequestSchema,
+        query: str | None = None,
+        location: str | None = None,
+        remote_only: bool = False,
+        min_reward: float | None = None,
+        max_reward: float | None = None,
+        skills: List[str] | None = None,
+        type_category: str | None = None,
+        deadline: DeadlineType | None = None,
+        expired: bool = False,
+        sort_by: Literal['relevance', 'trending', 'newest', 'deadline'] = "relevance",
+        preferred_currency: str | None = None,
+        user_id: str | None = None,
+        session: AsyncSession | None = None
+    ) -> PageResponseSchema[OpportunitySchema]:
+        """Search opportunities with advanced filters and ranking."""
+        logger.debug(f"Searching opportunities - page: {pageable.page}, query: {query}")
+        
+        try:
+            # 1. Get effective currency
+            effective_currency = await self._get_effective_currency(
+                user_id, preferred_currency, session
+            )
+            
+            # 2. Fetch from repository
+            opportunities, total_count = await self.opportunity_repository.search_paged_items(
+                pageable=pageable,
+                query=query,
+                location=location,
+                remote_only=remote_only,
+                min_reward=min_reward,
+                max_reward=max_reward,
+                skills=skills,
+                type_category=type_category,
+                deadline_keyword=deadline,
+                expired=expired,
+                sort_by=sort_by,
+                session=session
+            )
+            
+            # 3. Convert to schemas
+            opportunities_schema_list = [self._orm_to_schema(opp) for opp in opportunities]
+            
+            # 4. Convert currency
+            opportunities_schema_list = await self._convert_and_format_opportunities(
+                opportunities_schema_list, effective_currency
+            )
+            
+            # 5. Populate interaction status if user is authenticated
+            if user_id:
+                await self._populate_user_interactions(opportunities_schema_list, user_id, session)
+            
+            # 6. Pagination
+            page_size = pageable.size or 25
+            total_pages = math.ceil(total_count / page_size) if total_count > 0 else 0
+            
+            return PageResponseSchema[OpportunitySchema](
+                data=opportunities_schema_list,
+                total_count=total_count,
+                page_size=page_size,
+                total_pages=total_pages
+            )
+        except Exception as e:
+            logger.error(f"Error searching opportunities: {e}", exc_info=True)
+            raise

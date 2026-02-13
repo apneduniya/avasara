@@ -13,9 +13,67 @@ export const opportunitiesKeys = {
     [...opportunitiesKeys.all, "all", params] as const,
   bookmarked: (params: OpportunitiesParams) =>
     [...opportunitiesKeys.all, "bookmarked", params] as const,
+  search: (params: OpportunitiesParams) =>
+    [...opportunitiesKeys.all, "search", params] as const,
 };
 
 const opportunitiesService = new OpportunitiesService();
+
+/**
+ * Hook for searching opportunities with advanced filters
+ * @param params - Parameters for searching opportunities
+ * @param enabled - Whether the query should be enabled (default: true)
+ * @returns object containing opportunities data, loading states, and helper methods
+ */
+export function useSearchOpportunities(
+  params: OpportunitiesParams = {},
+  enabled: boolean = true,
+) {
+  const {
+    data: opportunitiesData,
+    isLoading,
+    error,
+    refetch,
+    isFetching,
+  } = useQuery({
+    queryKey: opportunitiesKeys.search(params),
+    queryFn: async ({ signal }) => {
+      const response = await opportunitiesService.search(params, signal);
+      if (!response.success) throw new Error(response.error);
+      return response.data;
+    },
+    enabled,
+    staleTime: 2 * 60_000, // 2 minutes
+    gcTime: 10 * 60_000, // 10 minutes
+    refetchOnWindowFocus: false,
+    retry: 1,
+    placeholderData: (previousData) => previousData,
+  });
+
+  return {
+    opportunities: opportunitiesData?.data || [],
+    pagination: opportunitiesData
+      ? {
+        totalPages: opportunitiesData.total_pages,
+        totalCount: opportunitiesData.total_count,
+        pageSize: opportunitiesData.page_size,
+        currentPage: params.page || 1,
+      }
+      : null,
+    isLoading,
+    isFetching,
+    isRecomputing: false,
+    error,
+    refetch,
+    isEmpty: !opportunitiesData || opportunitiesData.data.length === 0,
+    hasNextPage: opportunitiesData
+      ? opportunitiesData.total_pages
+        ? (params.page || 1) < opportunitiesData.total_pages
+        : false
+      : false,
+  };
+}
+
 
 /**
  * Hook for fetching personalized opportunities for a user
@@ -61,6 +119,7 @@ export function useOpportunitiesForYou(
       }
       : null,
     isLoading,
+    isRecomputing: false,
     error,
     refetch,
     isEmpty: !opportunitiesData || opportunitiesData.data.length === 0,
@@ -202,6 +261,7 @@ export function useOpportunities(
       }
       : null,
     isLoading,
+    isRecomputing: false,
     error,
     refetch,
     isEmpty: !opportunitiesData || opportunitiesData.data.length === 0,

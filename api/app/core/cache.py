@@ -39,6 +39,12 @@ def cached(ttl: int = 1800, key_prefix: str = "cache", skip_if_empty: bool = Fal
             # Build cache key from query params and user ID if available
             # We include the path to prevent key collisions across different endpoints
             # We also include the Redis version from config
+            
+            # Dynamic bypass check (public search can spam cache)
+            if request and hasattr(request.state, "skip_cache") and request.state.skip_cache:
+                logger.debug(f"⏩ Cache BYPASS | {request.url.path}")
+                return await func(*args, **kwargs)
+
             cache_params = {
                 k: v for k, v in request.query_params.items()
             }

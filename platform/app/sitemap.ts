@@ -11,7 +11,7 @@ async function getAllOpportunities(): Promise<Opportunity[]> {
   try {
     const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
     if (!apiUrl) {
-      console.warn("API_BASE_URL not configured, skipping opportunities in sitemap");
+      console.warn("API URL not configured, skipping opportunities in sitemap");
       return [];
     }
 
