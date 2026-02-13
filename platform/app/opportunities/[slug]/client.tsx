@@ -27,7 +27,7 @@ export default function OpportunityClient({
   const { user } = useAuth();
   const url = `${process.env.NEXT_PUBLIC_APP_URL}opportunities/${slug}`;
 
-
+  
   useEffect(() => {
     // Extract UTM and tracking parameters from URL
     const utmSource = searchParams.get('utm_source');

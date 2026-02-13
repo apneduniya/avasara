@@ -6,7 +6,6 @@ import posthog from "posthog-js";
 import { trackGA4Event } from "@/lib/analytics";
 import { ArrowUpIcon, CalendarIcon, MapPin, Share2Icon } from "lucide-react";
 import formatDeadline from "@/utils/format-deadline";
-import { toast } from "sonner";
 import { differenceInCalendarDays } from "date-fns";
 import { cn } from "@/lib/utils";
 import { ShareDialog } from "@/components/common/dialog/share";
@@ -68,14 +67,14 @@ export default function OpportunitySection({ opportunity, url }: OpportunitySect
         {/** Body */}
         <div className="flex flex-col lg:flex-row gap-7 lg:gap-16 items-center lg:items-start justify-between">
           {/** Description */}
-          <div className="flex flex-col gap-2 lg:gap-5">
+          <div className="flex flex-col gap-2 lg:gap-5 flex-1">
             <h2 className="text-sm text-slate-500 font-normal">Description</h2>
             <p className="text-sm font-light">
               {opportunity.description}
             </p>
           </div>
           {/** Details */}
-          <div className="w-full max-w-98 p-6 flex flex-col gap-4 rounded-3xl border border-[#1B1B1B]/[10.2%]">
+          <div className="w-full lg:max-w-98 p-6 flex flex-col gap-4 rounded-3xl border border-[#1B1B1B]/[10.2%]">
             <h2 className="sr-only">Opportunity Details</h2>
             {opportunity.formatted_reward_amount && <span className="text-2xl text-green-600">{opportunity.formatted_reward_amount}</span>}
             <OtherDetails

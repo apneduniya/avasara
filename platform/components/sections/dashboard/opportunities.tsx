@@ -115,6 +115,22 @@ function DashboardOpportunitiesContent({
         page: currentPage,
       });
 
+      // Track "No Results" state to identify content gaps
+      if (opportunities.length === 0 && isUserSearching) {
+        posthog.capture("opportunity_search_empty", {
+          query: searchParams.get("q"),
+          filters: {
+            location: searchParams.get("location"),
+            remote: searchParams.get("remote"),
+            min_reward: searchParams.get("min_reward"),
+            max_reward: searchParams.get("max_reward"),
+            skills: searchParams.get("skills"),
+            deadline: searchParams.get("deadline"),
+            type: type
+          }
+        });
+      }
+
       // Track GA4 view_item_list event (SEO/business metric)
       const listId = isBookmarked ? "bookmarked" : (type || "for-you");
       const listName = isBookmarked
