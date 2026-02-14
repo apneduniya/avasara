@@ -3,6 +3,7 @@ from abc import ABC, abstractmethod
 
 from app.core.logging import logger
 from infra.config import config
+from app.service.monitoring import ScraperMonitor
 from shared.schemas.opportunity import OpportunitySchema
 from app.agent.opportunity import OpportunityProcessor
 
@@ -88,6 +89,13 @@ class ResourceHub(BaseResourceHub):
             )
             return processed_opportunities
         except Exception as e:
+            # Send Discord notification for LLM/API Failure
+            try:
+                # We can try to guess the provider or just use "LLM Processor"
+                await ScraperMonitor.notify_api_failure("LLM Processor", str(e))
+            except Exception as discord_err:
+                logger.warning(f"Failed to send Discord notification for LLM failure: {discord_err}")
+
             error_type = type(e).__name__
             logger.error(
                 f"❌ Opportunity Generation Failed | Error type: {error_type} | "

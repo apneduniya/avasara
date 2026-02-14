@@ -29,6 +29,7 @@ from shared.schemas.opportunity import OpportunitySchema
 from shared.schemas.dislike_request import DislikeRequestSchema
 from shared.utils.opportunity_link import get_custom_opportunity_link
 from app.schema.opportunity import ForYouOpportunityResponse, PublicOpportunityResponse, SingleOpportunityResponse
+from app.service.monitoring.pulse import APIMonitor
 
 
 opportunity_router = APIRouter()
@@ -385,6 +386,20 @@ class OpportunityController:
                 session=db
             )
             
+            # Send Discord notification for Like
+            try:
+                user_profile = await self.users_profile_service.get_user_profile(authenticated_user_id, session=db)
+                opportunity = await self.opportunity_service.get(opportunity_id, session=db)
+                if opportunity:
+                    background_tasks.add_task(
+                        APIMonitor.notify_feedback,
+                        email=user_profile.email,
+                        title=opportunity.title,
+                        action="like"
+                    )
+            except Exception as e:
+                logger.warning(f"Failed to send Discord notification for like: {e}")
+            
             # Track metrics
             if config.METRICS_ENABLED:
                 track_opportunity_interaction(opportunity_id, authenticated_user_id, "like")
@@ -432,6 +447,20 @@ class OpportunityController:
                 opportunity_id=opportunity_id,
                 session=db
             )
+            
+            # Send Discord notification for Bookmark
+            try:
+                user_profile = await self.users_profile_service.get_user_profile(authenticated_user_id, session=db)
+                opportunity = await self.opportunity_service.get(opportunity_id, session=db)
+                if opportunity:
+                    background_tasks.add_task(
+                        APIMonitor.notify_feedback,
+                        email=user_profile.email,
+                        title=opportunity.title,
+                        action="bookmark"
+                    )
+            except Exception as e:
+                logger.warning(f"Failed to send Discord notification for bookmark: {e}")
             
             # Track metrics
             if config.METRICS_ENABLED:
@@ -484,6 +513,20 @@ class OpportunityController:
                 background_tasks=background_tasks,
                 session=db
             )
+            
+            # Send Discord notification for Dislike
+            try:
+                user_profile = await self.users_profile_service.get_user_profile(authenticated_user_id, session=db)
+                opportunity = await self.opportunity_service.get(opportunity_id, session=db)
+                if opportunity:
+                    background_tasks.add_task(
+                        APIMonitor.notify_feedback,
+                        email=user_profile.email,
+                        title=opportunity.title,
+                        action=f"dislike (Reason: {dislike_request.dislike_reason})"
+                    )
+            except Exception as e:
+                logger.warning(f"Failed to send Discord notification for dislike: {e}")
             
             # Track metrics
             if config.METRICS_ENABLED:
@@ -561,6 +604,19 @@ class OpportunityController:
                 background_tasks=background_tasks,
                 session=db
             )
+            
+            # Send Discord notification for Feedback
+            try:
+                opportunity = await self.opportunity_service.get(opportunity_id, session=db)
+                if opportunity:
+                    background_tasks.add_task(
+                        APIMonitor.notify_feedback,
+                        email=user_profile.email,
+                        title=opportunity.title,
+                        action=f"feedback (Rating: {rating}, Reason: {reason})"
+                    )
+            except Exception as e:
+                logger.warning(f"Failed to send Discord notification for feedback: {e}")
             
             # Track metrics
             if config.METRICS_ENABLED:

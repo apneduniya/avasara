@@ -73,6 +73,9 @@ class Config(BaseSettings):
     TELEGRAM_BOT_TIMEOUT: int = 60
     TELEGRAM_BOT_CONNECT_TIMEOUT: int = 30
     
+    # Discord Monitoring Configuration
+    DISCORD_MONITORING_WEBHOOK_URL: str = ""
+    
     # Platform Configuration (Next.js app with better-auth)
     FRONTEND_URL: str = "http://localhost:3000"  # URL of the Next.js platform app
 

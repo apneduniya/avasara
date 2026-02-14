@@ -10,6 +10,7 @@ from typing import List
 from core.resource_hub import ResourceHub
 from shared.schemas.opportunity import OpportunitySchema
 from app.service.opportunity import OpportunityService
+from app.service.monitoring import ScraperMonitor
 
 
 logger = logging.getLogger(__name__)
@@ -77,6 +78,20 @@ async def execute_scrape_pipeline(
         opportunity_service = OpportunityService()
         saved_opportunities = await opportunity_service.save_multiple(opportunities, platform_name)
         
+        # Send Discord notification for Scraper Summary
+        try:
+            new_count = len([o for o in saved_opportunities if not getattr(o, 'is_archived', False)])
+            dup_count = len([o for o in saved_opportunities if getattr(o, 'is_archived', False)])
+            # We don't have duration easily here, but we can pass "N/A" or track it
+            await ScraperMonitor.notify_scraper_summary(
+                platform=platform_name,
+                new_count=new_count,
+                dup_count=dup_count,
+                duration="N/A"
+            )
+        except Exception as discord_err:
+            logger.warning(f"Failed to send Discord notification for scraper summary: {discord_err}")
+
         logger.info(f"💾 Saved {len(saved_opportunities)} opportunities to database")
         
         logger.info(
@@ -88,6 +103,12 @@ async def execute_scrape_pipeline(
         return saved_opportunities
         
     except Exception as e:
+        # Send Discord notification for Scraper Death
+        try:
+            await ScraperMonitor.notify_scraper_death(platform_name, str(e))
+        except Exception as discord_err:
+            logger.warning(f"Failed to send Discord notification for scraper death: {discord_err}")
+
         logger.error(
             f"❌ Scrape failed | Platform: {platform_name} | "
             f"Triggered by: {triggered_by} | Error: {e}",

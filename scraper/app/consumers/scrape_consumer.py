@@ -5,7 +5,7 @@ Scrape consumer - processes scrape requests from the queue.
 import logging
 from typing import Any
 
-from core.resource_hub import ResourceHub
+from app.core.resource_hub import ResourceHub
 from shared.queues import ScrapeResourceHubPayload
 
 from app.service.pipeline import execute_scrape_pipeline

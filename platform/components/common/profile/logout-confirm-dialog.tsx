@@ -1,6 +1,13 @@
 "use client";
 
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+    ResponsiveDialog,
+    ResponsiveDialogContent,
+    ResponsiveDialogDescription,
+    ResponsiveDialogFooter,
+    ResponsiveDialogHeader,
+    ResponsiveDialogTitle,
+} from "@/components/ui/responsive-dialog";
 import { Button } from "@/components/ui/button";
 
 export default function LogoutConfirmDialog({
@@ -13,23 +20,24 @@ export default function LogoutConfirmDialog({
     onConfirm: () => void;
 }) {
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-[400px]!">
-                <DialogHeader>
-                    <DialogTitle className="text-black text-center xs:text-left">Log out of Avasara?</DialogTitle>
-                    <DialogDescription className="text-slate-500 text-center xs:text-left">
+        <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+            <ResponsiveDialogContent className="max-w-[400px]!">
+                <ResponsiveDialogHeader className="px-4 sm:px-0 text-left">
+                    <ResponsiveDialogTitle className="text-black">Log out of Avasara?</ResponsiveDialogTitle>
+                    <ResponsiveDialogDescription className="text-slate-500">
                         Are you sure you want to log out? You will need to sign in again to access your account.
-                    </DialogDescription>
-                </DialogHeader>
-                <DialogFooter className="mt-4 flex flex-col-reverse xs:flex-row xs:justify-end gap-2 w-full">
-                    <Button variant="outline" className="border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer w-full xs:w-auto" onClick={() => onOpenChange(false)}>
+                    </ResponsiveDialogDescription>
+                </ResponsiveDialogHeader>
+                <ResponsiveDialogFooter className="mt-4 flex flex-row justify-end gap-2 px-4 sm:px-0 pb-6 sm:pb-0">
+                    <Button variant="outline" className="border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer flex-1 sm:flex-none" onClick={() => onOpenChange(false)}>
                         Cancel
                     </Button>
-                    <Button variant="destructive" className="bg-red-600 hover:bg-red-700 cursor-pointer w-full xs:w-auto" onClick={onConfirm}>
+                    <Button variant="destructive" className="bg-red-600 hover:bg-red-700 cursor-pointer flex-1 sm:flex-none" onClick={onConfirm}>
                         Logout
                     </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                </ResponsiveDialogFooter>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }
+

@@ -1,0 +1,60 @@
+from typing import Any
+from infra.config import config
+from shared.constants.monitoring import MONITORING_COLORS
+from infra.monitoring.discord import DiscordWebhookClient
+
+class ScraperMonitor:
+    """Scraper-specific monitoring for Pipeline health and LLM failures."""
+    
+    @staticmethod
+    async def _send(title: str, description: str, fields: list[dict[str, Any]], color_key: str):
+        async with DiscordWebhookClient() as client:
+            color = MONITORING_COLORS.get(color_key, MONITORING_COLORS["ops"])
+            payload = {
+                "embeds": [{
+                    "title": title,
+                    "description": description,
+                    "fields": fields,
+                    "color": color,
+                    "footer": {"text": f"Avasara Scraper | Env: {config.ENVIRONMENT}"}
+                }]
+            }
+            await client.send_payload(payload)
+
+    @staticmethod
+    async def notify_scraper_summary(platform: str, new_count: int, dup_count: int, duration: str):
+        await ScraperMonitor._send(
+            title="🤖 Scraper Summary",
+            description=f"Scrape job finished for **{platform}**.",
+            fields=[
+                {"name": "Platform", "value": platform, "inline": True},
+                {"name": "New", "value": str(new_count), "inline": True},
+                {"name": "Duplicates", "value": str(dup_count), "inline": True},
+                {"name": "Duration", "value": duration, "inline": False},
+            ],
+            color_key="ops"
+        )
+
+    @staticmethod
+    async def notify_scraper_death(platform: str, error: str):
+        await ScraperMonitor._send(
+            title="💀 Scraper Death",
+            description=f"Critical failure in **{platform}** scraper.",
+            fields=[
+                {"name": "Platform", "value": platform, "inline": True},
+                {"name": "Error", "value": f"```{error[:1000]}```", "inline": False},
+            ],
+            color_key="critical"
+        )
+
+    @staticmethod
+    async def notify_api_failure(provider: str, error: str):
+        await ScraperMonitor._send(
+            title="🧠 LLM/API Failure",
+            description=f"External API error from **{provider}**.",
+            fields=[
+                {"name": "Provider", "value": provider, "inline": True},
+                {"name": "Error", "value": f"```{error[:1000]}```", "inline": False},
+            ],
+            color_key="critical"
+        )
