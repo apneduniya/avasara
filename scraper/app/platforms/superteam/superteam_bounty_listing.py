@@ -204,6 +204,8 @@ class SuperteamBountyListingResourceHub(ResourceHub):
                 item["fetched_at"] = utc_now()
                 item["company_logo"] = item.get("sponsor", {}).get("logo") 
                 item["company_name"] = item.get("sponsor", {}).get("name")
+                item["opportunity_type"] = item.get("type", "bounty")
+                item["location"] = item.get("location") if item.get("location") != "Global" else "remote"
                 
                 item.pop("slug", None)
                 
