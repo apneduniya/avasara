@@ -8,6 +8,7 @@ from infra.rabbitmq import RabbitMQClient
 from .base import BaseDeliveryHandler
 from .telegram import TelegramDeliveryHandler
 from .whatsapp import WhatsAppDeliveryHandler
+from app.service.monitoring import NotifierMonitor
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +51,15 @@ class DeliveryDispatcher:
 
         try:
             if await handler.deliver(user, opportunity, message_text, payload, tracking_params):
+                # Send Discord notification for sent notification
+                try:
+                    title = opportunity.title if opportunity else "Notification"
+                    await NotifierMonitor.notify_notification_sent(
+                        email=user.email,
+                        title=title
+                    )
+                except Exception as discord_err:
+                    logger.warning(f"Failed to send Discord notification for sent notification: {discord_err}")
                 return 1
         except Exception as e:
             logger.error(f"Error in delivery handler {handler.__class__.__name__}: {e}", exc_info=True)

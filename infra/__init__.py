@@ -23,6 +23,7 @@ from infra.redis_client import get_redis_client, close_redis, test_redis_connect
 from infra.config import config, Config
 from infra.scheduler import SchedulerManager
 from infra.scheduler.base import BaseScheduler
+from infra.monitoring import DiscordWebhookClient
 
 __all__ = [
     # PostgreSQL
@@ -47,4 +48,6 @@ __all__ = [
     # Scheduler
     "SchedulerManager",
     "BaseScheduler",
+    # Monitoring
+    "DiscordWebhookClient",
 ]

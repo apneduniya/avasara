@@ -21,6 +21,7 @@ from app.core.metrics import (
 )
 from infra.config import config
 from infra.postgres import get_db
+from app.service.monitoring.pulse import APIMonitor
 
 
 users_profile_router = APIRouter()
@@ -109,6 +110,30 @@ class UsersProfileController:
                 preferred_currency=preferred_currency
             )
             await self.users_profile_service.create_user_profile(data, background_tasks, session=db)
+            
+            # Send Discord notification for onboarding and invite loop
+            background_tasks.add_task(
+                APIMonitor.notify_onboarding,
+                email=data.email,
+                skills=data.key_skills or [],
+                goal=data.professional_status or "N/A",
+                location=f"{data.city or 'N/A'}, {data.country or 'N/A'}"
+            )
+            
+            if data.invited_by_user_id:
+                # Try to get inviter email for the notification
+                try:
+                    inviter_profile = await self.users_profile_service.get_user_profile(data.invited_by_user_id, session=db)
+                    inviter_email = inviter_profile.email
+                except Exception:
+                    inviter_email = "Unknown"
+                
+                background_tasks.add_task(
+                    APIMonitor.notify_invite_loop,
+                    new_email=data.email,
+                    inviter_email=inviter_email,
+                    code="N/A" # We don't have the code here, just the ID
+                )
             
             # Track metrics
             if config.METRICS_ENABLED:
