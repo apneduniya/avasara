@@ -116,7 +116,7 @@ class UsersProfileController:
                 APIMonitor.notify_onboarding,
                 email=data.email,
                 skills=data.key_skills or [],
-                goal=data.professional_status or "N/A",
+                professional_status=data.professional_status or "N/A",
                 location=f"{data.city or 'N/A'}, {data.country or 'N/A'}"
             )
             
