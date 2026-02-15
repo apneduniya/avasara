@@ -46,6 +46,8 @@ function OnboardingPageContent() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [city, setCity] = useState<string | null>(null);
   const [country, setCountry] = useState<string | null>(null);
+  const [latitude, setLatitude] = useState<string | null>(null);
+  const [longitude, setLongitude] = useState<string | null>(null);
 
   const onboardingService = new OnboardingService();
   const inviteCodeService = new InviteCodeService();
@@ -120,6 +122,8 @@ function OnboardingPageContent() {
         if (data.success) {
           setCity(data.city);
           setCountry(data.country);
+          setLatitude(data.latitude);
+          setLongitude(data.longitude);
         }
       } catch (error) {
         console.error("Failed to fetch location:", error);
@@ -255,6 +259,8 @@ function OnboardingPageContent() {
         invited_by_user_id: invitedByUserId || undefined,
         city: city || undefined,
         country: country || undefined,
+        latitude: latitude || undefined,
+        longitude: longitude || undefined,
       });
 
       if (!response.success) {

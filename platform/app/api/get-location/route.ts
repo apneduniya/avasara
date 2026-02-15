@@ -5,12 +5,14 @@ import { NextResponse } from 'next/server'
 
 export async function GET(request: NextRequest) {
   try {
-    const { city, country } = geolocation(request)
+    const { city, country, latitude, longitude } = geolocation(request)
     
     return NextResponse.json({
       success: true,
       city: city || null,
       country: country || null,
+      latitude: latitude || null,
+      longitude: longitude || null,
     })
   } catch (error) {
     console.error('Error getting location:', error)

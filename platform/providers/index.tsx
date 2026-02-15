@@ -8,6 +8,7 @@ import posthog, { PostHog } from "posthog-js";
 import { PostHogProvider, PostHog as PostHogReact } from "@posthog/react";
 import { CookieConsentProvider, useCookieConsentContext } from "./cookie-consent-provider";
 import { hasAnalyticsConsent } from "@/lib/cookie-consent";
+import LocationSyncProvider from "@/components/providers/location-sync-provider";
 
 function PostHogWrapper({ children }: { children: React.ReactNode }) {
   const [posthogClient, setPosthogClient] = useState<PostHogReact | null>(null);
@@ -45,6 +46,7 @@ function PostHogWrapper({ children }: { children: React.ReactNode }) {
   const isProduction = process.env.NODE_ENV === "production";
   const content = (
     <QueryClientProvider client={queryClient}>
+      <LocationSyncProvider />
       {children}
       {/* <ReactQueryDevtools initialIsOpen={false} /> */}
     </QueryClientProvider>

@@ -32,6 +32,8 @@ class OpportunityOrm(BaseOrm):
     technical_skills = Column(Text, nullable=True)  # Store as comma-separated string
     opportunity_type = Column(String, nullable=False)
     location = Column(String, nullable=True, default="remote")
+    latitude = Column(String, nullable=True)
+    longitude = Column(String, nullable=True)
     reward_amount = Column(Float, nullable=True, default=None)
     reward_type = Column(String, nullable=True)
     currency = Column(String, nullable=True, default="USD")

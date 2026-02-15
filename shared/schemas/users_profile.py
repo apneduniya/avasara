@@ -66,8 +66,15 @@ class UserProfileSchema(BaseSchema):
     email: str
 
     # Professional summary
-    city: Optional[str] = None
-    country: Optional[str] = None
+    city: Optional[str] = None  # Base city
+    country: Optional[str] = None  # Base country
+    latitude: Optional[str] = None  # Base latitude
+    longitude: Optional[str] = None  # Base longitude
+    current_city: Optional[str] = None
+    current_country: Optional[str] = None
+    current_latitude: Optional[str] = None
+    current_longitude: Optional[str] = None
+    last_location_update_at: Optional[UTCDateTime] = None
     professional_status: Literal["student", "employed", "freelancer", "intern", "indie hacker", "other"]
     years_of_experience: Optional[int] = None
 
@@ -122,6 +129,13 @@ class UserProfileSchema(BaseSchema):
         # professional
         setattr(orm, 'city', self.city)
         setattr(orm, 'country', self.country)
+        setattr(orm, 'latitude', self.latitude)
+        setattr(orm, 'longitude', self.longitude)
+        setattr(orm, 'current_city', self.current_city)
+        setattr(orm, 'current_country', self.current_country)
+        setattr(orm, 'current_latitude', self.current_latitude)
+        setattr(orm, 'current_longitude', self.current_longitude)
+        setattr(orm, 'last_location_update_at', self.last_location_update_at)
         setattr(orm, 'professional_status', self.professional_status)
         setattr(orm, 'years_of_experience', self.years_of_experience)
 
@@ -178,8 +192,15 @@ class UserProfileSchema(BaseSchema):
             user_id=cast(str, orm.user_id),
             full_name=cast(str, orm.full_name),
             email=cast(str, orm.email),
-            city=cast(str | None, orm.city),
-            country=cast(str | None, orm.country),
+            city=cast(str | None, orm.city),  # Base city
+            country=cast(str | None, orm.country),  # Base country
+            latitude=cast(str | None, orm.latitude),  # Base latitude
+            longitude=cast(str | None, orm.longitude),  # Base longitude
+            current_city=cast(str | None, orm.current_city),
+            current_country=cast(str | None, orm.current_country),
+            current_latitude=cast(str | None, orm.current_latitude),
+            current_longitude=cast(str | None, orm.current_longitude),
+            last_location_update_at=cast(UTCDateTime | None, orm.last_location_update_at),
             professional_status=cast(Any, orm.professional_status),  # pyright: ignore[reportArgumentType]
             years_of_experience=cast(int | None, orm.years_of_experience),
             key_skills=[s for s in (skill.strip() for skill in skills) if s],
@@ -213,6 +234,8 @@ class RequestUserOnboarding(BaseModel):
     invited_by_user_id: Optional[str] = None  # If user was invited, store the inviter's user_id
     city: Optional[str] = None
     country: Optional[str] = None
+    latitude: Optional[str] = None
+    longitude: Optional[str] = None
 
 
 class PartialUserProfileUpdate(BaseModel):
@@ -224,8 +247,14 @@ class PartialUserProfileUpdate(BaseModel):
     email: Optional[str] = None
     
     # Professional summary
-    city: Optional[str] = None
-    country: Optional[str] = None
+    city: Optional[str] = None  # Base city
+    country: Optional[str] = None  # Base country
+    latitude: Optional[str] = None  # Base latitude
+    longitude: Optional[str] = None  # Base longitude
+    current_city: Optional[str] = None
+    current_country: Optional[str] = None
+    current_latitude: Optional[str] = None
+    current_longitude: Optional[str] = None
     professional_status: Optional[Literal["student", "employed", "freelancer", "intern", "indie hacker", "other"]] = None
     years_of_experience: Optional[int] = None
     
@@ -268,5 +297,15 @@ class UpdateTelegramChatIdRequest(BaseModel):
     """
     telegram_username: str
     chat_id: int
+
+
+class UpdateUserLocationRequest(BaseModel):
+    """
+    Request schema for updating user's current location.
+    """
+    city: str
+    country: str
+    latitude: Optional[str] = None
+    longitude: Optional[str] = None
 
 

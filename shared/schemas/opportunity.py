@@ -110,6 +110,8 @@ class OpportunitySchema(BaseSchema):
     technical_skills: t.List[str] = []
     opportunity_type: OpportunityType
     location: t.Optional[str] = "remote"
+    latitude: t.Optional[str] = None
+    longitude: t.Optional[str] = None
     reward_amount: t.Optional[float] = None
     reward_type: t.Optional[RewardType] = None
     currency: t.Optional[str] = "USD"
@@ -156,6 +158,8 @@ class OpportunitySchema(BaseSchema):
         setattr(orm, 'technical_skills', ", ".join(self.technical_skills or []))
         setattr(orm, 'opportunity_type', self.opportunity_type)
         setattr(orm, 'location', self.location or "remote")
+        setattr(orm, 'latitude', self.latitude)
+        setattr(orm, 'longitude', self.longitude)
         setattr(orm, 'reward_amount', self.reward_amount)
         setattr(orm, 'reward_type', self.reward_type)
         setattr(orm, 'currency', self.currency or "USD")
@@ -232,6 +236,8 @@ class OpportunitySchema(BaseSchema):
             technical_skills=tech_skills,
             opportunity_type=cast(Any, orm.opportunity_type),  # pyright: ignore[reportArgumentType]
             location=cast(str | None, orm.location) or "remote",
+            latitude=cast(str | None, getattr(orm, 'latitude', None)),
+            longitude=cast(str | None, getattr(orm, 'longitude', None)),
             reward_amount=cast(float | None, orm.reward_amount),
             reward_type=cast(Any, getattr(orm, 'reward_type', None)),
             currency=cast(str | None, orm.currency) or "USD",

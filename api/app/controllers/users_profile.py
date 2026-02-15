@@ -9,7 +9,7 @@ from app.core.logging import logger
 from app.core.auth import get_current_user_id
 from app.core.bot_auth import verify_bot_signature
 from shared.models.core.pageable import PageRequestSchema
-from shared.schemas.users_profile import UserProfileSchema, RequestUserOnboarding, PartialUserProfileUpdate, UpdateTelegramChatIdRequest
+from shared.schemas.users_profile import UserProfileSchema, RequestUserOnboarding, PartialUserProfileUpdate, UpdateTelegramChatIdRequest, UpdateUserLocationRequest
 from pydantic import BaseModel
 from app.type_defs.base import BackendAPIResponse
 from app.service.users.profile import UsersProfileService, UserProfileAlreadyExistsError, UserProfileNotFoundError
@@ -107,6 +107,12 @@ class UsersProfileController:
                 invited_by_user_id=user_data.invited_by_user_id,
                 city=user_data.city,
                 country=user_data.country,
+                latitude=user_data.latitude,
+                longitude=user_data.longitude,
+                current_city=user_data.city,
+                current_country=user_data.country,
+                current_latitude=user_data.latitude,
+                current_longitude=user_data.longitude,
                 preferred_currency=preferred_currency
             )
             await self.users_profile_service.create_user_profile(data, background_tasks, session=db)
@@ -178,6 +184,39 @@ class UsersProfileController:
             raise HTTPException(status_code=404, detail="User profile not found")
         except Exception as e:
             logger.error(f"Error getting user profile: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail=str(e))
+
+    @users_profile_router.put('/current-location', response_model=BackendAPIResponse, status_code=200)
+    @authenticated_rate_limit(requests=5, period=60)
+    async def update_current_location(
+        self,
+        location_data: UpdateUserLocationRequest,
+        request: Request,
+        response: Response,
+        background_tasks: BackgroundTasks,
+        authenticated_user_id: str = Depends(get_current_user_id),
+        db: AsyncSession = Depends(get_db)
+    ):
+        """
+        Update user's current location.
+        Limited to once per day.
+        """
+        try:
+            success, message = await self.users_profile_service.update_current_location(
+                user_id=authenticated_user_id,
+                location_data=location_data,
+                background_tasks=background_tasks,
+                session=db
+            )
+            
+            if not success:
+                raise HTTPException(status_code=429, detail=message)
+                
+            return BackendAPIResponse(success=True, message=message)
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error updating current location: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=str(e))
     
     @users_profile_router.get('/invited-users', response_model=BackendAPIResponse[list[UserProfileSchema]], status_code=200)
