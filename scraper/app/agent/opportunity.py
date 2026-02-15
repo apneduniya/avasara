@@ -42,6 +42,9 @@ class OpportunityProcessor:
         self.max_concurrent_requests = max_concurrent_requests
         self.llm = LLM(model=self.model)
         self._semaphore = asyncio.Semaphore(max_concurrent_requests)
+        self.total_tokens_consumed = 0
+        self.total_input_tokens = 0
+        self.total_output_tokens = 0
 
         logger.info(
             f"📊 OpportunityProcessor Initialized | Model: {self.model} | "
@@ -84,6 +87,13 @@ class OpportunityProcessor:
                     max_tokens=8192,
                 )
                 
+                if base_response.tokens_used:
+                    self.total_tokens_consumed += base_response.tokens_used
+                if base_response.input_tokens:
+                    self.total_input_tokens += base_response.input_tokens
+                if base_response.output_tokens:
+                    self.total_output_tokens += base_response.output_tokens
+                
                 base_results = self._parse_llm_response(base_response.content)
                 if not base_results:
                     return None
@@ -112,6 +122,7 @@ class OpportunityProcessor:
                         "know_more_link": original_content.get("know_more_link") or original_content.get("link") or original_content.get("url") or base_opp.get("know_more_link"),
                         "platform_id": original_content.get("platform_id") or original_content.get("id") or base_opp.get("platform_id"),
                         "company_logo": original_content.get("company_logo") or original_content.get("logo") or base_opp.get("company_logo"),
+                        "key_skills": base_opp.get("key_skills") or ["other"]
                     })
 
                     verified_opp = verify_and_format_opportunity_fields(base_opp)
@@ -148,6 +159,12 @@ class OpportunityProcessor:
             )
             
             cleaned_content = self._extract_json_from_markdown(response.content)
+            if response.tokens_used:
+                self.total_tokens_consumed += response.tokens_used
+            if response.input_tokens:
+                self.total_input_tokens += response.input_tokens
+            if response.output_tokens:
+                self.total_output_tokens += response.output_tokens
             return json.loads(cleaned_content)
         except Exception as e:
             logger.warning(f"Failed to extract type details for {opp_type}: {e}")

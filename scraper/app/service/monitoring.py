@@ -22,16 +22,27 @@ class ScraperMonitor:
             await client.send_payload(payload)
 
     @staticmethod
-    async def notify_scraper_summary(platform: str, new_count: int, dup_count: int, duration: str):
+    async def notify_scraper_summary(platform: str, new_count: int, dup_count: int, duration: str, metrics: dict[str, Any] | None = None):
+        fields = [
+            {"name": "Platform", "value": platform, "inline": True},
+            {"name": "New", "value": str(new_count), "inline": True},
+            {"name": "Duplicates", "value": str(dup_count), "inline": True},
+        ]
+        
+        if metrics:
+            fields.extend([
+                {"name": "Model", "value": f"`{metrics.get('model', 'N/A')}`", "inline": True},
+                {"name": "Input Tokens", "value": f"{metrics.get('input_tokens', 0):,}", "inline": True},
+                {"name": "Output Tokens", "value": f"{metrics.get('output_tokens', 0):,}", "inline": True},
+                {"name": "Total Tokens", "value": f"{metrics.get('total_tokens', 0):,}", "inline": True},
+            ])
+            
+        fields.append({"name": "Duration", "value": duration, "inline": True})
+
         await ScraperMonitor._send(
             title="🤖 Scraper Summary",
             description=f"Scrape job finished for **{platform}**.",
-            fields=[
-                {"name": "Platform", "value": platform, "inline": True},
-                {"name": "New", "value": str(new_count), "inline": True},
-                {"name": "Duplicates", "value": str(dup_count), "inline": True},
-                {"name": "Duration", "value": duration, "inline": False},
-            ],
+            fields=fields,
             color_key="ops"
         )
 

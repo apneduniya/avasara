@@ -35,7 +35,7 @@ class OpportunityVerifier:
         logger.debug(f"VerifyOpportunity: Verifying opportunity data for title: {data.get('title', 'Unknown')}")
 
         # Validate required fields
-        required_fields = ['title', 'description', 'platform_name', 'key_skills', 'opportunity_type', 'know_more_link']
+        required_fields = ['title', 'description', 'platform_name', 'opportunity_type', 'know_more_link']
         missing_fields = [field for field in required_fields if not data.get(field)]
         
         if missing_fields:
@@ -54,11 +54,16 @@ class OpportunityVerifier:
                     logger.warning(f"VerifyOpportunity: Invalid deadline format '{data['deadline']}' for opportunity: {data.get('title')}")
 
             # Validate key_skills is a list and clean them
-            key_skills = data["key_skills"]
+            key_skills = data.get("key_skills", [])
             if not isinstance(key_skills, list):
                 logger.warning(f"VerifyOpportunity: key_skills must be a list, got {type(key_skills)} for opportunity: {data.get('title')}")
-                return None
+                key_skills = []
+            
             key_skills = [skill.strip() for skill in key_skills if skill.strip()]
+            
+            # Default skill if empty (to satisfy schema)
+            if not key_skills:
+                key_skills = ["other"]
 
             # Validate technical_skills if provided
             technical_skills = data.get("technical_skills", [])

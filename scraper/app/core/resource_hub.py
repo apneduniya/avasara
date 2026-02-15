@@ -47,9 +47,10 @@ class ResourceHub(BaseResourceHub):
         self, 
         chunk_size: t.Optional[int] = None, 
         max_concurrent_requests: t.Optional[int] = None
-    ) -> t.Optional[t.List[OpportunitySchema]]:
+    ) -> t.Optional[t.Tuple[t.List[OpportunitySchema], t.Dict[str, t.Any]]]:
         """
         Convert fetched data into OpportunitySchema objects with rate limit protection.
+        Returns a tuple of (opportunities, metrics_dict).
         """
         if not self.resource_data:
             logger.warning("No resource data available to generate opportunities")
@@ -81,13 +82,23 @@ class ResourceHub(BaseResourceHub):
             processed_opportunities = await self.post_process_opportunities(opportunity_data)
 
             conversion_rate = (len(processed_opportunities) / len(self.resource_data)) * 100
+            
+            metrics = {
+                "total_tokens": opportunity_processor.total_tokens_consumed,
+                "input_tokens": opportunity_processor.total_input_tokens,
+                "output_tokens": opportunity_processor.total_output_tokens,
+                "model": opportunity_processor.model.value if hasattr(opportunity_processor.model, 'value') else str(opportunity_processor.model)
+            }
+
             logger.info(
                 f"✅ Opportunity Generation Complete | "
                 f"Generated: {len(processed_opportunities)} opportunities | "
                 f"From: {len(self.resource_data)} resources | "
-                f"Conversion rate: {conversion_rate:.1f}%"
+                f"Conversion rate: {conversion_rate:.1f}% | "
+                f"Tokens: {metrics['total_tokens']} (In: {metrics['input_tokens']}, Out: {metrics['output_tokens']}) | "
+                f"Model: {metrics['model']}"
             )
-            return processed_opportunities
+            return processed_opportunities, metrics
         except Exception as e:
             # Send Discord notification for LLM/API Failure
             try:

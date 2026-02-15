@@ -75,6 +75,9 @@ class EventDetails(BaseModel):
         "other",
     ] | None = None
     agenda_highlights: list[str] = []
+    start_at: UTCDateTime | None = None
+    end_at: UTCDateTime | None = None
+    location_type: str | None = None
 
 
 class OtherDetails(BaseModel):

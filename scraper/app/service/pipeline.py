@@ -6,6 +6,7 @@ Contains the core scraping logic used by both the consumer and scheduler.
 
 import logging
 from typing import List
+import time
 
 from core.resource_hub import ResourceHub
 from shared.schemas.opportunity import OpportunitySchema
@@ -55,6 +56,7 @@ async def execute_scrape_pipeline(
     Returns:
         List of saved opportunities
     """
+    start_time = time.time()
     saved_opportunities: List[OpportunitySchema] = []
     
     try:
@@ -68,26 +70,32 @@ async def execute_scrape_pipeline(
         
         # 3. Generate opportunities via LLM
         logger.info(f"🤖 Generating opportunities via LLM...")
-        opportunities = await resource_hub.generate_opportunity()
+        generation_result = await resource_hub.generate_opportunity()
         
-        if not opportunities:
+        if not generation_result:
             logger.info(f"No new opportunities from {platform_name}")
             return []
+        
+        opportunities, metrics = generation_result
         
         # 4. Save to database and trigger ranking
         opportunity_service = OpportunityService()
         saved_opportunities = await opportunity_service.save_multiple(opportunities, platform_name)
         
+        # Calculate duration
+        duration_seconds = time.time() - start_time
+        duration_str = f"{duration_seconds:.1f}s"
+
         # Send Discord notification for Scraper Summary
         try:
             new_count = len([o for o in saved_opportunities if not getattr(o, 'is_archived', False)])
             dup_count = len([o for o in saved_opportunities if getattr(o, 'is_archived', False)])
-            # We don't have duration easily here, but we can pass "N/A" or track it
             await ScraperMonitor.notify_scraper_summary(
                 platform=platform_name,
                 new_count=new_count,
                 dup_count=dup_count,
-                duration="N/A"
+                duration=duration_str,
+                metrics=metrics
             )
         except Exception as discord_err:
             logger.warning(f"Failed to send Discord notification for scraper summary: {discord_err}")

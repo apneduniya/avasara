@@ -24,9 +24,9 @@ def _format_location(event: dict) -> str:
 
     geo = (event or {}).get("geo_address_info") or {}
     parts = [
+        geo.get("city") or geo.get("city_state"),
         geo.get("address"),
         geo.get("sublocality"),
-        geo.get("city_state") or geo.get("city"),
         geo.get("region"),
         geo.get("country"),
     ]
@@ -102,8 +102,8 @@ def map_luma_calendar_entry_to_opportunity(entry: dict) -> OpportunityDict:
 
     location = _format_location(event)
 
-    url_slug = event.get("url")
-    know_more_link = f"https://lu.ma/{url_slug}" if url_slug else None
+    url_slug: str | None = event.get("url")
+    know_more_link = f"https://lu.ma/{url_slug}" if url_slug and not url_slug.startswith("https://") else url_slug if url_slug else None
 
     platform_id = event.get("api_id") or entry.get("api_id")
 

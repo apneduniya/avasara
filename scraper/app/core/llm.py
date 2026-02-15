@@ -165,14 +165,23 @@ class LLM:
                 
                 await self._shared_rate_limit_tracker.clear_cooldown(model_name)
                 
-                tokens_used = getattr(response.usage, 'total_tokens', 'N/A')
+                tokens_used = getattr(response.usage, 'total_tokens', None)
+                input_tokens = getattr(response.usage, 'prompt_tokens', None)
+                output_tokens = getattr(response.usage, 'completion_tokens', None)
+                
                 logger.info(
                     f"✅ LLM API Success | Model: {model_name} | "
-                    f"Duration: {duration:.2f}s | Tokens: {tokens_used}"
+                    f"Duration: {duration:.2f}s | Tokens: {tokens_used or 'N/A'} "
+                    f"(In: {input_tokens or 'N/A'}, Out: {output_tokens or 'N/A'})"
                 )
                 
                 content = response.choices[0].message.content
-                return LLMResponse(content=content or "")
+                return LLMResponse(
+                    content=content or "", 
+                    tokens_used=tokens_used,
+                    input_tokens=input_tokens,
+                    output_tokens=output_tokens
+                )
                 
             except RateLimitError as e:
                 if attempt < max_retries - 1:
@@ -243,7 +252,23 @@ class LLM:
             response = await chat.send_message(user_message)
             
             await self._shared_rate_limit_tracker.clear_cooldown(model_name)
-            return LLMResponse(content=response.text or "")
+            
+            # Extract token usage if available
+            input_tokens = getattr(response.usage_metadata, 'prompt_token_count', None)
+            output_tokens = getattr(response.usage_metadata, 'candidates_token_count', None)
+            tokens_used = (input_tokens + output_tokens) if input_tokens is not None and output_tokens is not None else None
+
+            logger.info(
+                f"✅ LLM API Success | Model: {model_name} | Tokens: {tokens_used or 'N/A'} "
+                f"(In: {input_tokens or 'N/A'}, Out: {output_tokens or 'N/A'})"
+            )
+
+            return LLMResponse(
+                content=response.text or "",
+                tokens_used=tokens_used,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens
+            )
             
         except Exception as e:
             if "rate" in str(e).lower() or "quota" in str(e).lower():
@@ -302,7 +327,23 @@ class LLM:
                 content = content[3:-3]
             
             await self._shared_rate_limit_tracker.clear_cooldown(model_name)
-            return LLMResponse(content=content)
+            
+            # Extract token usage if available
+            input_tokens = getattr(response.usage, 'input_tokens', None)
+            output_tokens = getattr(response.usage, 'output_tokens', None)
+            tokens_used = (input_tokens + output_tokens) if input_tokens is not None and output_tokens is not None else None
+
+            logger.info(
+                f"✅ LLM API Success | Model: {model_name} | Tokens: {tokens_used or 'N/A'} "
+                f"(In: {input_tokens or 'N/A'}, Out: {output_tokens or 'N/A'})"
+            )
+
+            return LLMResponse(
+                content=content,
+                tokens_used=tokens_used,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens
+            )
             
         except Exception as e:
             if "rate" in str(e).lower() or "429" in str(e):
