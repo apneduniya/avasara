@@ -2,9 +2,12 @@ from typing import List, Dict, Any
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import BackgroundTasks
 from app.core.logging import logger
-from shared.schemas.users_profile import UserProfileSchema, PartialUserProfileUpdate
+from shared.schemas.users_profile import UserProfileSchema, PartialUserProfileUpdate, UpdateUserLocationRequest
 from app.repository.users_profile import UsersProfileRepository
 from app.service.core.queue_publisher import QueuePublisher
+from shared.constants.timestamp import utc_now
+from datetime import timedelta
+
 
 class UserProfileAlreadyExistsError(Exception):
     """Raised when attempting to create a user profile that already exists."""
@@ -69,6 +72,7 @@ class UsersProfileService:
 
             user_profile_schema = UserProfileSchema.from_orm_entity(user_profile)
             user_profile_schema.onboarding_status = True
+            
             return user_profile_schema
         except Exception as e:
             logger.error(f"Error getting user profile: {e}", exc_info=True)
@@ -273,10 +277,10 @@ class UsersProfileService:
             # Detect changes
             skills_changed = ('key_skills' in update_dict and 
                             set(update_dict.get('key_skills', [])) != set(existing_profile.key_skills or []))
-            location_changed = ('city' in update_dict and 
-                              update_dict.get('city') != existing_profile.city)
-            country_changed = ('country' in update_dict and 
-                              update_dict.get('country') != existing_profile.country)
+            location_changed = (('city' in update_dict and update_dict.get('city') != existing_profile.city) or
+                              ('current_city' in update_dict and update_dict.get('current_city') != existing_profile.current_city))
+            country_changed = (('country' in update_dict and update_dict.get('country') != existing_profile.country) or
+                             ('current_country' in update_dict and update_dict.get('current_country') != existing_profile.current_country))
 
             # Update profile
             updated_profile = await self.update_user_profile(user_id, full_update_data, session=session)
@@ -382,4 +386,50 @@ class UsersProfileService:
             return user_profile_schema
         except Exception as e:
             logger.error(f"Error getting user profile by Telegram username {telegram_username}: {e}", exc_info=True)
+            raise
+
+    async def update_current_location(
+        self,
+        user_id: str,
+        location_data: UpdateUserLocationRequest,
+        background_tasks: BackgroundTasks,
+        session: AsyncSession | None = None
+    ) -> tuple[bool, str]:
+        """
+        Update user's current location.
+        Limited to once per day.
+        """
+        try:
+            user_profile = await self.users_profile_repository.get_by_user_id(user_id, session=session)
+            if not user_profile:
+                raise UserProfileNotFoundError()
+
+            now = utc_now()
+            last_location_update_at = getattr(user_profile, "last_location_update_at", None)
+            if last_location_update_at is not None:
+                # Check if last update was less than 24 hours ago
+                if now - last_location_update_at < timedelta(days=1):
+                    return False, "Location can only be updated once every 24 hours"
+
+            # Update current location fields
+            setattr(user_profile, "current_city", location_data.city)
+            setattr(user_profile, "current_country", location_data.country)
+            setattr(user_profile, "current_latitude", location_data.latitude)
+            setattr(user_profile, "current_longitude", location_data.longitude)
+            setattr(user_profile, "last_location_update_at", now)
+
+            # Save changes
+            await self.users_profile_repository.save(user_profile, session=session)
+
+            # Trigger background recompute for location-based opportunities
+            background_tasks.add_task(
+                self.queue_publisher.publish_recompute_job,
+                user_id=user_id,
+                reason="location_update",
+                change_type="location"
+            )
+
+            return True, "Current location updated successfully"
+        except Exception as e:
+            logger.error(f"Error updating current location for user {user_id}: {e}", exc_info=True)
             raise

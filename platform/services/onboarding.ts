@@ -29,6 +29,8 @@ interface IBackendOnboardingData {
   invited_by_user_id?: string;
   city?: string;
   country?: string;
+  latitude?: string;
+  longitude?: string;
 }
 
 export class OnboardingService {

@@ -15,6 +15,8 @@ from shared.models.core.pageable import PageRequestSchema
 from app.repository.users_profile import UsersProfileRepository
 from app.repository.opportunity import OpportunityRepository
 
+from app.service.location_matcher import RankerLocationMatcher
+
 logger = logging.getLogger(__name__)
 
 
@@ -264,10 +266,21 @@ class OpportunityMatcher:
     ) -> bool:
         """Check if user location is compatible with opportunity location."""
         try:
-            # Import here to avoid circular imports
-            from app.service.location_matcher import RankerLocationMatcher
-
-            is_match = await RankerLocationMatcher.is_location_match(
+            
+            # 1. Check current location (most relevant)
+            is_current_match = await RankerLocationMatcher.is_location_match(
+                user_city=user.current_city or "",
+                user_country=user.current_country or "",
+                opp_location=opportunity.location or "",
+                opp_type=opportunity.opportunity_type or "",
+                is_big=opportunity.is_big or False
+            )
+            
+            if is_current_match:
+                return True
+                
+            # 2. Check base location (fallback)
+            is_base_match = await RankerLocationMatcher.is_location_match(
                 user_city=user.city or "",
                 user_country=user.country or "",
                 opp_location=opportunity.location or "",
@@ -275,14 +288,7 @@ class OpportunityMatcher:
                 is_big=opportunity.is_big or False
             )
             
-            if not is_match:
-                logger.debug(
-                    f"Location mismatch for user {user.user_id}: user({user.city}, {user.country}) "
-                    f"vs opp({opportunity.location}, type={opportunity.opportunity_type})"
-                )
-            
-            return is_match
+            return is_base_match
         except Exception as e:
             logger.warning(f"Location check failed for user {user.user_id}: {e}")
-            # On error, assume compatible to avoid excluding valid matches
             return True

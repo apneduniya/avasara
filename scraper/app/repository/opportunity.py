@@ -38,10 +38,13 @@ class OpportunityRepository:
                 company_logo=opportunity.company_logo,
                 deadline=opportunity.deadline,
                 key_skills=key_skills_str,
+                technical_skills=", ".join(opportunity.technical_skills or []),
                 opportunity_type=opportunity.opportunity_type,
                 location=opportunity.location,
                 reward_amount=opportunity.reward_amount,
+                reward_type=opportunity.reward_type,
                 currency=opportunity.currency,
+                time_commitment=opportunity.time_commitment,
                 know_more_link=opportunity.know_more_link,
                 platform_id=opportunity.platform_id,
                 slug=opportunity.slug,
@@ -52,6 +55,7 @@ class OpportunityRepository:
                 is_archived=opportunity.is_archived,
                 duplicate_of_id=opportunity.duplicate_of_id,
                 duplicate_score=opportunity.duplicate_score,
+                details=opportunity.details.model_dump() if opportunity.details else None
             )
             session.add(orm_obj)
             await session.flush()

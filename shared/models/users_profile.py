@@ -17,8 +17,15 @@ class UserProfileOrm(BaseOrm):
     email = Column(String, nullable=False, unique=True, index=True)
 
     # Professional summary
-    city = Column(String, nullable=True)
-    country = Column(String, nullable=True)
+    city = Column(String, nullable=True)  # Base city
+    country = Column(String, nullable=True)  # Base country
+    latitude = Column(String, nullable=True)  # Base latitude
+    longitude = Column(String, nullable=True)  # Base longitude
+    current_city = Column(String, nullable=True)
+    current_country = Column(String, nullable=True)
+    current_latitude = Column(String, nullable=True)
+    current_longitude = Column(String, nullable=True)
+    last_location_update_at = Column(DateTime(timezone=True), nullable=True)
     professional_status = Column(String, nullable=False)  # one of: student/employed/freelancer/intern/indie hacker/other
     years_of_experience = Column(Integer, nullable=True)
 

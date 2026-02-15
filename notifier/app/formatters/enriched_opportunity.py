@@ -1,284 +1,247 @@
 """
 Enriched notification formatter for productized notifications.
 
-Answers the three key questions:
-- Why this opportunity? (tags, reward, skills)
-- Why now? (deadline urgency)
-- Why for me? (matched skills, location, opportunity type)
+Tight, scannable format: Title | Company on line 1, facts on line 2.
+Uses opportunity.details when available. No CTA text (Telegram has Apply button).
 """
 
 import logging
 import json
 from typing import Optional, List
 
-from shared.schemas.opportunity import OpportunitySchema
+from shared.schemas.opportunity import (
+    OpportunitySchema,
+    JobDetails,
+    InternshipDetails,
+    FreelanceDetails,
+    HackathonDetails,
+    FellowshipDetails,
+    EventDetails,
+)
 from shared.schemas.users_profile import UserProfileSchema
 from shared.constants.timestamp import UTCDateTime, utc_now, ensure_utc
 from shared.utils.currency import CurrencyFormatter
-from shared.utils.opportunity_link import get_custom_opportunity_link
-from shared.constants import OPPORTUNITY_TYPE_LABELS, SKILL_TAGS
 from infra.currency.converter import CurrencyConverter
 from infra.redis_client import get_redis_client
-from app.service.location_matcher import NotifierLocationMatcher
 
 
 logger = logging.getLogger(__name__)
 
 
+class EnrichedOpportunityFormatter:
+    """Formatter for creating concise, personal opportunity notifications."""
+    
+    def __init__(self):
+        self._currency_converter = CurrencyConverter()
+    
+    
+    async def _format_reward(self, opportunity: OpportunitySchema, user_currency: str) -> Optional[str]:
+        """Format reward amount in user's preferred currency."""
+        if not opportunity.reward_amount or not opportunity.currency:
+            return None
+        
+        try:
+            converted_amount = await self._currency_converter.convert(
+                opportunity.reward_amount,
+                opportunity.currency,
+                user_currency
+            )
+            return CurrencyFormatter.format_amount(converted_amount, user_currency)
+        except Exception as e:
+            logger.warning(f"Failed to format reward: {e}")
+            return CurrencyFormatter.format_amount(opportunity.reward_amount, opportunity.currency)
+    
+    def _get_deadline_context(self, deadline: UTCDateTime) -> Optional[str]:
+        """Get deadline context for notification."""
+        now = utc_now()
+        if deadline.tzinfo is None:
+            deadline = ensure_utc(deadline)
 
-def format_skill_for_display(skill: str) -> str:
-    """Convert skill slug to user-friendly display name."""
-    # Convert snake_case to Title Case
-    return skill.replace("_", " ").title()
+        time_left = deadline - now
+        if time_left.days < 0:
+            return None
 
+        if time_left.days == 0:
+            return "ends today"
+        elif time_left.days == 1:
+            return "1 day left"
+        elif time_left.days <= 3:
+            return f"{time_left.days} days left"
+        elif time_left.days <= 7:
+            return "this week"
 
-def get_opportunity_tags(opportunity: OpportunitySchema) -> List[str]:
-    """Extract relevant tags from opportunity skills."""
-    tags = []
-    for skill in opportunity.key_skills:
-        tag = SKILL_TAGS.get(skill, format_skill_for_display(skill))
-        if tag not in tags:
-            tags.append(tag)
-    return tags[:3]  # Limit to top 3 tags
+        return None
+    
+    def _calculate_match_score(self, matched_skills: List[str], total_skills: int) -> int:
+        """Calculate match score as percentage."""
+        if total_skills == 0:
+            return 0
+        return min(100, int((len(matched_skills) / total_skills) * 100))
 
+    def _get_details_snippet(self, opportunity: OpportunitySchema) -> Optional[str]:
+        """Extract a short snippet from opportunity.details when available."""
+        details = opportunity.details
+        if not details:
+            return None
 
-async def format_reward_range(opportunity: OpportunitySchema, user_currency: str) -> Optional[str]:
-    """Format reward amount as a range or single value in user's preferred currency."""
-    if not opportunity.reward_amount or not opportunity.currency:
+        # Employment type (Job): full-time, part-time, contract
+        if isinstance(details, JobDetails) and details.employment_type:
+            return details.employment_type.replace("-", " ")
+
+        # Timeline (Freelance)
+        if isinstance(details, FreelanceDetails) and details.timeline:
+            return details.timeline
+
+        # Duration (Internship, Fellowship)
+        if isinstance(details, InternshipDetails) and details.duration:
+            return details.duration
+        if isinstance(details, FellowshipDetails) and details.duration:
+            return details.duration
+
+        # Team size (Hackathon)
+        if isinstance(details, HackathonDetails) and details.team_size:
+            return details.team_size
+
+        # Event format
+        if isinstance(details, EventDetails) and details.event_format:
+            return details.event_format
+
         return None
 
-    try:
-        converter = CurrencyConverter()
+    def _build_message_lines(
+        self,
+        opportunity: OpportunitySchema,
+        reward_str: Optional[str],
+        deadline_context: Optional[str],
+    ) -> List[str]:
+        """Build notification lines: Line 1 = Title | Company, Line 2 = facts."""
+        title = opportunity.title
+        company = opportunity.company_name
+        location = opportunity.location
+        details_snippet = self._get_details_snippet(opportunity)
 
-        # Convert to user's preferred currency
-        converted_amount = await converter.convert(
-            opportunity.reward_amount,
-            opportunity.currency,
-            user_currency
-        )
+        # Line 1: Title | Company
+        line1_parts = [f"*{title}*"]
+        if company:
+            line1_parts.append(f"| {company}")
+        line1 = " ".join(line1_parts)
 
-        # Format the amount
-        formatted = CurrencyFormatter.format_amount(converted_amount, user_currency)
+        # Line 2: Reward · Details · Location · Deadline (only when we have data)
+        line2_parts = []
+        if reward_str:
+            line2_parts.append(reward_str)
+        if details_snippet:
+            line2_parts.append(details_snippet)
+        if location and location.lower() != "remote":
+            line2_parts.append(location)
+        if deadline_context:
+            line2_parts.append(deadline_context)
 
-        # For grants, often show as range (we'll use a simple heuristic)
-        # If it's a grant and amount is significant, show as range
-        if opportunity.opportunity_type == "grant" and converted_amount > 10000:
-            # Estimate range (e.g., 10L could be 10-50L)
-            min_est = converted_amount
-            max_est = converted_amount * 5
-            return f"{CurrencyFormatter.format_amount(min_est, user_currency)}–{CurrencyFormatter.format_amount(max_est, user_currency)}"
+        lines = [line1]
+        if line2_parts:
+            lines.append(" · ".join(line2_parts))
 
-        return formatted
-    except Exception as e:
-        logger.warning(f"Failed to format reward for notification: {e}")
-        # Fallback to original format
-        return CurrencyFormatter.format_amount(opportunity.reward_amount, opportunity.currency)
-
-
-def get_deadline_urgency(deadline: UTCDateTime) -> Optional[str]:
-    """Determine deadline urgency context."""
-    now = utc_now()
-    if deadline.tzinfo is None:
-        deadline = ensure_utc(deadline)
-
-    time_left = deadline - now
-
-    if time_left.days < 0:
-        return None  # Already expired
-
-    if time_left.days == 0:
-        return "Deadline today"
-    elif time_left.days <= 3:
-        return f"Deadline in {time_left.days} days"
-    elif time_left.days <= 7:
-        return "Deadline this week"
-    elif time_left.days <= 30:
-        return "Deadline this month"
-
-    return None  # Not urgent enough to mention
-
-
-def check_location_match(opportunity: OpportunitySchema, user: UserProfileSchema) -> bool:
-    """Check if opportunity location matches user based on travel patterns."""
-    return NotifierLocationMatcher.check_location_match(
-        user_city=user.city or "",
-        user_country=user.country or "",
-        opp_location=opportunity.location or "",
-        opp_type=opportunity.opportunity_type or "",
-        is_big=opportunity.is_big or False
-    )
-
-
-def get_opportunity_category_label(opportunity_type: str) -> str:
-    """Get user-friendly label for opportunity type."""
-    return OPPORTUNITY_TYPE_LABELS.get(opportunity_type, "Opportunity")
-
-
-def calculate_match_score(matched_skills: List[str], total_skills: int) -> int:
-    """Calculate match score as percentage."""
-    if total_skills == 0:
-        return 0
-    return min(100, int((len(matched_skills) / total_skills) * 100))
-
-
-def get_contextual_value_highlight(opportunity: OpportunitySchema, user: UserProfileSchema) -> str | None:
-    """Get a contextual value highlight based on opportunity characteristics."""
-    # High reward (top 10% of opportunities)
-    if opportunity.reward_amount and opportunity.reward_amount > 5000:
-        return "💰 High Reward"
-
-    # Urgent deadline (less than 3 days)
-    deadline = opportunity.deadline
-    from datetime import datetime as dt, timezone
-
-    if isinstance(deadline, str):
-        deadline_str: str = deadline  # Type hint for clarity
-        replaced_str = str.replace(deadline_str, "Z", "+00:00")
-        deadline = dt.fromisoformat(replaced_str)
-
-    now = dt.now(timezone.utc)
-    if deadline.tzinfo is None:
-        deadline = deadline.replace(tzinfo=timezone.utc)
-
-    time_left = deadline - now
-    if time_left.days < 3 and time_left.days >= 0:
-        return "⏰ Closing Soon"
-
-    # Location match
-    if check_location_match(opportunity, user):
-        return "📍 Local Opportunity"
-
-    return None
-
-
-async def format_enriched_opportunity(
-    opportunity: OpportunitySchema,
-    user: UserProfileSchema,
-    matched_skills: List[str]
-) -> tuple[str, dict[str, str]]:
-    """
-    Format an opportunity into an enriched Telegram notification.
-
-    Returns:
-        tuple[str, dict[str, str]]: (Formatted message, tracking parameters)
-    """
-    # Generate cache key based on opportunity and user data
-    matched_skills_sorted = sorted(matched_skills)  # Ensure consistent ordering
-    cache_key = f"opp_format:{opportunity.id}:{user.id}:{user.preferred_currency}:{','.join(matched_skills_sorted)}"
-
-    # Try to get from cache first
-    try:
-        redis = await get_redis_client()
-        if redis:
-            cached_data = await redis.get(cache_key)
-            if cached_data:
-                try:
-                    data = json.loads(cached_data.decode('utf-8'))
-                    if isinstance(data, dict) and "message" in data and "tracking_params" in data:
-                        logger.debug(f"Cache hit for opportunity {opportunity.id}")
-                        return data["message"], data["tracking_params"]
-                except json.JSONDecodeError:
-                    # Fallback for old cache format
-                    logger.debug(f"Old cache format for opportunity {opportunity.id}")
-                    pass
-    except Exception as e:
-        logger.warning(f"Cache read error: {e}")
-
-    # Cache miss - format the message
-    # ... rest of the logic ...
-    # Header with opportunity type and title
-    opp_type_label = get_opportunity_category_label(opportunity.opportunity_type)
-    title = opportunity.title
-
-    # Build reward range if available
-    reward_str = await format_reward_range(opportunity, user.preferred_currency or "USD")
-
-    # Get tags from skills
-    tags = get_opportunity_tags(opportunity)
-    tags_str = " + ".join(tags) if tags else ""
-
-    # Start building message
-    message_parts = []
-
-    # Header: Title @ Company
-    title_line = f"*{title}*"
-    if opportunity.company_name:
-        title_line += f" @ {opportunity.company_name}"
-    message_parts.append(title_line)
-
-    # Reward and Match Score line
-    highlights = []
-    highlights.append(f"🎯 {calculate_match_score(matched_skills, len(opportunity.key_skills))}% match")
-    if reward_str:
-        highlights.append(f"💰 {reward_str}")
+        return lines
     
-    contextual_highlight = get_contextual_value_highlight(opportunity, user)
-    if contextual_highlight:
-        highlights.append(contextual_highlight)
+    def _build_tracking_params(
+        self,
+        opportunity: OpportunitySchema,
+        user: UserProfileSchema,
+        matched_skills: List[str]
+    ) -> dict[str, str]:
+        """Build tracking parameters for analytics."""
+        tracking_params = {
+            "utm_source": "telegram",
+            "utm_medium": "notification",
+            "utm_campaign": "skill_match",
+            "opportunity_id": str(opportunity.id or 0),
+            "match_score": str(self._calculate_match_score(matched_skills, len(opportunity.key_skills)))
+        }
+        
+        if user.opportunity_delivery_channel and hasattr(user.opportunity_delivery_channel, 'telegram_username'):
+            telegram_username = user.opportunity_delivery_channel.telegram_username
+            if telegram_username:
+                tracking_params["telegram_username"] = telegram_username
+        
+        return tracking_params
     
-    message_parts.append(" | ".join(highlights))
-    message_parts.append("")  # Empty line
-
-    # Why for me? - Scout's Note
-    if matched_skills:
-        skills_list = ", ".join([format_skill_for_display(s) for s in matched_skills[:3]])
-        message_parts.append(f"🔍 *Scout's Note:* I found a strong fit for your {skills_list} stack.")
-        message_parts.append("")  # Empty line
-
-    # Description (Truncated for quick reading)
-    desc = opportunity.description
-    if len(desc) > 200:
-        desc = desc[:197].strip() + "..."
-    message_parts.append(desc)
-    message_parts.append("")  # Empty line
-
-    # Footer details
-    footer_parts = []
+    async def _get_cached_message(
+        self,
+        cache_key: str,
+        opportunity_id: int
+    ) -> Optional[tuple[str, dict[str, str]]]:
+        """Try to get cached formatted message."""
+        try:
+            redis = await get_redis_client()
+            if redis:
+                cached_data = await redis.get(cache_key)
+                if cached_data:
+                    try:
+                        data = json.loads(cached_data.decode('utf-8'))
+                        if isinstance(data, dict) and "message" in data and "tracking_params" in data:
+                            logger.debug(f"Cache hit for opportunity {opportunity_id}")
+                            return data["message"], data["tracking_params"]
+                    except json.JSONDecodeError:
+                        logger.debug(f"Old cache format for opportunity {opportunity_id}")
+                        pass
+        except Exception as e:
+            logger.warning(f"Cache read error: {e}")
+        
+        return None
     
-    # Deadline urgency
-    urgency = get_deadline_urgency(opportunity.deadline)
-    if urgency:
-        footer_parts.append(f"⏰ {urgency}")
-    else:
-        deadline_str = opportunity.deadline.strftime("%b %d")
-        footer_parts.append(f"📅 Deadline: {deadline_str}")
+    async def _cache_message(
+        self,
+        cache_key: str,
+        message: str,
+        tracking_params: dict[str, str],
+        opportunity_id: int
+    ) -> None:
+        """Cache the formatted message."""
+        try:
+            redis = await get_redis_client()
+            if redis:
+                cache_data = {
+                    "message": message,
+                    "tracking_params": tracking_params
+                }
+                await redis.setex(cache_key, 3600, json.dumps(cache_data))
+                logger.debug(f"Cached formatted message for opportunity {opportunity_id}")
+        except Exception as e:
+            logger.warning(f"Cache write error: {e}")
+    
+    async def format(
+        self,
+        opportunity: OpportunitySchema,
+        user: UserProfileSchema,
+        matched_skills: List[str]
+    ) -> tuple[str, dict[str, str]]:
+        """
+        Format an opportunity into a concise, personal notification message.
+        
+        Returns:
+            tuple[str, dict[str, str]]: (Formatted message, tracking parameters)
+        """
+        # Check cache
+        matched_skills_sorted = sorted(matched_skills)
+        cache_key = f"opp_format:{opportunity.id}:{user.id}:{user.preferred_currency}:{','.join(matched_skills_sorted)}"
+        
+        cached_result = await self._get_cached_message(cache_key, opportunity.id or 0)
+        if cached_result:
+            return cached_result
+        
+        # Format message
+        reward_str = await self._format_reward(opportunity, user.preferred_currency or "USD")
+        deadline_context = self._get_deadline_context(opportunity.deadline) if opportunity.deadline else None
 
-    if opportunity.location:
-        loc = opportunity.location
-        loc_str = f"{loc[0].upper()}{loc[1:]}" if len(loc) > 1 else loc.upper()
-        footer_parts.append(f"🌍 {loc_str}")
+        message_parts = self._build_message_lines(opportunity, reward_str, deadline_context)
 
-    if footer_parts:
-        message_parts.append(" • ".join(footer_parts))
+        # Build tracking parameters
+        tracking_params = self._build_tracking_params(opportunity, user, matched_skills)
+        
+        formatted_message = "\n".join(message_parts)
+        
+        # Cache the result
+        await self._cache_message(cache_key, formatted_message, tracking_params, opportunity.id or 0)
+        
+        return formatted_message, tracking_params
 
-    telegram_username = None
-    if user.opportunity_delivery_channel and hasattr(user.opportunity_delivery_channel, 'telegram_username'):
-        telegram_username = user.opportunity_delivery_channel.telegram_username
-
-    # Build tracking parameters for analytics
-    tracking_params = {
-        "utm_source": "telegram",
-        "utm_medium": "notification",
-        "utm_campaign": "skill_match",
-        "opportunity_id": str(opportunity.id or 0),
-        "match_score": str(calculate_match_score(matched_skills, len(opportunity.key_skills)))
-    }
-
-    if telegram_username:
-        tracking_params["telegram_username"] = telegram_username
-
-    formatted_message = "\n".join(message_parts)
-
-    # Cache the formatted message and tracking params (1 hour TTL)
-    try:
-        if redis:
-            cache_data = {
-                "message": formatted_message,
-                "tracking_params": tracking_params
-            }
-            await redis.setex(cache_key, 3600, json.dumps(cache_data))
-            logger.debug(f"Cached formatted message and tracking for opportunity {opportunity.id}")
-    except Exception as e:
-        logger.warning(f"Cache write error: {e}")
-
-    return formatted_message, tracking_params

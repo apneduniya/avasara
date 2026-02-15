@@ -13,6 +13,7 @@ Note: The notifier does NOT send messages directly - that's the telegram-bot's j
 import logging
 from typing import Any
 
+from app.formatters.enriched_opportunity import EnrichedOpportunityFormatter
 from shared.queues import NotificationIntentPayload
 from infra.rabbitmq import RabbitMQClient
 from infra.redis_client import get_redis_client
@@ -21,7 +22,6 @@ from policies.rate_limiter import RateLimiter
 from policies.budget import NotificationBudget
 from app.repository.opportunity import OpportunityRepository
 from app.repository.users_profile import UsersProfileRepository
-from app.formatters import format_enriched_opportunity
 from app.delivery.dispatcher import DeliveryDispatcher
 
 logger = logging.getLogger(__name__)
@@ -40,6 +40,7 @@ class NotificationConsumer:
         self.rate_limiter = RateLimiter()
         self.budget = NotificationBudget()
         self.delivery_dispatcher = DeliveryDispatcher(self.rabbitmq)
+        self.enriched_opportunity_formatter = EnrichedOpportunityFormatter()
     
     async def process_message(self, message: dict[str, Any]) -> None:
         """Process a notification intent message.
@@ -90,7 +91,7 @@ class NotificationConsumer:
                 return
             
             # Build notification message
-            message_text, tracking_params = await format_enriched_opportunity(
+            message_text, tracking_params = await self.enriched_opportunity_formatter.format(
                 opportunity=opportunity,
                 user=user,
                 matched_skills=payload.matched_skills

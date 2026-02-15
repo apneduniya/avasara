@@ -46,6 +46,8 @@ function OnboardingPageContent() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [city, setCity] = useState<string | null>(null);
   const [country, setCountry] = useState<string | null>(null);
+  const [latitude, setLatitude] = useState<string | null>(null);
+  const [longitude, setLongitude] = useState<string | null>(null);
 
   const onboardingService = new OnboardingService();
   const inviteCodeService = new InviteCodeService();
@@ -120,6 +122,8 @@ function OnboardingPageContent() {
         if (data.success) {
           setCity(data.city);
           setCountry(data.country);
+          setLatitude(data.latitude);
+          setLongitude(data.longitude);
         }
       } catch (error) {
         console.error("Failed to fetch location:", error);
@@ -169,11 +173,11 @@ function OnboardingPageContent() {
     },
     2: {
       heading: "What are your top skills?",
-      subHeading: "Select up to 3 skills that you are most interested in.",
+      subHeading: "Select 3 skills that you are most interested in.",
     },
     3: {
       heading: "Where do you want to get notified?",
-      subHeading: "We'll send you 2-5 opportunities per day, only if they match your profile.",
+      subHeading: "We'll send you 2-3 opportunities per day, only if they match your profile.",
     },
   };
 
@@ -234,86 +238,80 @@ function OnboardingPageContent() {
     setIsFormSubmitted(true);
     setSubmitError(null);
 
-    toast.promise(
-      async () => {
-        // Get invite code info from localStorage
-        const storedInviteCode =
-          localStorage.getItem("invite_code") || null;
-        const invitedByUserId =
-          localStorage.getItem("inviter_user_id") || null;
+    const submissionPromise = (async () => {
+      // Get invite code info from localStorage
+      const storedInviteCode = localStorage.getItem("invite_code") || null;
+      const invitedByUserId = localStorage.getItem("inviter_user_id") || null;
 
-        const response = await onboardingService.submitOnboarding({
-          full_name: user.full_name || user.name || "",
-          email: user.email || "",
-          professional_status: mapRoleToBackend(data.role),
-          key_skills: data.keySkills.map((s) => s),
-          delivery_channel: {
-            preferred_channel: data.deliveryChannel,
-            is_telegram: data.deliveryChannel === "telegram",
-            telegram_username: "",
-            is_whatsapp: data.deliveryChannel === "whatsapp",
-            whatsapp_phone_number: null,
-            whatsapp_verified: false,
-          },
-          invited_by_user_id: invitedByUserId || undefined,
-          city: city || undefined,
-          country: country || undefined,
-        });
-
-        if (!response.success) {
-          setIsFormSubmitted(false);
-          throw new Error(response.error || "Onboarding failed");
-        }
-
-        // Redeem invite code if one was used (only after successful onboarding)
-        if (storedInviteCode && user.email) {
-          try {
-            await inviteCodeService.redeemInviteCode(
-              storedInviteCode,
-              user.email,
-            );
-            console.log("Invite code redeemed successfully after onboarding");
-          } catch (error) {
-            // Log but don't fail onboarding if redemption fails
-            console.error(
-              "Failed to redeem invite code after onboarding:",
-              error,
-            );
-          }
-          // Clean up stored invite code
-          localStorage.removeItem("invite_code");
-          localStorage.removeItem("inviter_user_id");
-        }
-
-        // Invalidate the cached profile so it refetches with fresh data
-        await queryClient.invalidateQueries({
-          queryKey: authKeys.profile(userId),
-        });
-
-        // Clear sessionStorage after successful submission
-        sessionStorage.removeItem(ONBOARDING_STORAGE_KEY);
-
-        // Track GA4 onboarding_complete event (business conversion)
-        trackGA4Event("onboarding_complete", {
-          skills_count: data.keySkills.length,
-          professional_status: data.role,
-          delivery_channel: data.deliveryChannel,
-        });
-
-        return { userName: user.name || user.full_name || "User" };
-      },
-      {
-        loading: "Setting up your profile...",
-        success: (data) => {
-          setStartAnimation(true);
-          return `Welcome aboard, ${data.userName}!`;
+      const response = await onboardingService.submitOnboarding({
+        full_name: user.full_name || user.name || "",
+        email: user.email || "",
+        professional_status: mapRoleToBackend(data.role),
+        key_skills: data.keySkills.map((s) => s),
+        delivery_channel: {
+          preferred_channel: data.deliveryChannel,
+          is_telegram: data.deliveryChannel === "telegram",
+          telegram_username: "",
+          is_whatsapp: data.deliveryChannel === "whatsapp",
+          whatsapp_phone_number: null,
+          whatsapp_verified: false,
         },
-        error: (err) => {
-          setIsFormSubmitted(false);
-          return err.message || "Something went wrong. Please try again.";
-        },
+        invited_by_user_id: invitedByUserId || undefined,
+        city: city || undefined,
+        country: country || undefined,
+        latitude: latitude || undefined,
+        longitude: longitude || undefined,
+      });
+
+      if (!response.success) {
+        setIsFormSubmitted(false);
+        throw new Error(response.error || "Onboarding failed");
+      }
+
+      // Redeem invite code if one was used (only after successful onboarding)
+      if (storedInviteCode && user.email) {
+        try {
+          await inviteCodeService.redeemInviteCode(storedInviteCode, user.email);
+          console.log("Invite code redeemed successfully after onboarding");
+        } catch (error) {
+          // Log but don't fail onboarding if redemption fails
+          console.error(
+            "Failed to redeem invite code after onboarding:",
+            error,
+          );
+        }
+        // Clean up stored invite code
+        localStorage.removeItem("invite_code");
+        localStorage.removeItem("inviter_user_id");
+      }
+
+      // Invalidate the cached profile so it refetches with fresh data
+      await queryClient.invalidateQueries({
+        queryKey: authKeys.profile(userId),
+      });
+
+      // Clear sessionStorage after successful submission
+      sessionStorage.removeItem(ONBOARDING_STORAGE_KEY);
+
+      // Track GA4 onboarding_complete event (business conversion)
+      trackGA4Event("onboarding_complete", {
+        skills_count: data.keySkills.length,
+        professional_status: data.role,
+        delivery_channel: data.deliveryChannel,
+      });
+
+      setStartAnimation(true);
+      return { userName: user.name || user.full_name || "User" };
+    })();
+
+    toast.promise(submissionPromise, {
+      loading: "Setting up your profile...",
+      success: null, // No toast message for success because it hides the truck animation in mobile
+      error: (err) => {
+        setIsFormSubmitted(false);
+        return err.message || "Something went wrong. Please try again.";
       },
-    );
+    });
   };
 
   return (

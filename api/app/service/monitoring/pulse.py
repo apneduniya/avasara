@@ -23,13 +23,13 @@ class APIMonitor:
             await client.send_payload(payload)
 
     @staticmethod
-    async def notify_onboarding(email: str, skills: list[str], goal: str, location: str):
+    async def notify_onboarding(email: str, skills: list[str], professional_status: str, location: str):
         await APIMonitor._send(
             title="🚀 New User Onboarded",
             description=f"User **{email}** just finished profile setup.",
             fields=[
                 {"name": "Email", "value": email, "inline": True},
-                {"name": "Goal", "value": goal, "inline": True},
+                {"name": "Professional Status", "value": professional_status, "inline": True},
                 {"name": "Location", "value": location, "inline": True},
                 {"name": "Skills", "value": ", ".join(skills) if skills else "None", "inline": False},
             ],

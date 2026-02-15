@@ -265,23 +265,35 @@ class RankingService:
         if not opportunities:
             return opportunities
 
-        user_city = user_profile.city or ""
-        user_country = user_profile.country or ""
-
         # If user has no location, only allow remote opportunities
+        user_city = user_profile.current_city or user_profile.city or ""
+        user_country = user_profile.current_country or user_profile.country or ""
+        
         if not user_city and not user_country:
             return [opp for opp in opportunities if (opp.location or "").lower().strip() == "remote"]
-
+            
         filtered_opportunities = []
         for opp in opportunities:
             try:
+                # Check current location
                 is_match = await RankerLocationMatcher.is_location_match(
-                    user_city=user_city,
-                    user_country=user_country,
+                    user_city=user_profile.current_city or "",
+                    user_country=user_profile.current_country or "",
                     opp_location=opp.location or "",
                     opp_type=opp.opportunity_type or "",
                     is_big=opp.is_big or False
                 )
+                
+                if not is_match:
+                    # Try base location as fallback
+                    is_match = await RankerLocationMatcher.is_location_match(
+                        user_city=user_profile.city or "",
+                        user_country=user_profile.country or "",
+                        opp_location=opp.location or "",
+                        opp_type=opp.opportunity_type or "",
+                        is_big=opp.is_big or False
+                    )
+
                 if is_match:
                     filtered_opportunities.append(opp)
             except Exception as e:

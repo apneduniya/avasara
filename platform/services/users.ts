@@ -76,4 +76,44 @@ export class UsersService {
       });
     }
   }
+
+  /**
+   * Update user's current location.
+   * Backend limits this to once per day.
+   */
+  async updateCurrentLocation(data: {
+    city: string;
+    country: string;
+    latitude?: string;
+    longitude?: string;
+  }): Promise<ApiResponse> {
+    try {
+      const response = await callBackendApi({
+        method: "POST",
+        endpoint: BackendApiEndpoint.USERS_CURRENT_LOCATION,
+        data,
+      });
+
+      if (!response.success) {
+        return buildApiResponse({
+          success: false,
+          error: response.error || "Failed to update location",
+        });
+      }
+
+      return buildApiResponse({
+        success: true,
+        message: "Location updated successfully",
+      });
+    } catch (error) {
+      console.error("Users service location update error:", error);
+      return buildApiResponse({
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Network error. Please try again.",
+      });
+    }
+  }
 }
