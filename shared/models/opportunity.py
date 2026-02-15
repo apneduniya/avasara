@@ -16,6 +16,8 @@ from sqlalchemy import (
 
 from shared.models.core.base import BaseOrm
 
+from sqlalchemy.dialects.postgresql import JSONB
+
 
 class OpportunityOrm(BaseOrm):
     __tablename__ = "opportunities"
@@ -25,13 +27,15 @@ class OpportunityOrm(BaseOrm):
     platform_name = Column(String, nullable=False)
     company_name = Column(String, nullable=True)
     company_logo = Column(String, nullable=True)
-    deadline = Column(DateTime(timezone=True), nullable=False)
+    deadline = Column(DateTime(timezone=True), nullable=True)
     key_skills = Column(Text, nullable=True)  # Store as comma-separated string
     technical_skills = Column(Text, nullable=True)  # Store as comma-separated string
     opportunity_type = Column(String, nullable=False)
     location = Column(String, nullable=True, default="remote")
     reward_amount = Column(Float, nullable=True, default=None)
+    reward_type = Column(String, nullable=True)
     currency = Column(String, nullable=True, default="USD")
+    time_commitment = Column(String, nullable=True)
     know_more_link = Column(String, nullable=False)
     platform_id = Column(String, nullable=True)
     slug = Column(String, nullable=True, unique=True, index=True)  # SEO-friendly slug, unique
@@ -40,6 +44,8 @@ class OpportunityOrm(BaseOrm):
     is_verified = Column(Boolean, nullable=True, default=False)
     is_featured = Column(Boolean, nullable=True, default=False)
     is_big = Column(Boolean, nullable=True, default=False)  # For major events/opportunities that attract international participants
+    
+    details = Column(JSONB, nullable=True)
     
     # Archiving and de-duplication
     is_archived = Column(Boolean, nullable=True, default=False, index=True)

@@ -199,7 +199,7 @@ class SuperteamBountyListingResourceHub(ResourceHub):
             )
             
             for item in data:
-                item["bounty_link"] = f"https://earn.superteam.fun/listing/{item['slug']}"
+                item["know_more_link"] = f"https://superteam.fun/earn/listing/{item['slug']}"
                 item["platform_name"] = self.platform_name
                 item["fetched_at"] = utc_now()
                 item["company_logo"] = item.get("sponsor", {}).get("logo") 
