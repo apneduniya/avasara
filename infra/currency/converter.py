@@ -9,6 +9,7 @@ Features:
 - In-memory caching with 24-hour TTL (API updates daily)
 - Automatic fallback between primary and backup CDN
 - Support for 200+ currencies (fiat + crypto)
+- Class-level registry: aliases (USDG→USDC) and custom rates for non-API currencies
 """
 
 import time
@@ -25,20 +26,37 @@ class CurrencyConverter:
     """
     Async currency converter with caching and fallback support.
     
-    Uses the free fawazahmed0/currency-api with no rate limits.
-    API returns all exchange rates for a base currency in a single call.
+    Uses the free fawazahmed0/currency-api. Extensible via class-level registry:
+    - register_alias(): USDG → USDC (uses canonical currency's rates)
+    - register_custom_rate(): For currencies not in the API
+    
+    Configure once at app startup; all instances use the same registry.
     """
     
     _cache: Dict[str, Dict] = {}
+    _aliases: Dict[str, str] = {}
+    _custom_rates: Dict[str, Dict[str, float]] = {}
     cache_ttl: int = config.CURRENCY_CACHE_TTL
+    
+    @classmethod
+    def register_alias(cls, alias: str, canonical: str) -> None:
+        """Register alias → canonical (e.g. usdg → usdc). Alias uses canonical's rates."""
+        a, c = alias.lower().strip(), canonical.lower().strip()
+        cls._aliases[a] = c
+        logger.debug(f"Registered currency alias: {a} → {c}")
+    
+    @classmethod
+    def register_custom_rate(cls, base: str, target: str, rate: float) -> None:
+        """Register a fixed rate for currencies not in the API."""
+        b, t = base.lower().strip(), target.lower().strip()
+        cls._custom_rates.setdefault(b, {})[t] = rate
+        logger.debug(f"Registered custom rate: 1 {b} = {rate} {t}")
     
     def __init__(self):
         """Initialize the converter."""
         self.primary_url = config.CURRENCY_API_PRIMARY_URL
         self.fallback_url = config.CURRENCY_API_FALLBACK_URL
         self.timeout = config.CURRENCY_API_TIMEOUT
-        
-        logger.debug(f"Initialized CurrencyConverter with {CurrencyConverter.cache_ttl}s cache TTL")
     
     async def convert(
         self, 
@@ -61,12 +79,14 @@ class CurrencyConverter:
             >>> await converter.convert(750, "USDC", "INR")
             63375.0  # 750 USDC * 84.50 INR/USDC
         """
-        # Normalize currency codes to lowercase (API uses lowercase)
+        # Normalize and resolve aliases
         from_curr = from_currency.lower().strip()
         to_curr = to_currency.lower().strip()
+        from_canonical = self._resolve(from_curr)
+        to_canonical = self._resolve(to_curr)
         
-        # Same currency - no conversion needed
-        if from_curr == to_curr:
+        # Same currency - no conversion needed (includes alias→canonical, e.g. USDG→USDC)
+        if from_canonical == to_canonical:
             logger.debug(f"Same currency conversion: {from_currency} -> {to_currency}, returning original amount")
             return amount
         
@@ -81,6 +101,17 @@ class CurrencyConverter:
         except Exception as e:
             logger.error(f"Currency conversion failed for {amount} {from_currency} -> {to_currency}: {e}")
             raise
+    
+    def _resolve(self, currency: str) -> str:
+        """Resolve alias to canonical currency (follows chain)."""
+        curr = currency
+        seen = set()
+        while curr in CurrencyConverter._aliases:
+            if curr in seen:
+                raise ValueError(f"Alias cycle detected for {currency}")
+            seen.add(curr)
+            curr = CurrencyConverter._aliases[curr]
+        return curr
     
     async def get_exchange_rate(
         self, 
@@ -101,17 +132,26 @@ class CurrencyConverter:
             ValueError: If currency is not supported
             httpx.HTTPError: If API request fails
         """
+        from_canonical = self._resolve(from_currency)
+        to_canonical = self._resolve(to_currency)
+        
+        # Check custom rates first (for currencies not in API)
+        if from_canonical in CurrencyConverter._custom_rates:
+            rates = CurrencyConverter._custom_rates[from_canonical]
+            if to_canonical in rates:
+                return rates[to_canonical]
+        
         # Fetch all rates for the base currency (from cache or API)
-        rates = await self._fetch_rates(from_currency)
+        rates = await self._fetch_rates(from_canonical)
         
         # Look up the target currency rate
-        if to_currency not in rates:
+        if to_canonical not in rates:
             raise ValueError(
-                f"Currency '{to_currency.upper()}' not found in exchange rates. "
+                f"Currency '{to_canonical.upper()}' not found in exchange rates. "
                 f"Make sure both currencies are supported."
             )
         
-        rate = rates[to_currency]
+        rate = rates[to_canonical]
         logger.debug(f"Exchange rate: 1 {from_currency.upper()} = {rate} {to_currency.upper()}")
         return rate
     
@@ -212,3 +252,7 @@ class CurrencyConverter:
         """Clear all cached exchange rates."""
         CurrencyConverter._cache.clear()
         logger.info("Currency converter cache cleared")
+
+
+# Register aliases/custom rates on first import
+CurrencyConverter.register_alias("usdg", "usdc")  # USDG tracks USDC 1:1
