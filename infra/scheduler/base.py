@@ -62,10 +62,17 @@ class BaseScheduler(ABC):
         for job in jobs:
             logger.info(f"  - Job {job.id}: next run at {job.next_run_time}")
 
-    def shutdown(self) -> None:
-        """Shutdown the scheduler."""
+    def shutdown(self, wait: bool = True) -> None:
+        """Shutdown the scheduler.
+        
+        Args:
+            wait: If True, wait for running jobs to complete. If False, shutdown immediately.
+        """
         logger.info(f"Shutting down {self.__class__.__name__}")
-        self.scheduler.shutdown()
+        if wait:
+            self.scheduler.shutdown(wait=True)
+        else:
+            self.scheduler.shutdown(wait=False)
 
     def _job_executed(self, event: Any) -> None:
         """Event listener for successful job execution."""

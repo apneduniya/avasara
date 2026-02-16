@@ -7,10 +7,12 @@ from app.config.luma import get_luma_calendar_ids
 from app.repository.opportunity import OpportunityRepository
 from app.core.resource_hub import ResourceHub
 from app.core.api import APIService
-from app.platforms.luma.helper.mapper import map_luma_calendar_entry_to_opportunity
+from app.platforms.luma.helper.mapper import LumaCalendarMapper
 from app.platforms.luma.routes import LumaAPIRoutes
 from shared.schemas.opportunity import OpportunitySchema
 from shared.utils.slug import generate_slug
+
+from app.platforms.luma.models import CalendarEntry
 
 
 class LumaCalendarResourceHub(ResourceHub):
@@ -121,7 +123,7 @@ class LumaCalendarResourceHub(ResourceHub):
         items_without_id = []
 
         for item in self.raw_resource_data:
-            platform_id = (item.get("event") or {}).get("api_id") or item.get("api_id")
+            platform_id = item.get("event", {}).get("api_id") or item.get("api_id")
             if platform_id:
                 platform_ids.append(platform_id)
                 item_id_to_item[platform_id] = item
@@ -176,15 +178,38 @@ class LumaCalendarResourceHub(ResourceHub):
         """
         Post-process opportunities after generation.
         Ensures each opportunity has a unique, SEO-friendly slug.
-        Strictly uses generate_slug for slug formatting, but manages all fallback logic here.
+        Extracts latitude and longitude from raw resource data.
         """
+        resource_by_platform_id: dict[str, dict] = {}
+        for resource in self.raw_resource_data:
+            if isinstance(resource, dict):
+                event = resource.get("event", {}) or {}
+                platform_id = event.get("api_id") or resource.get("api_id")
+                if platform_id:
+                    resource_by_platform_id[platform_id] = resource
+        
         for opportunity in opportunities:
+            # Generate slug
             slug = await self._generate_slug(opportunity)
             opportunity.slug = slug
+            
+            # Extract latitude and longitude from raw resource data
+            if opportunity.platform_id and opportunity.platform_id in resource_by_platform_id:
+                raw_resource = resource_by_platform_id[opportunity.platform_id]
+                latitude, longitude = LumaCalendarMapper._extract_coordinates_from_dict(
+                    raw_resource.get("event", {}) or {},
+                    raw_resource
+                )
+                opportunity.latitude = latitude
+                opportunity.longitude = longitude
+                logger.debug(f"Extracted coordinates for {opportunity.title}: lat={latitude}, lng={longitude}")
+            else:
+                logger.debug(f"No raw resource found for platform_id: {opportunity.platform_id}")
+        
         return opportunities
 
     @property
-    def resource_data(self) -> t.List[t.Dict]:
+    def resource_data(self) -> list[dict]:
         if not self.raw_resource_data:
             logger.warning(
                 f"⚠️  No Raw Data | Platform: luma | "
@@ -203,10 +228,24 @@ class LumaCalendarResourceHub(ResourceHub):
 
             for entry in self.raw_resource_data:
                 try:
-                    processed.append(map_luma_calendar_entry_to_opportunity(entry))
+                    # Try to parse as Pydantic model first for better type safety
+                    if isinstance(entry, dict):
+                        try:
+                            entry_model = CalendarEntry(**entry)
+                            processed.append(LumaCalendarMapper.map_entry_to_opportunity(entry_model))
+                        except Exception as model_exc:
+                            # Fallback to dict-based mapping
+                            logger.warning(f"Failed to parse as Pydantic model, using dict mapper: {model_exc}")
+                            processed.append(LumaCalendarMapper.map_dict_to_opportunity(entry))
+                    elif hasattr(entry, 'event'):
+                        processed.append(LumaCalendarMapper.map_entry_to_opportunity(entry))
+                    else:
+                        # Unknown type, try dict mapper
+                        processed.append(LumaCalendarMapper.map_dict_to_opportunity(entry if isinstance(entry, dict) else {}))
                 except Exception as exc:
                     failed_count += 1
-                    event_id = (entry.get("event") or {}).get("api_id") or entry.get("api_id", "unknown")
+                    event_id = (entry.get("event") if isinstance(entry, dict) else getattr(entry, "event", None)) or {}
+                    event_id = (event_id.get("api_id") if isinstance(event_id, dict) else getattr(event_id, "api_id", None)) or (entry.get("api_id") if isinstance(entry, dict) else getattr(entry, "api_id", "unknown"))
                     logger.warning(
                         f"⚠️  Transform Failed | Platform: luma | ID: {event_id} | "
                         f"Error: {str(exc)[:200]}"

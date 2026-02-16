@@ -41,22 +41,23 @@ shutdown_flag = False
 def signal_handler(signum, frame):
     """Handle shutdown signals"""
     global shutdown_flag
-    logger.info(f"Received signal {signum}, initiating graceful shutdown...")
     shutdown_flag = True
 
 
 RESOURCE_HUBS_REGISTRY: dict[str, ResourceHub] = {
-    "superteam": SuperteamBountyListingResourceHub(),
+    # "superteam": SuperteamBountyListingResourceHub(),
     "luma": LumaCalendarResourceHub(),
-    "karma": KarmaGrantsResourceHub(),
+    # "karma": KarmaGrantsResourceHub(),
 }
 
 
 async def main():
     """Main entry point for scraper service"""
+    global shutdown_flag
+
     logger.info("🚀 SCRAPER SERVICE STARTING")
     logger.info(f"   Environment: {config.ENVIRONMENT}")
-    
+
     service_name = "scraper"
     
     # Register signal handlers
@@ -138,14 +139,23 @@ async def main():
             
     except KeyboardInterrupt:
         logger.info("Keyboard interrupt received")
+    finally:
+        # Always shutdown gracefully, even on KeyboardInterrupt
+        pass
     
     # Graceful shutdown
     logger.info("🛑 SCRAPER SERVICE SHUTTING DOWN")
+
+    # Set shutdown flag to stop any running operations
+    shutdown_flag = True
     
-    # Stop scheduler
+    # Stop scheduler (don't wait for running jobs on Ctrl+C)
     if scheduler_manager:
         logger.info("⏹️  Stopping Scheduler...")
-        scheduler_manager.shutdown_all()
+        try:
+            scheduler_manager.shutdown_all(wait=False)  # Don't wait for long-running LLM jobs
+        except Exception as e:
+            logger.warning(f"Error shutting down scheduler: {e}")
         logger.info("✅ Scheduler Stopped")
     
     # Cancel consumer task

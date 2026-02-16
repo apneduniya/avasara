@@ -179,7 +179,7 @@ class OpportunitySchema(BaseSchema):
         
         if self.details:
             if isinstance(self.details, BaseModel):
-                setattr(orm, 'details', self.details.model_dump())
+                setattr(orm, 'details', self.details.model_dump(mode='json'))
             else:
                 setattr(orm, 'details', self.details)
         

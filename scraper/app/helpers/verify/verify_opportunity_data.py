@@ -149,7 +149,3 @@ class OpportunityVerifier:
             logger.error(f"VerifyOpportunity: Error creating Opportunity instance for {data.get('title', 'Unknown')}: {e}", exc_info=True)
             return None
 
-
-def verify_and_format_opportunity_fields(data: t.Dict) -> OpportunitySchema | None:
-    """Legacy wrapper for the new OpportunityVerifier class."""
-    return OpportunityVerifier.verify_and_format(data)

@@ -27,8 +27,9 @@ class OpportunityRepository:
             Created opportunity with ID
         """
         async with get_db_session() as session:
-            # Convert key_skills list to comma-separated string for DB
+            # Convert key_skills and technical_skills lists to comma-separated strings for DB
             key_skills_str = ", ".join(opportunity.key_skills) if opportunity.key_skills else ""
+            technical_skills_str = ", ".join(opportunity.technical_skills) if opportunity.technical_skills else ""
             
             orm_obj = OpportunityOrm(
                 title=opportunity.title,
@@ -38,9 +39,11 @@ class OpportunityRepository:
                 company_logo=opportunity.company_logo,
                 deadline=opportunity.deadline,
                 key_skills=key_skills_str,
-                technical_skills=", ".join(opportunity.technical_skills or []),
+                technical_skills=technical_skills_str,
                 opportunity_type=opportunity.opportunity_type,
                 location=opportunity.location,
+                latitude=opportunity.latitude,
+                longitude=opportunity.longitude,
                 reward_amount=opportunity.reward_amount,
                 reward_type=opportunity.reward_type,
                 currency=opportunity.currency,
@@ -55,7 +58,7 @@ class OpportunityRepository:
                 is_archived=opportunity.is_archived,
                 duplicate_of_id=opportunity.duplicate_of_id,
                 duplicate_score=opportunity.duplicate_score,
-                details=opportunity.details.model_dump() if opportunity.details else None
+                details=opportunity.details.model_dump(mode='json') if opportunity.details else None
             )
             session.add(orm_obj)
             await session.flush()
