@@ -89,7 +89,7 @@ export class UsersService {
   }): Promise<ApiResponse> {
     try {
       const response = await callBackendApi({
-        method: "POST",
+        method: "PUT",
         endpoint: BackendApiEndpoint.USERS_CURRENT_LOCATION,
         data,
       });
