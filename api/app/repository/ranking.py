@@ -2,10 +2,9 @@
 Repository for user ranking data access.
 """
 
-from datetime import datetime
 from typing import List, Optional
 from contextlib import AsyncExitStack
-from sqlalchemy import select, delete, desc
+from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shared.models.user_rank_snapshot import UserRankSnapshot
@@ -35,7 +34,7 @@ class RankingRepository(GenericRepository[UserRankSnapshot]):
                 select(UserRankSnapshot).where(UserRankSnapshot.user_id == user_id)
             )
             return result.scalar_one_or_none()
-    
+
     async def get_user_ranked_opportunities(
         self, 
         user_id: str, 

@@ -6,6 +6,7 @@ import asyncio
 import logging
 
 from app.service.trending.service import TrendingService
+from app.service.ranking_cleanup import RankingCleanupService
 
 logger = logging.getLogger(__name__)
 
@@ -49,4 +50,25 @@ async def _full_trending_recalculation() -> None:
         logger.info(f"✅ Full recalculation completed for {updated_count} opportunities")
     except Exception as e:
         logger.error(f"❌ Error in full trending recalculation: {e}", exc_info=True)
+        raise
+
+
+def cleanup_orphaned_rankings() -> None:
+    """Clean up rankings for expired, archived, or deleted opportunities."""
+    logger.info("🧹 Starting orphaned rankings cleanup")
+    
+    try:
+        asyncio.run(_cleanup_orphaned_rankings())
+    except Exception as e:
+        logger.error(f"❌ Ranking cleanup failed: {e}", exc_info=True)
+
+
+async def _cleanup_orphaned_rankings() -> None:
+    """Internal async function for ranking cleanup."""
+    try:
+        cleanup_service = RankingCleanupService()
+        removed_count = await cleanup_service.cleanup_orphaned_rankings(batch_size=1000)
+        logger.info(f"✅ Ranking cleanup completed: {removed_count} rows removed")
+    except Exception as e:
+        logger.error(f"❌ Error in ranking cleanup: {e}", exc_info=True)
         raise

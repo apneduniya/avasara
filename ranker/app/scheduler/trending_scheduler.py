@@ -6,7 +6,11 @@ import logging
 from datetime import timedelta
 
 from infra.scheduler.base import BaseScheduler
-from app.scheduler.jobs import update_recent_trending_scores, full_trending_recalculation
+from app.scheduler.jobs import (
+    update_recent_trending_scores,
+    full_trending_recalculation,
+    cleanup_orphaned_rankings
+)
 from infra.config import config
 from shared.constants.timestamp import utc_now
 
@@ -67,4 +71,26 @@ class TrendingScheduler(BaseScheduler):
             seconds=full_interval_hours * 3600,
             next_run_time=full_next_run,
             job_id='trending_full_update'
+        )
+        
+        # Ranking cleanup job (every 6 hours)
+        cleanup_interval_hours = getattr(config, 'RANKING_CLEANUP_INTERVAL_HOURS', 6)
+        
+        if config.APSCHEDULER_RUN_ON_STARTUP:
+            cleanup_next_run = utc_now() + timedelta(minutes=10)  # Start after 10 minutes
+        else:
+            cleanup_next_run = utc_now() + timedelta(hours=cleanup_interval_hours)
+        
+        logger.info(
+            f"⏰ Scheduling Ranking Cleanup | "
+            f"Interval: {cleanup_interval_hours}h | "
+            f"Next: {cleanup_next_run.strftime('%H:%M:%S')}"
+        )
+        
+        self.add_job(
+            func=cleanup_orphaned_rankings,
+            trigger='interval',
+            seconds=cleanup_interval_hours * 3600,
+            next_run_time=cleanup_next_run,
+            job_id='ranking_cleanup'
         )
