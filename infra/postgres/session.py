@@ -1,12 +1,13 @@
-from contextlib import asynccontextmanager
-from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager, contextmanager
+from collections.abc import AsyncGenerator, Generator
 import asyncio
 import logging
 import weakref
 from typing import cast, Optional
 
-from sqlalchemy import AsyncAdaptedQueuePool, text
+from sqlalchemy import AsyncAdaptedQueuePool, text, create_engine, Engine
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine, AsyncSession, AsyncEngine
+from sqlalchemy.orm import sessionmaker as sync_sessionmaker, Session
 import sqlalchemy as sa
 
 from infra.config import config
@@ -32,6 +33,10 @@ _loop_sessionmakers: dict[int, async_sessionmaker[AsyncSession]] = {}
 _global_engine: Optional[AsyncEngine] = None
 _global_sessionmaker: Optional[async_sessionmaker[AsyncSession]] = None
 
+# Synchronous engine and sessionmaker (created lazily)
+_sync_engine: Optional[Engine] = None
+_sync_sessionmaker: Optional[sync_sessionmaker[Session]] = None
+
 
 def _create_engine() -> AsyncEngine:
     """Create a new async engine instance."""
@@ -47,6 +52,23 @@ def _create_engine() -> AsyncEngine:
         connect_args={
             "server_settings": {"application_name": config.PROJECT_NAME},
             "command_timeout": 60,
+        },
+        echo=False,
+    )
+
+
+def _create_sync_engine() -> Engine:
+    """Create a new synchronous engine instance."""
+    url = config.get_database_url()
+    return create_engine(
+        url,
+        pool_pre_ping=True,
+        pool_size=config.POSTGRES_POOL_SIZE,
+        max_overflow=config.POSTGRES_MAX_OVERFLOW,
+        pool_recycle=config.POSTGRES_POOL_RECYCLE,
+        pool_timeout=config.POSTGRES_POOL_TIMEOUT,
+        connect_args={
+            "application_name": config.PROJECT_NAME,
         },
         echo=False,
     )
@@ -97,7 +119,8 @@ def engine() -> AsyncEngine:
     return eng
 
 
-@property  
+
+@property
 def sessionmaker() -> async_sessionmaker[AsyncSession]:
     """Get the sessionmaker for the current loop."""
     _, sm = _get_engine_for_loop()
@@ -128,6 +151,28 @@ engine = _EngineProxy()  # type: ignore[assignment]
 sessionmaker = _SessionmakerProxy()  # type: ignore[assignment]
 
 
+def get_sync_engine() -> Engine:
+    """Get or create the global synchronous engine."""
+    global _sync_engine
+    if _sync_engine is None:
+        _sync_engine = _create_sync_engine()
+    return _sync_engine
+
+
+def get_sync_sessionmaker() -> sync_sessionmaker[Session]:
+    """Get or create the global synchronous sessionmaker."""
+    global _sync_sessionmaker
+    if _sync_sessionmaker is None:
+        eng = get_sync_engine()
+        _sync_sessionmaker = sync_sessionmaker(
+            bind=eng,
+            expire_on_commit=False,
+            autocommit=False,
+            autoflush=False
+        )
+    return _sync_sessionmaker
+
+
 @asynccontextmanager
 async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
     """Context manager for database sessions"""
@@ -143,6 +188,24 @@ async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
         raise
     finally:
         await session.close()
+
+
+@contextmanager
+def get_sync_db_session() -> Generator[Session, None, None]:
+    """Context manager for synchronous database sessions"""
+    session_factory = get_sync_sessionmaker()
+    session = session_factory()
+    try:
+        yield session
+        session.commit()
+    except Exception as e:
+        session.rollback()
+        if "TooManyConnections" in str(e) or "connection" in str(e).lower():
+            eng = get_sync_engine()
+            logger.error(f"Sync Connection Pool Error | Pool size: {eng.pool.size()}, Checked out: {eng.pool.checkedout()}")
+        raise
+    finally:
+        session.close()
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
@@ -194,6 +257,16 @@ async def shutdown() -> None:
             logger.warning(f"Error disposing global engine: {e}")
         _global_engine = None
         _global_sessionmaker = None
+
+    # Dispose synchronous engine if it exists
+    global _sync_engine, _sync_sessionmaker
+    if _sync_engine is not None:
+        try:
+            _sync_engine.dispose()
+        except Exception as e:
+            logger.warning(f"Error disposing sync engine: {e}")
+        _sync_engine = None
+        _sync_sessionmaker = None
     
     logger.info("Database engine shutdown complete")
 

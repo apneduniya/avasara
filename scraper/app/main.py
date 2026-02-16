@@ -17,6 +17,7 @@ from app.consumers.scrape_consumer import ScrapeConsumer
 from app.scheduler.resource_hub_scheduler import ResourceHubScheduler
 from app.platforms.superteam import SuperteamBountyListingResourceHub
 from app.platforms.luma import LumaCalendarResourceHub
+from app.platforms.luma.luma_nearby import LumaNearbyResourceHub
 from app.platforms.karma import KarmaGrantsResourceHub
 
 from core.resource_hub import ResourceHub
@@ -46,7 +47,8 @@ def signal_handler(signum, frame):
 
 RESOURCE_HUBS_REGISTRY: dict[str, ResourceHub] = {
     # "superteam": SuperteamBountyListingResourceHub(),
-    "luma": LumaCalendarResourceHub(),
+    # "luma_calendar": LumaCalendarResourceHub(),
+    "luma_nearby": LumaNearbyResourceHub(),
     # "karma": KarmaGrantsResourceHub(),
 }
 

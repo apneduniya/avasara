@@ -4,6 +4,7 @@ from enum import Enum
 class LumaAPIRoutes(Enum):
     """Enum for Luma API routes."""
 
-    BASE = "https://api2.luma.com/calendar"
-
-    CALENDAR_ITEMS = "/get-items"
+    BASE = "https://api2.luma.com"
+    
+    CALENDAR_ITEMS = "/calendar/get-items"
+    DISCOVER_EVENTS = "/discover/get-paginated-events"
