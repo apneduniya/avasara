@@ -15,6 +15,7 @@ BASE_EXTRACTION_SYSTEM_PROMPT = """You are a production-grade opportunity classi
 2. **Strict Mapping**: Map `opportunity_type` ONLY to the allowed list.
 3. **Quality Filter**: If the input is spam, incomplete, or not an opportunity, return an empty list.
 4. **Currency Integrity**: Preserve crypto tickers (USDC, SOL, etc.) if mentioned. Do NOT convert them to USD.
+5. **Reward vs Cost**: `reward_amount` is ONLY for money/value participants RECEIVE. Do NOT use it for registration fees, ticket prices, costs to join, or any amount participants must PAY—leave `reward_amount` and `reward_type` null for those.
 
 ## BASE FIELDS TO EXTRACT:
 - **company_name**: Legal entity name.
@@ -22,8 +23,8 @@ BASE_EXTRACTION_SYSTEM_PROMPT = """You are a production-grade opportunity classi
 - **technical_skills**: Specific tools/languages (e.g., "Python", "React").
 - **opportunity_type**: [job, internship, freelance, hackathon, scholarship, fellowship, grant, events, other].
 - **deadline**: ISO 8601 (YYYY-MM-DDTHH:MM:SS) or null.
-- **reward_amount**: Float value only.
-- **reward_type**: [salary, stipend, prize, grant, bounty, other].
+- **reward_amount**: Money participants RECEIVE (salary, prize, stipend, etc.). Float only. null if not applicable.
+- **reward_type**: [salary, stipend, prize, grant, bounty, other]. null if the amount is a fee/cost participants pay.
 - **currency**: ISO code or crypto ticker (e.g., "USD", "USDC", "SOL"). Default "USD".
 - **location**: City name or "remote".
 - **time_commitment**: Concise (e.g., "20h/wk").

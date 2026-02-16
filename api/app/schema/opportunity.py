@@ -25,6 +25,7 @@ class PublicOpportunityResponse(BaseModel):
 
     reward_amount: float | None = None
     reward_type: RewardType | None = None
+    formatted_reward_amount: str | None = None
     currency: str = "USD"
 
     time_commitment: str | None = None
@@ -70,6 +71,7 @@ class SingleOpportunityResponse(BaseModel):
 
     reward_amount: float | None = None
     reward_type: RewardType | None = None
+    formatted_reward_amount: str | None = None
     currency: str = "USD"
 
     time_commitment: str | None = None
