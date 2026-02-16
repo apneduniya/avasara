@@ -218,6 +218,7 @@ class LumaNearbyResourceHub(ResourceHub):
         Post-process opportunities after generation.
         Ensures each opportunity has a unique, SEO-friendly slug.
         Extracts latitude and longitude from raw resource data.
+        Uses cover image as company logo if available.
         """
         resource_by_platform_id: dict[str, dict] = {}
         for resource in self.raw_resource_data:
@@ -232,11 +233,24 @@ class LumaNearbyResourceHub(ResourceHub):
             slug = await self._generate_slug(opportunity)
             opportunity.slug = slug
             
-            # Extract latitude and longitude from raw resource data if missing
-            if (not opportunity.latitude or not opportunity.longitude) and opportunity.platform_id and opportunity.platform_id in resource_by_platform_id:
+            # Post-process using raw resource data
+            if opportunity.platform_id and opportunity.platform_id in resource_by_platform_id:
                 raw_resource = resource_by_platform_id[opportunity.platform_id]
+                event = raw_resource.get("event", {}) or {}
+
+                # Use cover image as company logo if available
+                calendar = raw_resource.get("calendar", {}) or {}
+                cover_image = event.get("cover_url") or \
+                             event.get("cover_image_url") or \
+                             calendar.get("cover_image_url") or \
+                             raw_resource.get("cover_url") or \
+                             raw_resource.get("cover_image_url")
+                
+                if cover_image:
+                    opportunity.company_logo = cover_image
+            
                 latitude, longitude = LumaCalendarMapper._extract_coordinates_from_dict(
-                    raw_resource.get("event", {}) or {},
+                    event,
                     raw_resource
                 )
                 if latitude and longitude:
