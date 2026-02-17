@@ -82,7 +82,7 @@ export async function generateMetadata({
     : "";
 
   // Format deadline
-  const deadline = new Date(opportunity.deadline);
+  const deadline = new Date(opportunity.deadline || "");
   const deadlineText = deadline.toLocaleDateString("en-US", {
     month: "long",
     day: "numeric",
@@ -153,7 +153,7 @@ export async function generateMetadata({
     data1: rewardText || "Not Specified",
     label2: "Deadline",
     data2: deadlineText,
-    publishedTime: opportunity.created_at,
+    publishedTime: opportunity.created_at || "",
     section: opportunity.opportunity_type,
   });
 }
@@ -183,7 +183,7 @@ export default async function OpportunityPage({
   }
 
   // Format deadline
-  const deadline = new Date(opportunity.deadline);
+  const deadline = new Date(opportunity.deadline || "");
   const deadlineText = deadline.toLocaleDateString("en-US", {
     month: "long",
     day: "numeric",
@@ -257,8 +257,8 @@ export default async function OpportunityPage({
       "@context": "https://schema.org",
       "@type": "JobPosting",
       title: opportunity.title,
-      datePosted: jobPosted,
-      validThrough: opportunity.deadline,
+      datePosted: jobPosted || "",
+      validThrough: opportunity.deadline || "",
       employmentType: employmentTypeMap[opportunity.opportunity_type] || "FULL_TIME",
       hiringOrganization: organization,
       baseSalary: opportunity.reward_amount ? {
@@ -323,8 +323,8 @@ export default async function OpportunityPage({
       "@type": "Event",
       name: opportunity.title,
       description: opportunity.description,
-      startDate: eventStartDate,
-      endDate: eventEndDate,
+      startDate: eventStartDate || "",
+      endDate: eventEndDate || "",
       eventStatus: "https://schema.org/EventScheduled",
       eventAttendanceMode: isRemoteEvent
         ? "https://schema.org/OnlineEventAttendanceMode"
@@ -346,7 +346,7 @@ export default async function OpportunityPage({
           price: opportunity.reward_amount.toString(),
           priceCurrency: opportunity.currency || "USD",
           availability: "https://schema.org/InStock",
-          validFrom: opportunity.created_at,
+          validFrom: opportunity.created_at || "",
           description: opportunity.opportunity_type === "hackathon" ? "Registration Fee" : "Event Fee"
         }
         : {
@@ -355,7 +355,7 @@ export default async function OpportunityPage({
           price: "0",
           priceCurrency: "USD",
           availability: "https://schema.org/InStock",
-          validFrom: opportunity.created_at,
+          validFrom: opportunity.created_at || "",
           description: "Free Event"
         },
       // Add image for better rich results

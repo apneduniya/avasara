@@ -25,14 +25,21 @@ export interface OpportunityDeliveryChannel {
 }
 
 export interface BackendUserProfile {
-  id: number;
-  created_at: string;
-  updated_at: string;
+  id?: number | null;
+  created_at?: string | null;
+  updated_at?: string | null;
   user_id: string;
   full_name: string;
   email: string;
   city?: string | null;
   country?: string | null;
+  latitude?: string | null;
+  longitude?: string | null;
+  current_city?: string | null;
+  current_country?: string | null;
+  current_latitude?: string | null;
+  current_longitude?: string | null;
+  last_location_update_at?: string | null;
   professional_status: "student" | "employed" | "freelancer" | "intern" | "indie hacker" | "other";
   years_of_experience?: number | null;
   key_skills: string[];
@@ -42,15 +49,15 @@ export interface BackendUserProfile {
   twitter_url?: string | null;
   portfolio_link?: string | null;
   additional_information?: DevelopersProfile | DesignersProfile | VideoEditorsProfile | null;
-  opportunity_delivery_channel: OpportunityDeliveryChannel;
+  opportunity_delivery_channel?: OpportunityDeliveryChannel | null;
   invited_by_user_id?: string | null;
-  preferred_currency: string;
-  status: "active" | "inactive";
+  preferred_currency?: string;
+  status?: "active" | "inactive";
   onboarding_completed?: boolean;
   onboarding_completed_at?: string | null;
   notifications_paused?: boolean;
   notification_frequency?: "realtime" | "daily" | "weekly";
-  onboarding_status: boolean;
+  onboarding_status?: boolean;
 }
 
 // Merged user profile (better-auth session + backend profile)

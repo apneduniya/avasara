@@ -1,5 +1,4 @@
 from shared.models.core.pageable import PageResponseSchema
-from app.schema.opportunity import ForYouOpportunityResponse
 import typing as t
 from typing import cast, Literal, List
 
@@ -25,10 +24,9 @@ from app.service.users.profile import UsersProfileService
 from app.service.core.queue_publisher import QueuePublisher
 from app.service.user_interaction import UserInteractionService
 from app.type_defs.base import BackendAPIResponse
-from shared.schemas.opportunity import OpportunitySchema
 from shared.schemas.dislike_request import DislikeRequestSchema
 from shared.utils.opportunity_link import get_custom_opportunity_link
-from app.schema.opportunity import ForYouOpportunityResponse, PublicOpportunityResponse, SingleOpportunityResponse
+from app.schema.opportunity import PublicOpportunityResponse, SingleOpportunityResponse
 from app.service.monitoring.pulse import APIMonitor
 
 
@@ -124,7 +122,7 @@ class OpportunityController:
             logger.error(f"Error in get_opportunities: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail="Internal server error")
 
-    @opportunity_router.get("/for-you", response_model=BackendAPIResponse[PageResponseSchema[ForYouOpportunityResponse]])
+    @opportunity_router.get("/for-you", response_model=BackendAPIResponse[PageResponseSchema[PublicOpportunityResponse]])
     @cached(ttl=config.REDIS_FOR_YOU_TTL, key_prefix="opportunities:for-you", skip_if_empty=True)
     @authenticated_rate_limit(requests=60, period=60)  # Personalized feed - can be accessed frequently
     async def get_opportunities_for_you(
@@ -189,7 +187,7 @@ class OpportunityController:
                 has_filters = bool(deadline or expired or type)
                 track_opportunities_fetched("/opportunities/for-you", has_filters)
 
-            data_schema: list[ForYouOpportunityResponse] = []
+            data_schema: list[PublicOpportunityResponse] = []
             for opp in data.data:
                 # Calculate the custom view link
                 view_link = get_custom_opportunity_link(
@@ -203,12 +201,12 @@ class OpportunityController:
                 opp_data["view_link"] = view_link
                 
                 # Now validate the complete dictionary
-                data_schema.append(ForYouOpportunityResponse.model_validate(opp_data))
+                data_schema.append(PublicOpportunityResponse.model_validate(opp_data))
             
-            return BackendAPIResponse[PageResponseSchema[ForYouOpportunityResponse]](
+            return BackendAPIResponse[PageResponseSchema[PublicOpportunityResponse]](
                 success=True,
                 message="Personalized opportunities fetched successfully",
-                data=PageResponseSchema[ForYouOpportunityResponse](
+                data=PageResponseSchema[PublicOpportunityResponse](
                     data=data_schema,
                     total_count=data.total_count,
                     page_size=data.page_size,
@@ -303,7 +301,7 @@ class OpportunityController:
             logger.error(f"Error in search_opportunities: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail="Internal server error")
 
-    @opportunity_router.get("/bookmarked", response_model=BackendAPIResponse[PageResponseSchema[ForYouOpportunityResponse]])
+    @opportunity_router.get("/bookmarked", response_model=BackendAPIResponse[PageResponseSchema[PublicOpportunityResponse]])
     @authenticated_rate_limit(requests=60, period=60)
     async def get_bookmarked_opportunities(
         self,
@@ -328,7 +326,7 @@ class OpportunityController:
                 session=db
             )
             
-            data_schema: list[ForYouOpportunityResponse] = []
+            data_schema: list[PublicOpportunityResponse] = []
             for opp in data.data:
                 # Calculate the custom view link
                 view_link = get_custom_opportunity_link(
@@ -342,12 +340,12 @@ class OpportunityController:
                 opp_data["view_link"] = view_link
                 
                 # Now validate the complete dictionary
-                data_schema.append(ForYouOpportunityResponse.model_validate(opp_data))
+                data_schema.append(PublicOpportunityResponse.model_validate(opp_data))
             
             return BackendAPIResponse(
                 success=True,
                 message="Bookmarked opportunities fetched successfully",
-                data=PageResponseSchema[ForYouOpportunityResponse](
+                data=PageResponseSchema[PublicOpportunityResponse](
                     data=data_schema,
                     total_count=data.total_count,
                     page_size=data.page_size,

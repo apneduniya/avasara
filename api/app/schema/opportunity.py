@@ -48,10 +48,6 @@ class PublicOpportunityResponse(BaseModel):
     slug: str | None = None
 
 
-class ForYouOpportunityResponse(PublicOpportunityResponse):
-    ...
-
-
 class SingleOpportunityResponse(BaseModel):
     id: int
     title: str

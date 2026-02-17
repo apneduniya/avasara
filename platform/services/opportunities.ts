@@ -565,20 +565,9 @@ export class OpportunitiesService {
         });
       }
 
-      // Map over the actual opportunities array and add platform logos
-      const opportunitiesWithLogos = opportunitiesData.data.map(
-        (opportunity) => ({
-          ...opportunity,
-          platform_logo:
-            platformLogoData[
-            opportunity.platform_name as keyof typeof platformLogoData
-            ],
-        }),
-      );
-
       // Return the complete paginated response with updated opportunities
       const paginatedResponse: PageResponse<IOpportunity> = {
-        data: opportunitiesWithLogos,
+        data: opportunitiesData.data,
         total_pages: opportunitiesData.total_pages,
         total_count: opportunitiesData.total_count,
         page_size: opportunitiesData.page_size,
@@ -639,22 +628,9 @@ export class OpportunitiesService {
         });
       }
 
-      // Map over the actual opportunities array and add platform logos
-      const mappingStart = performance.now();
-      const opportunitiesWithLogos = opportunitiesData.data.map(
-        (opportunity) => ({
-          ...opportunity,
-          platform_logo:
-            platformLogoData[
-            opportunity.platform_name as keyof typeof platformLogoData
-            ],
-        }),
-      );
-      const mappingTime = performance.now() - mappingStart;
-
       // Return the complete paginated response with updated opportunities
       const paginatedResponse: PageResponse<IOpportunity> = {
-        data: opportunitiesWithLogos,
+        data: opportunitiesData.data,
         total_pages: opportunitiesData.total_pages,
         total_count: opportunitiesData.total_count,
         page_size: opportunitiesData.page_size,
@@ -664,7 +640,7 @@ export class OpportunitiesService {
       if (process.env.NODE_ENV === "development") {
         console.log(
           `[Frontend Timing] /opportunities | Network: ${requestTime.toFixed(0)}ms | ` +
-          `Mapping: ${mappingTime.toFixed(0)}ms | Total: ${totalTime.toFixed(0)}ms`
+          `Total: ${totalTime.toFixed(0)}ms`
         );
       }
 
@@ -732,20 +708,9 @@ export class OpportunitiesService {
         });
       }
 
-      // Map over the actual opportunities array and add platform logos
-      const opportunitiesWithLogos = opportunitiesData.data.map(
-        (opportunity) => ({
-          ...opportunity,
-          platform_logo:
-            platformLogoData[
-            opportunity.platform_name as keyof typeof platformLogoData
-            ],
-        }),
-      );
-
       // Return the complete paginated response with updated opportunities
       const paginatedResponse: PageResponse<IOpportunity> = {
-        data: opportunitiesWithLogos,
+        data: opportunitiesData.data,
         total_pages: opportunitiesData.total_pages,
         total_count: opportunitiesData.total_count,
         page_size: opportunitiesData.page_size,
@@ -808,20 +773,9 @@ export class OpportunitiesService {
         });
       }
 
-      // Map over the actual opportunities array and add platform logos
-      const opportunitiesWithLogos = opportunitiesData.data.map(
-        (opportunity) => ({
-          ...opportunity,
-          platform_logo:
-            platformLogoData[
-            opportunity.platform_name as keyof typeof platformLogoData
-            ],
-        }),
-      );
-
       // Return the complete paginated response with updated opportunities
       const paginatedResponse: PageResponse<IOpportunity> = {
-        data: opportunitiesWithLogos,
+        data: opportunitiesData.data,
         total_pages: opportunitiesData.total_pages,
         total_count: opportunitiesData.total_count,
         page_size: opportunitiesData.page_size,
