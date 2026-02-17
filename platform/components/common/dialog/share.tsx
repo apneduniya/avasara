@@ -126,7 +126,7 @@ export function ShareDialog({ url, opportunity, trigger }: ShareDialogProps) {
                     </WhatsappShareButton>
                 </div>
                 <div onClick={() => handleShareClick("twitter")}>
-                    <TwitterShareButton url={referralUrl} title={opportunity.title}>
+                    <TwitterShareButton url={referralUrl} title={`${opportunity.title} @useavasara`}>
                         <TwitterIcon size={52} className="rounded-lg" />
                     </TwitterShareButton>
                 </div>
@@ -184,7 +184,7 @@ export function ShareDialog({ url, opportunity, trigger }: ShareDialogProps) {
                 onKeyDown={(e) => {
                     if ((e.key === 'Enter' || e.key === ' ') && !isSharing) {
                         e.preventDefault();
-                        handleShareClick("share_via");
+                        handleShareViaClick();
                     }
                 }}
             >
