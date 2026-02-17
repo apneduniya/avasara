@@ -1,9 +1,9 @@
 import { ISingleOpportunity, JobDetails, InternshipDetails, FreelanceDetails, HackathonDetails, ScholarshipDetails, FellowshipDetails, GrantDetails, EventDetails, OtherDetailsData } from "@/types/opportunities";
-import truncateString from "@/utils/truncate-string";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import Link from "next/link";
+import { CompanyLogo } from "@/components/common/logo/company-logo";
 import posthog from "posthog-js";
+import { useState } from "react";
 import { trackGA4Event } from "@/lib/analytics";
+import { OpportunitiesService } from "@/services/opportunities";
 import { ArrowUpIcon, CalendarIcon, MapPin, Share2Icon } from "lucide-react";
 import formatDeadline from "@/utils/format-deadline";
 import formatOrdinalDate from "@/utils/format-ordinal-date";
@@ -20,8 +20,13 @@ interface OpportunitySectionProps {
 export default function OpportunitySection({ opportunity, url }: OpportunitySectionProps) {
   if (!opportunity) return null;
 
-  const handleViewClick = () => {
-    // Track in PostHog (product analytics)
+  const [viewPending, setViewPending] = useState(false);
+  const opportunitiesService = new OpportunitiesService();
+
+  const handleViewClick = async () => {
+    const slugOrId = opportunity.slug ?? opportunity.id;
+    if (!slugOrId) return;
+
     posthog.capture("opportunity_viewed", {
       opportunity_id: opportunity.id,
       opportunity_title: opportunity.title,
@@ -29,14 +34,21 @@ export default function OpportunitySection({ opportunity, url }: OpportunitySect
       opportunity_type: opportunity.opportunity_type,
       reward_amount: opportunity.formatted_reward_amount,
     });
-
-    // Track GA4 opportunity_click event (business conversion)
     trackGA4Event("opportunity_click", {
       opportunity_id: opportunity.id.toString(),
       opportunity_type: opportunity.opportunity_type,
-      link_url: opportunity.know_more_link,
       link_text: "View",
     });
+
+    setViewPending(true);
+    try {
+      const response = await opportunitiesService.getClickRedirectUrl(slugOrId.toString());
+      if (response.success && response.data?.redirect_url) {
+        window.open(response.data.redirect_url, "_blank", "noopener,noreferrer");
+      }
+    } finally {
+      setViewPending(false);
+    }
   };
 
 
@@ -47,15 +59,11 @@ export default function OpportunitySection({ opportunity, url }: OpportunitySect
         <div className="flex gap-7 items-center justify-between">
           <div className="flex gap-7">
             <div>
-              <Avatar className="w-14 h-14 md:w-16 md:h-16 rounded select-none">
-                <AvatarImage
-                  src={opportunity.company_logo || undefined}
-                  alt={opportunity.company_name || ""}
-                />
-                <AvatarFallback className="rounded">
-                  {truncateString(opportunity.company_name, 2)}
-                </AvatarFallback>
-              </Avatar>
+              <CompanyLogo
+                src={opportunity.company_logo}
+                alt={opportunity.company_name || ""}
+                companyName={opportunity.company_name || ""}
+              />
             </div>
             <div className="flex flex-col gap-2.5">
               <h1 className="text-lg md:text-xl font-medium">{opportunity.title}</h1>
@@ -87,17 +95,15 @@ export default function OpportunitySection({ opportunity, url }: OpportunitySect
             />
 
             <div className="flex flex-col lg:flex-row gap-3 lg:gap-7 items-center">
-              <Link
-                href={opportunity.know_more_link}
-                target="_blank"
+              <button
+                type="button"
                 onClick={handleViewClick}
-                className="w-full"
+                disabled={viewPending}
+                className="w-full justify-center bg-blue-primary text-white px-6 py-2.5 rounded flex items-center gap-3 cursor-pointer hover:bg-blue-primary/90 transition-colors border border-blue-primary disabled:opacity-70 disabled:cursor-not-allowed"
               >
-                <button className="w-full justify-center bg-blue-primary text-white px-6 py-2.5 rounded flex items-center gap-3 cursor-pointer hover:bg-blue-primary/90 transition-colors border border-blue-primary">
-                  <span className="text-xs md:text-sm">View</span>
-                  <ArrowUpIcon className="w-3.5 h-3.5 md:w-4 md:h-4 rotate-45" />
-                </button>
-              </Link>
+                <span className="text-xs md:text-sm">View</span>
+                <ArrowUpIcon className="w-3.5 h-3.5 md:w-4 md:h-4 rotate-45" />
+              </button>
               <ShareDialog
                 url={url}
                 opportunity={opportunity}

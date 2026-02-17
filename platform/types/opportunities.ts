@@ -145,7 +145,6 @@ export interface ISingleOpportunity {
   time_commitment?: string | null;
 
   platform_name: string;
-  know_more_link: string;
   view_link?: string | null;
 
   exclusive?: boolean;

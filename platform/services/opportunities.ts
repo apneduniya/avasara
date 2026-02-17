@@ -927,4 +927,36 @@ export class OpportunitiesService {
       });
     }
   }
+
+  async getClickRedirectUrl(
+    slugOrId: string,
+  ): Promise<ApiResponse<{ redirect_url: string }>> {
+    try {
+      const response = await callBackendApi<{ redirect_url: string }>({
+        endpoint: `/opportunities/${slugOrId}/click`,
+        method: "GET",
+      });
+
+      if (!response.success) {
+        return buildApiResponse({
+          success: false,
+          error: response.error || "Failed to get redirect URL",
+        });
+      }
+
+      return buildApiResponse({
+        success: true,
+        data: response.data,
+      });
+    } catch (error) {
+      return buildApiResponse({
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Network error. Please try again.",
+        message: "Failed to get redirect URL",
+      });
+    }
+  }
 }

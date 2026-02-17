@@ -106,7 +106,13 @@ export default function OpportunityClient({
 
     // Redirect to actual opportunity link if redirect=true
     if (searchParams.get('redirect') === 'true') {
-      window.location.href = opportunity.know_more_link;
+      opportunityService.getClickRedirectUrl(slug).then((response) => {
+        if (response.success && response.data?.redirect_url) {
+          window.location.href = response.data.redirect_url;
+        }
+      }).catch((error) => {
+        console.error("Failed to get redirect URL:", error);
+      });
     }
   }, [opportunity, user, telegramUsername, searchParams]);
 

@@ -642,7 +642,7 @@ class OpportunityController:
             )
     
     @opportunity_router.get("/{slug_or_id}", response_model=BackendAPIResponse[SingleOpportunityResponse], status_code=200)
-    @public_rate_limit(requests=100, period=60)
+    @public_rate_limit(requests=30, period=60)
     @cached(key_prefix="opportunity:detail")
     async def get_opportunity(
         self,
@@ -655,8 +655,8 @@ class OpportunityController:
         """
         Get opportunity details by slug (or ID for backward compatibility).
         
-        Public endpoint - returns opportunity data for SEO and client-side redirect.
-        Returns the actual know_more_link for all users (authentication not required).
+        Public endpoint - returns opportunity data for SEO and display.
+        Source URL (know_more_link) is not exposed - use /click endpoint for redirects.
         
         Supports /opportunities/{slug} URLs. Falls back to ID lookup if slug not found.
         """
@@ -672,7 +672,8 @@ class OpportunityController:
                 logger.warning(f"Opportunity not found for slug_or_id: {slug_or_id}")
                 raise HTTPException(status_code=404, detail="Opportunity not found")
 
-            opportunity_schema = SingleOpportunityResponse.model_validate(opportunity.model_dump())
+            opp_data = opportunity.model_dump(exclude={"know_more_link"})
+            opportunity_schema = SingleOpportunityResponse.model_validate(opp_data)
             
             return BackendAPIResponse(
                 success=True,
@@ -688,8 +689,14 @@ class OpportunityController:
                 detail=f"Error fetching opportunity: {e}"
             )
     
-    @opportunity_router.get("/{slug_or_id}/click", status_code=307)
-    @public_rate_limit(requests=60, period=60)
+    def _safe_redirect_url(self, url: str | None) -> bool:
+        """Allow only http/https to avoid open redirects."""
+        if not url or not url.strip():
+            return False
+        return url.strip().lower().startswith(("http://", "https://"))
+
+    @opportunity_router.get("/{slug_or_id}/click", status_code=307 | 200)
+    @public_rate_limit(requests=10, period=60)
     async def track_opportunity_click(
         self,
         background_tasks: BackgroundTasks,
@@ -700,8 +707,10 @@ class OpportunityController:
         db: AsyncSession = Depends(get_db)
     ):
         """
-        Track opportunity link click and redirect to frontend opportunity page or auth.
-        We have authenticated_user_id as optional dependency because this endpoint will be used for public page too for redirecting the opportunity to the source page.
+        Track opportunity link click and redirect to source (know_more_link).
+        - If Accept: application/json header is present, returns JSON with redirect_url.
+        - Otherwise, returns 307 redirect to the source URL.
+        All traffic goes through backend so we can enforce rate limits and future restrictions.
         """
         try:
             opportunity = await self.opportunity_service.get(slug_or_id, session=db)
@@ -720,14 +729,24 @@ class OpportunityController:
                     )
                 except Exception as e:
                     logger.warning(f"Error tracking click in database: {e}, continuing")
-            
-            # Redirect to frontend opportunity page with slug
-            frontend_opportunity_url = get_custom_opportunity_link(
-                opportunity_id=cast(int, opportunity.id), 
-                title=cast(str, opportunity.title), 
-                slug=cast(str, opportunity.slug) or ""
-            )
-            return RedirectResponse(url=frontend_opportunity_url, status_code=307)
+
+            know_more = getattr(opportunity, "know_more_link", None) or ""
+            if self._safe_redirect_url(know_more):
+                redirect_url = know_more.strip()
+            else:
+                redirect_url = get_custom_opportunity_link(
+                    opportunity_id=cast(int, opportunity.id),
+                    title=cast(str, opportunity.title),
+                    slug=cast(str, opportunity.slug) or "",
+                )
+
+            if "application/json" in (request.headers.get("accept") or ""):
+                return BackendAPIResponse(
+                    success=True,
+                    data={"redirect_url": redirect_url},
+                    message="Redirect URL retrieved successfully"
+                )
+            return RedirectResponse(url=redirect_url, status_code=307)
             
         except HTTPException:
             raise
