@@ -106,18 +106,19 @@ export default function OpportunityClient({
       match_score: parsedMatchScore?.toString(),
     });
 
-    // Redirect to actual opportunity link if redirect=true
+
     if (searchParams.get('redirect') === 'true') {
-      opportunityService.getClickRedirectUrl(slug).then((response) => {
-        if (response.success && response.data?.redirect_url) {
-          window.open(response.data.redirect_url, "_blank", "noopener,noreferrer");
-        }
-        if (!response.success && response.data?.redirect_url) {
-          router.push(`${response.data.redirect_url}?redirect_to=${encodeURIComponent(url)}`);
-        }
-      }).catch((error) => {
+      opportunityService.getClickRedirectUrl(slug)
+        .then((response) => {
+          if (response.success && response.data?.redirect_url) {
+            router.push(response.data.redirect_url);
+          } else if (!response.success && response.data?.redirect_url) {
+            router.push(`${response.data.redirect_url}?redirect_to=${encodeURIComponent(url)}`);
+          }
+        })
+        .catch((error) => {
           console.error("Failed to get redirect URL:", error);
-      });
+        });
     }
   }, [opportunity, user, telegramUsername, searchParams]);
 
