@@ -3,13 +3,13 @@ from typing import cast, Literal, List
 
 from fastapi import APIRouter, HTTPException, Query, Depends, BackgroundTasks, Request
 from fastapi_restful.cbv import cbv
-from starlette.responses import Response, RedirectResponse
+from starlette.responses import Response
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from infra.postgres import get_db
 from app.core.logging import logger
 from app.core.auth import get_current_user_id, get_optional_user_id
-from app.core.rate_limit import authenticated_rate_limit, public_rate_limit
+from app.core.rate_limit import authenticated_rate_limit, public_rate_limit, dynamic_rate_limit
 from app.core.cache import cached, invalidate_cache
 from app.core.metrics import (
     track_opportunities_fetched,
@@ -222,7 +222,7 @@ class OpportunityController:
 
     @opportunity_router.get("/search", response_model=BackendAPIResponse[PageResponseSchema[PublicOpportunityResponse]])
     @public_rate_limit(requests=50, period=60)
-    @cached(ttl=300, key_prefix="opportunities:search", skip_if_empty=True)
+    @cached(ttl=60*5, key_prefix="opportunities:search", skip_if_empty=True) # 5 minutes
     async def search_opportunities(
         self,
         request: Request,
@@ -688,15 +688,10 @@ class OpportunityController:
                 status_code=500,
                 detail=f"Error fetching opportunity: {e}"
             )
-    
-    def _safe_redirect_url(self, url: str | None) -> bool:
-        """Allow only http/https to avoid open redirects."""
-        if not url or not url.strip():
-            return False
-        return url.strip().lower().startswith(("http://", "https://"))
 
-    @opportunity_router.get("/{slug_or_id}/click", status_code=307 | 200)
-    @public_rate_limit(requests=10, period=60)
+    @opportunity_router.get("/{slug_or_id}/click", response_model=BackendAPIResponse, status_code=200)
+    @dynamic_rate_limit(anon_requests=5, anon_period="day", auth_requests=10, auth_period="minute")
+    @cached(ttl=60*60*24, key_prefix="opportunity:click") # 1 day
     async def track_opportunity_click(
         self,
         background_tasks: BackgroundTasks,
@@ -707,10 +702,7 @@ class OpportunityController:
         db: AsyncSession = Depends(get_db)
     ):
         """
-        Track opportunity link click and redirect to source (know_more_link).
-        - If Accept: application/json header is present, returns JSON with redirect_url.
-        - Otherwise, returns 307 redirect to the source URL.
-        All traffic goes through backend so we can enforce rate limits and future restrictions.
+        Track opportunity link click and return JSON response.
         """
         try:
             opportunity = await self.opportunity_service.get(slug_or_id, session=db)
@@ -730,9 +722,9 @@ class OpportunityController:
                 except Exception as e:
                     logger.warning(f"Error tracking click in database: {e}, continuing")
 
-            know_more = getattr(opportunity, "know_more_link", None) or ""
-            if self._safe_redirect_url(know_more):
-                redirect_url = know_more.strip()
+            know_more = (getattr(opportunity, "know_more_link", None) or "").strip()
+            if know_more.lower().startswith(("http://", "https://")):
+                redirect_url = know_more
             else:
                 redirect_url = get_custom_opportunity_link(
                     opportunity_id=cast(int, opportunity.id),
@@ -740,42 +732,47 @@ class OpportunityController:
                     slug=cast(str, opportunity.slug) or "",
                 )
 
-            if "application/json" in (request.headers.get("accept") or ""):
-                return BackendAPIResponse(
-                    success=True,
-                    data={"redirect_url": redirect_url},
-                    message="Redirect URL retrieved successfully"
-                )
-            return RedirectResponse(url=redirect_url, status_code=307)
-            
+            return BackendAPIResponse(
+                success=True,
+                data={"redirect_url": redirect_url},
+                message="Redirect URL retrieved successfully"
+            )
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"Error tracking opportunity click: {e}", exc_info=True)
-            # If error occurs, redirect to auth if not authenticated
-            if not authenticated_user_id:
-                auth_url = f"{config.FRONTEND_URL}/auth"
-                return RedirectResponse(url=auth_url, status_code=307)
-            raise HTTPException(status_code=500, detail="Internal server error")
+            return BackendAPIResponse(
+                success=False,
+                message="Internal server error",
+                data={"redirect_url": f"{config.FRONTEND_URL}/auth" if not authenticated_user_id else None}
+            )
     
     @opportunity_router.post("/{slug_or_id}/view", response_model=BackendAPIResponse, status_code=200)
-    @authenticated_rate_limit(requests=100, period=60)
+    @dynamic_rate_limit(anon_requests=100, anon_period=60, auth_requests=100, auth_period=60)
     async def track_opportunity_view(
         self,
         background_tasks: BackgroundTasks,
         request: Request,
         response: Response,
         slug_or_id: str,
-        authenticated_user_id: str = Depends(get_current_user_id),
+        authenticated_user_id: str | None = Depends(get_optional_user_id),
         db: AsyncSession = Depends(get_db)
     ):
         """
         Track that a user viewed an opportunity (for ranking boost).
 
-        This endpoint stores the view in the database so the ranker can boost
-        opportunities the user has viewed before.
+        This endpoint works for both authenticated and anonymous users:
+        - Authenticated users: Records user interaction AND increments opportunity view count
+        - Anonymous users: Only increments opportunity view count
+        
+        The view count is always incremented to track overall popularity.
         """
-        logger.info(f"User {authenticated_user_id} viewed opportunity {slug_or_id}")
+        user_label = authenticated_user_id or "anonymous"
+        logger.info(f"User {user_label} viewed opportunity {slug_or_id}")
+        
+        # Set user_id in request state for rate limiting consistency
+        if authenticated_user_id:
+            request.state.user_id = authenticated_user_id
         
         try:
             # Resolve slug_or_id to opportunity ID
@@ -784,23 +781,42 @@ class OpportunityController:
                 logger.warning(f"Opportunity not found for view tracking, slug_or_id: {slug_or_id}")
                 raise HTTPException(status_code=404, detail="Opportunity not found")
             
-            # Use service layer for domain logic
-            new_interaction = await self.interaction_service.track_opportunity_view(
-                user_id=authenticated_user_id,
-                opportunity_id=str(opportunity.id),
-                background_tasks=background_tasks,
-                session=db
-            )
+            opportunity_id = str(opportunity.id)
             
-            # Track metrics
-            if config.METRICS_ENABLED:
-                track_opportunity_interaction(str(opportunity.id), authenticated_user_id, "view")
-            
-            return BackendAPIResponse(
-                success=True,
-                message="View tracked successfully",
-                data={"interaction": new_interaction}
-            )
+            # For authenticated users: record interaction AND increment view count (via background task)
+            if authenticated_user_id:
+                # Use service layer for domain logic - this handles both interaction recording
+                # and view count increment via background tasks
+                new_interaction = await self.interaction_service.track_opportunity_view(
+                    user_id=authenticated_user_id,
+                    opportunity_id=opportunity_id,
+                    background_tasks=background_tasks,
+                    session=db
+                )
+                
+                # Track metrics
+                if config.METRICS_ENABLED:
+                    track_opportunity_interaction(opportunity_id, authenticated_user_id, "view")
+                
+                return BackendAPIResponse(
+                    success=True,
+                    message="View tracked successfully",
+                    data={"interaction": new_interaction}
+                )
+            else:
+                # For anonymous users: only increment view count directly
+                await self.opportunity_service.opportunity_repository.increment_interaction_counts(
+                    opportunity_id=int(opportunity_id),
+                    field="view_count",
+                    amount=1,
+                    session=db
+                )
+                
+                return BackendAPIResponse(
+                    success=True,
+                    message="View tracked successfully",
+                    data={"interaction": None}
+                )
 
         except HTTPException:
             raise
@@ -811,7 +827,7 @@ class OpportunityController:
                 detail="Opportunity not found"
             )
         except Exception as e:
-            logger.error(f"Error tracking view for opportunity {slug_or_id} for user {authenticated_user_id}: {e}", exc_info=True)
+            logger.error(f"Error tracking view for opportunity {slug_or_id} for user {user_label}: {e}", exc_info=True)
             raise HTTPException(
                 status_code=500,
                 detail=f"Error tracking view: {e}"

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import posthog from "posthog-js";
 import { trackGA4Event } from "@/lib/analytics";
@@ -25,9 +25,11 @@ export default function OpportunityClient({
 }: OpportunityRedirectClientProps) {
   const searchParams = useSearchParams();
   const { user } = useAuth();
+  const router = useRouter();
+
   const url = `${process.env.NEXT_PUBLIC_APP_URL}opportunities/${slug}`;
 
-  
+
   useEffect(() => {
     // Extract UTM and tracking parameters from URL
     const utmSource = searchParams.get('utm_source');
@@ -108,10 +110,13 @@ export default function OpportunityClient({
     if (searchParams.get('redirect') === 'true') {
       opportunityService.getClickRedirectUrl(slug).then((response) => {
         if (response.success && response.data?.redirect_url) {
-          window.location.href = response.data.redirect_url;
+          window.open(response.data.redirect_url, "_blank", "noopener,noreferrer");
+        }
+        if (!response.success && response.data?.redirect_url) {
+          router.push(`${response.data.redirect_url}?redirect_to=${encodeURIComponent(url)}`);
         }
       }).catch((error) => {
-        console.error("Failed to get redirect URL:", error);
+          console.error("Failed to get redirect URL:", error);
       });
     }
   }, [opportunity, user, telegramUsername, searchParams]);

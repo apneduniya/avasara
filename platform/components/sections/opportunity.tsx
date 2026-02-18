@@ -1,3 +1,5 @@
+"use client";
+
 import { ISingleOpportunity, JobDetails, InternshipDetails, FreelanceDetails, HackathonDetails, ScholarshipDetails, FellowshipDetails, GrantDetails, EventDetails, OtherDetailsData } from "@/types/opportunities";
 import { CompanyLogo } from "@/components/common/logo/company-logo";
 import posthog from "posthog-js";
@@ -10,6 +12,7 @@ import formatOrdinalDate from "@/utils/format-ordinal-date";
 import { differenceInCalendarDays } from "date-fns";
 import { cn } from "@/lib/utils";
 import { ShareDialog } from "@/components/common/dialog/share";
+import { useRouter } from "next/navigation";
 
 
 interface OpportunitySectionProps {
@@ -21,6 +24,7 @@ export default function OpportunitySection({ opportunity, url }: OpportunitySect
   if (!opportunity) return null;
 
   const [viewPending, setViewPending] = useState(false);
+  const router = useRouter();
   const opportunitiesService = new OpportunitiesService();
 
   const handleViewClick = async () => {
@@ -46,6 +50,11 @@ export default function OpportunitySection({ opportunity, url }: OpportunitySect
       if (response.success && response.data?.redirect_url) {
         window.open(response.data.redirect_url, "_blank", "noopener,noreferrer");
       }
+      if (!response.success && response.data?.redirect_url) {
+        router.push(`${response.data.redirect_url}?redirect_to=${encodeURIComponent(url)}`);
+      }
+    } catch (error: any) {
+      console.error("Failed to get redirect URL:", error);
     } finally {
       setViewPending(false);
     }

@@ -949,6 +949,13 @@ export class OpportunitiesService {
         data: response.data,
       });
     } catch (error) {
+      const errorData =
+        error &&
+        typeof error === "object" &&
+        "data" in error
+          ? (error as { data?: { redirect_url: string } }).data
+          : undefined;
+
       return buildApiResponse({
         success: false,
         error:
@@ -956,6 +963,7 @@ export class OpportunitiesService {
             ? error.message
             : "Network error. Please try again.",
         message: "Failed to get redirect URL",
+        data: errorData,
       });
     }
   }

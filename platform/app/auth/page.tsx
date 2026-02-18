@@ -13,6 +13,7 @@ import { useAuth } from "@/hooks/use-auth";
 import Loading from "@/components/common/loading";
 import { InviteCodeService } from "@/services/invite-code";
 
+
 export default function AuthPage() {
   return (
     <Suspense fallback={<Loading description="Preparing your access" />}>
@@ -192,7 +193,7 @@ function AuthPageContent() {
             <div className="flex flex-col gap-4 items-center justify-center">
               <GoogleSSO
                 callbackURL={
-                  inviteCode ? `/auth?invite_code=${inviteCode}` : "/auth"
+                  inviteCode ? `/auth?invite_code=${inviteCode}?redirect_to=${encodeURIComponent(redirectTo || "/")}` : `/auth?redirect_to=${encodeURIComponent(redirectTo || "/")}`
                 }
               />
               <MicroCopy text="Secure sign-in for instant opportunity notifications" />
