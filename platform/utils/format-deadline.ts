@@ -41,9 +41,10 @@ export default function formatDeadline(deadline: string): string {
   if (days < 7) return `Due in ${days}d`;
 
   const weeks = Math.floor(days / 7);
-  if (weeks < 4) return `Due in ${weeks}w`;
-
   const months = Math.floor(days / 30);
+  
+  // Use weeks if months would be 0, otherwise use months
+  if (months === 0) return `Due in ${weeks}w`;
   if (months < 12) return `Due in ${months}mo`;
 
   const years = Math.floor(days / 365);

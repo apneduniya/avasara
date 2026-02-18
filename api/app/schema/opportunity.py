@@ -48,10 +48,6 @@ class PublicOpportunityResponse(BaseModel):
     slug: str | None = None
 
 
-class ForYouOpportunityResponse(PublicOpportunityResponse):
-    ...
-
-
 class SingleOpportunityResponse(BaseModel):
     id: int
     title: str
@@ -77,7 +73,6 @@ class SingleOpportunityResponse(BaseModel):
     time_commitment: str | None = None
 
     platform_name: str
-    know_more_link: str
     view_link: str | None = None
 
     exclusive: bool = False

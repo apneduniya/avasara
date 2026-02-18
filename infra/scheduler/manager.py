@@ -44,11 +44,15 @@ class SchedulerManager:
             except Exception as e:
                 logger.error(f"Error starting {scheduler.__class__.__name__}: {e}")
 
-    def shutdown_all(self) -> None:
-        """Shutdown all registered schedulers."""
+    def shutdown_all(self, wait: bool = True) -> None:
+        """Shutdown all registered schedulers.
+        
+        Args:
+            wait: If True, wait for running jobs to complete. If False, shutdown immediately.
+        """
         for scheduler in self.schedulers:
             try:
                 logger.info(f"Shutting down {scheduler.__class__.__name__}")
-                scheduler.shutdown()
+                scheduler.shutdown(wait=wait)
             except Exception as e:
                 logger.error(f"Error shutting down {scheduler.__class__.__name__}: {e}")

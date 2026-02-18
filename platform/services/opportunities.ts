@@ -565,20 +565,9 @@ export class OpportunitiesService {
         });
       }
 
-      // Map over the actual opportunities array and add platform logos
-      const opportunitiesWithLogos = opportunitiesData.data.map(
-        (opportunity) => ({
-          ...opportunity,
-          platform_logo:
-            platformLogoData[
-            opportunity.platform_name as keyof typeof platformLogoData
-            ],
-        }),
-      );
-
       // Return the complete paginated response with updated opportunities
       const paginatedResponse: PageResponse<IOpportunity> = {
-        data: opportunitiesWithLogos,
+        data: opportunitiesData.data,
         total_pages: opportunitiesData.total_pages,
         total_count: opportunitiesData.total_count,
         page_size: opportunitiesData.page_size,
@@ -639,22 +628,9 @@ export class OpportunitiesService {
         });
       }
 
-      // Map over the actual opportunities array and add platform logos
-      const mappingStart = performance.now();
-      const opportunitiesWithLogos = opportunitiesData.data.map(
-        (opportunity) => ({
-          ...opportunity,
-          platform_logo:
-            platformLogoData[
-            opportunity.platform_name as keyof typeof platformLogoData
-            ],
-        }),
-      );
-      const mappingTime = performance.now() - mappingStart;
-
       // Return the complete paginated response with updated opportunities
       const paginatedResponse: PageResponse<IOpportunity> = {
-        data: opportunitiesWithLogos,
+        data: opportunitiesData.data,
         total_pages: opportunitiesData.total_pages,
         total_count: opportunitiesData.total_count,
         page_size: opportunitiesData.page_size,
@@ -664,7 +640,7 @@ export class OpportunitiesService {
       if (process.env.NODE_ENV === "development") {
         console.log(
           `[Frontend Timing] /opportunities | Network: ${requestTime.toFixed(0)}ms | ` +
-          `Mapping: ${mappingTime.toFixed(0)}ms | Total: ${totalTime.toFixed(0)}ms`
+          `Total: ${totalTime.toFixed(0)}ms`
         );
       }
 
@@ -732,20 +708,9 @@ export class OpportunitiesService {
         });
       }
 
-      // Map over the actual opportunities array and add platform logos
-      const opportunitiesWithLogos = opportunitiesData.data.map(
-        (opportunity) => ({
-          ...opportunity,
-          platform_logo:
-            platformLogoData[
-            opportunity.platform_name as keyof typeof platformLogoData
-            ],
-        }),
-      );
-
       // Return the complete paginated response with updated opportunities
       const paginatedResponse: PageResponse<IOpportunity> = {
-        data: opportunitiesWithLogos,
+        data: opportunitiesData.data,
         total_pages: opportunitiesData.total_pages,
         total_count: opportunitiesData.total_count,
         page_size: opportunitiesData.page_size,
@@ -786,6 +751,7 @@ export class OpportunitiesService {
               size: params.size?.toString() || "25",
               sort: params.sort?.toString() || "created_at",
               direction: params.direction || "DESC",
+              expired: params.expired || false,
               ...(params.deadline ? { deadline: params.deadline } : {}),
               ...(params.type ? { type: params.type } : {}),
             },
@@ -808,20 +774,9 @@ export class OpportunitiesService {
         });
       }
 
-      // Map over the actual opportunities array and add platform logos
-      const opportunitiesWithLogos = opportunitiesData.data.map(
-        (opportunity) => ({
-          ...opportunity,
-          platform_logo:
-            platformLogoData[
-            opportunity.platform_name as keyof typeof platformLogoData
-            ],
-        }),
-      );
-
       // Return the complete paginated response with updated opportunities
       const paginatedResponse: PageResponse<IOpportunity> = {
-        data: opportunitiesWithLogos,
+        data: opportunitiesData.data,
         total_pages: opportunitiesData.total_pages,
         total_count: opportunitiesData.total_count,
         page_size: opportunitiesData.page_size,
@@ -970,6 +925,46 @@ export class OpportunitiesService {
             ? error.message
             : "Network error. Please try again.",
         message: "Failed to view opportunity",
+      });
+    }
+  }
+
+  async getClickRedirectUrl(
+    slugOrId: string,
+  ): Promise<ApiResponse<{ redirect_url: string }>> {
+    try {
+      const response = await callBackendApi<{ redirect_url: string }>({
+        endpoint: `/opportunities/${slugOrId}/click`,
+        method: "GET",
+      });
+
+      if (!response.success) {
+        return buildApiResponse({
+          success: false,
+          error: response.error || "Failed to get redirect URL",
+        });
+      }
+
+      return buildApiResponse({
+        success: true,
+        data: response.data,
+      });
+    } catch (error) {
+      const errorData =
+        error &&
+        typeof error === "object" &&
+        "data" in error
+          ? (error as { data?: { redirect_url: string } }).data
+          : undefined;
+
+      return buildApiResponse({
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Network error. Please try again.",
+        message: "Failed to get redirect URL",
+        data: errorData,
       });
     }
   }

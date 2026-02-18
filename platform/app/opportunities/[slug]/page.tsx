@@ -82,7 +82,7 @@ export async function generateMetadata({
     : "";
 
   // Format deadline
-  const deadline = new Date(opportunity.deadline);
+  const deadline = new Date(opportunity.deadline || "");
   const deadlineText = deadline.toLocaleDateString("en-US", {
     month: "long",
     day: "numeric",
@@ -93,17 +93,40 @@ export async function generateMetadata({
   // Google shows ~60 chars, but we want the key info first
   const titleMaxLength = 60;
   const brandSuffix = ` | ${basicInfo.name}`;
-  const titlePrefix = opportunity.title.length + brandSuffix.length > titleMaxLength
-    ? opportunity.title.substring(0, titleMaxLength - brandSuffix.length - 3) + "..."
-    : opportunity.title;
+  
+  // Action-oriented title for higher CTR
+  const actionTitle = `${opportunity.is_verified ? "✅ " : ""}Apply for ${opportunity.title}${rewardText ? ` - ${rewardText}` : ""}`;
+  
+  const titlePrefix = actionTitle.length + brandSuffix.length > titleMaxLength
+    ? actionTitle.substring(0, titleMaxLength - brandSuffix.length - 3) + "..."
+    : actionTitle;
   const title = `${titlePrefix}${brandSuffix}`;
 
   // Create rich description with key details
+  const details = opportunity.details;
+  let detailSnippet = "";
+  
+  if (details) {
+    if ("responsibilities" in details && details.responsibilities?.length > 0) {
+      detailSnippet = `Responsibilities: ${details.responsibilities.slice(0, 2).join(", ")}. `;
+    } else if ("requirements" in details && details.requirements?.length > 0) {
+      detailSnippet = `Requirements: ${details.requirements.slice(0, 2).join(", ")}. `;
+    } else if ("themes" in details && details.themes?.length > 0) {
+      detailSnippet = `Themes: ${details.themes.slice(0, 3).join(", ")}. `;
+    }
+  }
+
+  const urgencySnippet = opportunity.deadline 
+    ? `Apply before ${deadlineText}! `
+    : "";
+
   const descriptionParts = [
+    opportunity.is_featured ? "Featured Opportunity: " : "",
+    urgencySnippet,
+    detailSnippet,
     opportunity.description,
     opportunity.company_name && `by ${opportunity.company_name}`,
     rewardText && `Reward: ${rewardText}`,
-    `Deadline: ${deadlineText}`,
     opportunity.location && `Location: ${opportunity.location}`,
   ].filter(Boolean);
 
@@ -150,10 +173,10 @@ export async function generateMetadata({
     keywords,
     type: "article",
     label1: "Reward",
-    data1: rewardText || "Not Specified",
+    data1: opportunity.formatted_reward_amount || "Not Specified",
     label2: "Deadline",
     data2: deadlineText,
-    publishedTime: opportunity.created_at,
+    publishedTime: opportunity.created_at || "",
     section: opportunity.opportunity_type,
   });
 }
@@ -183,7 +206,7 @@ export default async function OpportunityPage({
   }
 
   // Format deadline
-  const deadline = new Date(opportunity.deadline);
+  const deadline = new Date(opportunity.deadline || "");
   const deadlineText = deadline.toLocaleDateString("en-US", {
     month: "long",
     day: "numeric",
@@ -257,8 +280,8 @@ export default async function OpportunityPage({
       "@context": "https://schema.org",
       "@type": "JobPosting",
       title: opportunity.title,
-      datePosted: jobPosted,
-      validThrough: opportunity.deadline,
+      datePosted: jobPosted || "",
+      validThrough: opportunity.deadline || "",
       employmentType: employmentTypeMap[opportunity.opportunity_type] || "FULL_TIME",
       hiringOrganization: organization,
       baseSalary: opportunity.reward_amount ? {
@@ -270,6 +293,9 @@ export default async function OpportunityPage({
           unitText: "YEAR" // Assumption, can be refined if data supports it
         }
       } : undefined,
+      experienceRequirements: (opportunity.details as any)?.experience_level,
+      responsibilities: (opportunity.details as any)?.responsibilities?.join(", "),
+      skills: (opportunity.details as any)?.requirements?.join(", ") || opportunity.key_skills?.join(", "),
     };
 
     // Location Handling for Jobs
@@ -322,9 +348,11 @@ export default async function OpportunityPage({
       "@context": "https://schema.org",
       "@type": "Event",
       name: opportunity.title,
-      description: opportunity.description,
-      startDate: eventStartDate,
-      endDate: eventEndDate,
+      description: (opportunity.details as any)?.agenda_highlights?.length > 0 
+        ? `${opportunity.description} Highlights: ${(opportunity.details as any).agenda_highlights.join(", ")}`
+        : opportunity.description,
+      startDate: eventStartDate || "",
+      endDate: eventEndDate || "",
       eventStatus: "https://schema.org/EventScheduled",
       eventAttendanceMode: isRemoteEvent
         ? "https://schema.org/OnlineEventAttendanceMode"
@@ -335,7 +363,9 @@ export default async function OpportunityPage({
       performer: opportunity.opportunity_type === "hackathon"
         ? {
           "@type": "Organization",
-          name: "Event Participants"
+          name: (opportunity.details as any)?.themes?.length > 0 
+            ? `Themes: ${(opportunity.details as any).themes.join(", ")}`
+            : "Event Participants"
         }
         : organization, // For other events, organizer might also be performer
       // Offers should represent registration/ticket pricing, not necessarily the reward
@@ -346,7 +376,7 @@ export default async function OpportunityPage({
           price: opportunity.reward_amount.toString(),
           priceCurrency: opportunity.currency || "USD",
           availability: "https://schema.org/InStock",
-          validFrom: opportunity.created_at,
+          validFrom: opportunity.created_at || "",
           description: opportunity.opportunity_type === "hackathon" ? "Registration Fee" : "Event Fee"
         }
         : {
@@ -355,7 +385,7 @@ export default async function OpportunityPage({
           price: "0",
           priceCurrency: "USD",
           availability: "https://schema.org/InStock",
-          validFrom: opportunity.created_at,
+          validFrom: opportunity.created_at || "",
           description: "Free Event"
         },
       // Add image for better rich results

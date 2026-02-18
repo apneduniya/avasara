@@ -27,6 +27,13 @@ def create_resource_hub_background_job(platform_name: str, resource_hub: Resourc
         # APScheduler runs this in a thread pool executor.
         # Use asyncio.run() to create a fresh event loop for this thread and run the async task.
         asyncio.run(_run_resource_hub(platform_name, resource_hub))
+    except KeyboardInterrupt:
+        # Handle Ctrl+C gracefully - don't log as error
+        logger.info(f"⏹️  Scheduled job interrupted | Platform: {platform_name}")
+        raise  # Re-raise to allow scheduler to handle it
+    except asyncio.CancelledError:
+        # Handle task cancellation gracefully
+        logger.info(f"⏹️  Scheduled job cancelled | Platform: {platform_name}")
     except Exception as e:
         logger.error(
             f"❌ Scheduled job failed | Platform: {platform_name} | "
@@ -48,6 +55,14 @@ async def _run_resource_hub(platform_name: str, resource_hub: ResourceHub) -> No
             platform_name=platform_name,
             triggered_by="scheduler"
         )
+    except KeyboardInterrupt:
+        # Handle Ctrl+C gracefully
+        logger.info(f"⏹️  Pipeline interrupted | Platform: {platform_name}")
+        raise
+    except asyncio.CancelledError:
+        # Handle task cancellation
+        logger.info(f"⏹️  Pipeline cancelled | Platform: {platform_name}")
+        raise
     except Exception as e:
         logger.error(
             f"❌ Resource hub job failed | Platform: {platform_name} | "

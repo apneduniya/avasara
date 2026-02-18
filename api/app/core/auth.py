@@ -159,7 +159,8 @@ async def get_current_user_id(
         # Verify the session token and get user ID using the shared DB session
         user_id = await auth_service.get_user_id_from_token(session_token, db)
         
-        # ... rest of the code ...
+        # Store user_id in request state for rate limiting
+        request.state.user_id = user_id
         
         # Optional: Verify that X-User-ID header matches (if provided)
         # This provides an extra layer of validation

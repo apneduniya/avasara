@@ -14,7 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CheckIcon, CopyIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, ShareIcon } from "lucide-react";
 import useMediaQuery from "@/hooks/use-media-query";
 import {
     TwitterShareButton,
@@ -46,6 +46,7 @@ export function ShareDialog({ url, opportunity, trigger }: ShareDialogProps) {
     const { userId } = useAuth();
     const [open, setOpen] = React.useState(false);
     const [copied, setCopied] = React.useState(false);
+    const [isSharing, setIsSharing] = React.useState(false);
     const isDesktop = useMediaQuery("(min-width: 768px)");
 
     // Append referral ID to the URL if user is logged in
@@ -77,6 +78,45 @@ export function ShareDialog({ url, opportunity, trigger }: ShareDialogProps) {
         });
     };
 
+    const handleShareViaClick = async () => {
+        setIsSharing(true);
+        posthog.capture("opportunity_shared", {
+            platform: "share_via",
+            opportunity_id: opportunity.id,
+            url: referralUrl,
+            referred_by: userId
+        });
+
+        if (!navigator.share) {
+            // Fallback: Copy to clipboard if Web Share API not supported
+            await navigator.clipboard.writeText(referralUrl);
+            toast.success("Link copied to clipboard (Web Share not supported)");
+            setIsSharing(false);
+            return;
+        }
+
+        try {
+            const result = await navigator.share({
+                title: opportunity.title,
+                text: `Check out this opportunity: ${opportunity.title}`,
+                url: referralUrl,
+            });
+            // Share successful - navigator.share() returns undefined on success
+        } catch (error: any) {
+            // Handle different error types
+            if (error.name === 'AbortError') {
+                // User cancelled the share - this is normal, don't show error
+                return;
+            }
+            console.error('Error sharing:', error);
+            toast.error("Failed to share. Link copied to clipboard instead.");
+            // Fallback to clipboard
+            await navigator.clipboard.writeText(referralUrl);
+        } finally {
+            setIsSharing(false);
+        }
+    }
+
     const shareContent = (
         <div className="grid gap-6 py-4">
             <div className="flex flex-wrap gap-4 justify-center">
@@ -86,7 +126,7 @@ export function ShareDialog({ url, opportunity, trigger }: ShareDialogProps) {
                     </WhatsappShareButton>
                 </div>
                 <div onClick={() => handleShareClick("twitter")}>
-                    <TwitterShareButton url={referralUrl} title={opportunity.title}>
+                    <TwitterShareButton url={referralUrl} title={`${opportunity.title} @useavasara`}>
                         <TwitterIcon size={52} className="rounded-lg" />
                     </TwitterShareButton>
                 </div>
@@ -100,16 +140,7 @@ export function ShareDialog({ url, opportunity, trigger }: ShareDialogProps) {
                         <TelegramIcon size={52} className="rounded-lg" />
                     </TelegramShareButton>
                 </div>
-                <div onClick={() => handleShareClick("reddit")}>
-                    <RedditShareButton url={referralUrl} title={opportunity.title}>
-                        <RedditIcon size={52} className="rounded-lg" />
-                    </RedditShareButton>
-                </div>
-                <div onClick={() => handleShareClick("email")}>
-                    <EmailShareButton url={referralUrl} subject={opportunity.title} body="Check out this opportunity:">
-                        <EmailIcon size={52} className="rounded-lg" />
-                    </EmailShareButton>
-                </div>
+                <ShareViaButton />
             </div>
 
             <div className="grid gap-2">
@@ -126,7 +157,7 @@ export function ShareDialog({ url, opportunity, trigger }: ShareDialogProps) {
                     <Button
                         size="sm"
                         variant="outline"
-                        className="h-9 px-3 shrink-0"
+                        className="h-9 px-3 shrink-0 cursor-pointer"
                         onClick={handleCopy}
                     >
                         {copied ? (
@@ -139,6 +170,30 @@ export function ShareDialog({ url, opportunity, trigger }: ShareDialogProps) {
             </div>
         </div>
     );
+
+
+    function ShareViaButton() {
+        return (
+            <div
+                onClick={() => handleShareViaClick()}
+                className={`cursor-pointer ${isSharing ? 'opacity-50' : ''}`}
+                role="button"
+                tabIndex={0}
+                aria-label="Share via device options"
+                aria-disabled={isSharing}
+                onKeyDown={(e) => {
+                    if ((e.key === 'Enter' || e.key === ' ') && !isSharing) {
+                        e.preventDefault();
+                        handleShareViaClick();
+                    }
+                }}
+            >
+                <div className={`flex items-center justify-center p-4 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors ${isSharing ? 'animate-pulse' : ''}`}>
+                    <ShareIcon size={18} className="text-slate-600" />
+                </div>
+            </div>
+        );
+    }
 
     return (
         <ResponsiveDialog open={open} onOpenChange={setOpen}>
@@ -164,4 +219,5 @@ export function ShareDialog({ url, opportunity, trigger }: ShareDialogProps) {
         </ResponsiveDialog>
     );
 }
+
 

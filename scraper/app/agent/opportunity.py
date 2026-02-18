@@ -21,7 +21,7 @@ from shared.schemas.opportunity import (
     OtherDetails
 )
 
-from app.helpers.verify.verify_opportunity_data import verify_and_format_opportunity_fields
+from app.helpers.verify.verify_opportunity_data import OpportunityVerifier
 from shared.constants.skills import AVAILABLE_KEY_SKILLS
 from app.core.logging import logger
 from infra.config import config
@@ -122,10 +122,10 @@ class OpportunityProcessor:
                         "know_more_link": original_content.get("know_more_link") or original_content.get("link") or original_content.get("url") or base_opp.get("know_more_link"),
                         "platform_id": original_content.get("platform_id") or original_content.get("id") or base_opp.get("platform_id"),
                         "company_logo": original_content.get("company_logo") or original_content.get("logo") or base_opp.get("company_logo"),
-                        "key_skills": base_opp.get("key_skills") or ["other"]
+                        "key_skills": base_opp.get("key_skills") or ["other"],
                     })
 
-                    verified_opp = verify_and_format_opportunity_fields(base_opp)
+                    verified_opp = OpportunityVerifier.verify_and_format(base_opp)
                     if verified_opp:
                         final_opportunities.append(verified_opp)
 

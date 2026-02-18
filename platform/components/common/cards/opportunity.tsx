@@ -36,6 +36,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ShareDialog } from "@/components/common/dialog/share";
+import { CompanyLogo } from "@/components/common/logo/company-logo";
 
 
 export function OpportunityCardSkeleton() {
@@ -163,7 +164,7 @@ export default function OpportunityCard({
     trackGA4Event("opportunity_click", {
       opportunity_id: opportunity.id.toString(),
       opportunity_type: opportunity.opportunity_type,
-      link_url: `${opportunity.view_link}?redirect=true`,
+      link_url: `${opportunity.view_link}`,
       link_text: "View",
     });
   };
@@ -173,15 +174,11 @@ export default function OpportunityCard({
       <div className="w-full p-4 xl:pr-10 pb-6 pl-0 flex gap-4 md:gap-6 border-b border-slate-200">
         {/** Left Side */}
         <div>
-          <Avatar className="w-14 h-14 md:w-16 md:h-16 rounded select-none">
-            <AvatarImage
-              src={opportunity.company_logo || undefined}
-              alt={opportunity.company_name}
-            />
-            <AvatarFallback className="rounded">
-              {truncateString(opportunity.company_name, 2)}
-            </AvatarFallback>
-          </Avatar>
+          <CompanyLogo
+            src={opportunity.company_logo}
+            alt={opportunity.company_name || ""}
+            companyName={opportunity.company_name || ""}
+          />
         </div>
         {/** Middle Side */}
         <div className="flex flex-col justify-between gap-3 md:gap-7">
@@ -207,8 +204,8 @@ export default function OpportunityCard({
               className={cn(isMobile && "w-full flex flex-row justify-between")}
             >
               <Link
-                href={`${opportunity.view_link}?redirect=true`}
-                target="_blank"
+                href={`${opportunity.view_link}`}
+                // target="_blank"
                 onClick={handleViewClick}
               >
                 <button className="bg-blue-primary text-white px-7 py-2.5 rounded-2xl flex items-center gap-1 cursor-pointer hover:bg-blue-primary/90 transition-colors">
@@ -226,9 +223,9 @@ export default function OpportunityCard({
             {/** Other Details */}
             <OtherDetails
               formattedRewardAmount={isMobile ? formattedReward : undefined}
-              companyName={opportunity.company_name}
+              companyName={opportunity.company_name || ""}
               opportunityType={opportunity.opportunity_type}
-              deadline={opportunity.deadline}
+              deadline={opportunity.deadline || ""}
               location={opportunity.location || "No location specified"}
             />
           </div>
@@ -615,7 +612,7 @@ export function MiniOpportunityCard({
     trackGA4Event("opportunity_click", {
       opportunity_id: opportunity.id.toString(),
       opportunity_type: opportunity.opportunity_type,
-      link_url: `${opportunity.view_link}?redirect=true`,
+      link_url: `${opportunity.view_link}`,
       link_text: "View",
     });
   };
@@ -625,8 +622,8 @@ export function MiniOpportunityCard({
   return (
     <>
       <Link
-        href={`${opportunity.view_link}?redirect=true`}
-        target="_blank"
+        href={`${opportunity.view_link}`}
+        // target="_blank"
         onClick={handleMiniCardClick}
       >
         <button
@@ -638,7 +635,7 @@ export function MiniOpportunityCard({
           <Avatar className="w-14 h-14 rounded select-none">
             <AvatarImage
               src={opportunity.company_logo || undefined}
-              alt={opportunity.company_name}
+              alt={opportunity.company_name || ""}
             />
             <AvatarFallback className="rounded">
               {truncateString(opportunity.company_name, 2)}
@@ -662,7 +659,7 @@ export function MiniOpportunityCard({
                     isBookmarkedVariant ? "text-black font-light" : "text-[#741307]"
                   )}
                 >
-                  {formatDeadline(opportunity.deadline)}
+                  {formatDeadline(opportunity.deadline || "")}
                 </span>
               </div>
               <div className="h-0.5 w-0.5 bg-black rounded-full"></div>

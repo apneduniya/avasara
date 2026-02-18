@@ -12,6 +12,7 @@ from starlette.responses import Response
 from app.core.logging import logger, request_id_context
 from infra.config import config
 from app.core.metrics import track_request_metrics
+from app.core.rate_limit import current_request
 
 
 class RequestIDMiddleware(BaseHTTPMiddleware):
@@ -33,6 +34,9 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
         # Set request ID in context variable for logging
         token = request_id_context.set(request_id)
         
+        # Set current request in context variable for rate limiting
+        request_token = current_request.set(request)
+        
         # Track request start time for metrics
         start_time = time.time()
         
@@ -53,6 +57,7 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
             
             return response
         finally:
-            # Reset context variable
+            # Reset context variables
             request_id_context.reset(token)
+            current_request.reset(request_token)
 
