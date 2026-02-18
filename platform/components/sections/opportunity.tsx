@@ -13,6 +13,7 @@ import { differenceInCalendarDays } from "date-fns";
 import { cn } from "@/lib/utils";
 import { ShareDialog } from "@/components/common/dialog/share";
 import { useRouter } from "next/navigation";
+import { openNewTab } from "@/utils/open-new-tab";
 
 
 interface OpportunitySectionProps {
@@ -45,19 +46,20 @@ export default function OpportunitySection({ opportunity, url }: OpportunitySect
     });
 
     setViewPending(true);
-    try {
+    
+    openNewTab(async () => {
       const response = await opportunitiesService.getClickRedirectUrl(slugOrId.toString());
       if (response.success && response.data?.redirect_url) {
-        window.open(response.data.redirect_url, "_blank", "noopener,noreferrer");
+        return response.data.redirect_url;
       }
       if (!response.success && response.data?.redirect_url) {
         router.push(`${response.data.redirect_url}?redirect_to=${encodeURIComponent(url)}`);
+        throw new Error("Redirect failed");
       }
-    } catch (error: any) {
-      console.error("Failed to get redirect URL:", error);
-    } finally {
-      setViewPending(false);
-    }
+      throw new Error("No redirect URL available");
+    });
+    
+    setViewPending(false);
   };
 
 
