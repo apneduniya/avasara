@@ -267,14 +267,15 @@ function OtherDetails({
 }) {
 
   const isDeadlineLessThan7Days = differenceInCalendarDays(new Date(deadline), new Date()) < 7;
+  const isExpired = differenceInCalendarDays(new Date(deadline), new Date()) < 0;
   return (
     <>
       <div className="flex flex-row items-center justify-between flex-wrap gap-4 lg:gap-0">
         <span className="font-light text-sm capitalize">{opportunityType}</span>
         {timeCommitment && <span className="font-light text-sm text-slate-500">• {timeCommitment}</span>}
         <div className="flex gap-1 items-center">
-          <CalendarIcon className={cn("w-3.5 h-3.5", isDeadlineLessThan7Days ? "text-[#741307]" : "text-black")} />
-          <span className={cn("font-light text-sm text-black", isDeadlineLessThan7Days && "text-[#741307]")}>
+          <CalendarIcon className={cn("w-3.5 h-3.5", isExpired ? "text-slate-500" : isDeadlineLessThan7Days ? "text-[#741307]" : "text-black")} />
+          <span className={cn("font-light text-sm text-black", isExpired ? "text-slate-500" : isDeadlineLessThan7Days && "text-[#741307]")}>
             {formatDeadline(deadline)}
           </span>
         </div>

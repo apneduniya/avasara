@@ -751,6 +751,7 @@ export class OpportunitiesService {
               size: params.size?.toString() || "25",
               sort: params.sort?.toString() || "created_at",
               direction: params.direction || "DESC",
+              expired: params.expired || false,
               ...(params.deadline ? { deadline: params.deadline } : {}),
               ...(params.type ? { type: params.type } : {}),
             },
