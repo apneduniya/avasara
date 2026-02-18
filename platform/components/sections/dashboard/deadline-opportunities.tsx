@@ -33,7 +33,9 @@ export default function DeadlineOpportunities() {
 
   // Sort opportunities by deadline in ascending order (closest deadline first)
   const sortedOpportunities = [...opportunities].sort((a, b) => {
-    return new Date(a.deadline).getTime() - new Date(b.deadline).getTime();
+    const timeA = a.deadline ? new Date(a.deadline).getTime() : 0;
+    const timeB = b.deadline ? new Date(b.deadline).getTime() : 0;
+    return timeA - timeB;
   });
 
   // Take only top 3
