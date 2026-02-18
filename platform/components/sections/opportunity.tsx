@@ -5,14 +5,12 @@ import { CompanyLogo } from "@/components/common/logo/company-logo";
 import posthog from "posthog-js";
 import { useState } from "react";
 import { trackGA4Event } from "@/lib/analytics";
-import { OpportunitiesService } from "@/services/opportunities";
 import { ArrowUpIcon, CalendarIcon, MapPin, Share2Icon } from "lucide-react";
 import formatDeadline from "@/utils/format-deadline";
 import formatOrdinalDate from "@/utils/format-ordinal-date";
 import { differenceInCalendarDays } from "date-fns";
 import { cn } from "@/lib/utils";
 import { ShareDialog } from "@/components/common/dialog/share";
-import { useRouter } from "next/navigation";
 import { openNewTab } from "@/utils/open-new-tab";
 
 
@@ -25,8 +23,6 @@ export default function OpportunitySection({ opportunity, url }: OpportunitySect
   if (!opportunity) return null;
 
   const [viewPending, setViewPending] = useState(false);
-  const router = useRouter();
-  const opportunitiesService = new OpportunitiesService();
 
   const handleViewClick = async () => {
     const slugOrId = opportunity.slug ?? opportunity.id;
@@ -46,19 +42,8 @@ export default function OpportunitySection({ opportunity, url }: OpportunitySect
     });
 
     setViewPending(true);
-    
-    openNewTab(async () => {
-      const response = await opportunitiesService.getClickRedirectUrl(slugOrId.toString());
-      if (response.success && response.data?.redirect_url) {
-        return response.data.redirect_url;
-      }
-      if (!response.success && response.data?.redirect_url) {
-        router.push(`${response.data.redirect_url}?redirect_to=${encodeURIComponent(url)}`);
-        throw new Error("Redirect failed");
-      }
-      throw new Error("No redirect URL available");
-    });
-    
+    const redirectUrl = `/api/opportunity-redirect?slug=${encodeURIComponent(slugOrId.toString())}&redirect_to=${encodeURIComponent(url)}`;
+    openNewTab(redirectUrl);
     setViewPending(false);
   };
 
