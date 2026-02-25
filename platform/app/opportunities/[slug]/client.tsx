@@ -10,18 +10,21 @@ import { OpportunitiesService } from "@/services/opportunities";
 import OpportunitySection from "@/components/sections/opportunity";
 import { ISingleOpportunity } from "@/types/opportunities";
 import Navbar from "@/components/layout/navbar";
+import DashboardNav from "@/components/layout/dashboard-nav";
 import Footer from "@/components/layout/footer";
 
 interface OpportunityRedirectClientProps {
   slug: string;
   opportunity: ISingleOpportunity; // Using any for now to avoid re-defining the whole interface
   telegramUsername?: string | null;
+  isAuthenticated?: boolean;
 }
 
 export default function OpportunityClient({
   slug,
   opportunity,
   telegramUsername,
+  isAuthenticated,
 }: OpportunityRedirectClientProps) {
   const searchParams = useSearchParams();
   const { user } = useAuth();
@@ -132,7 +135,7 @@ export default function OpportunityClient({
 
   return (
     <>
-      <Navbar bottomBorder />
+      {isAuthenticated || user ? <DashboardNav bottomBorder /> : <Navbar bottomBorder />}
       <main className="flex flex-col gap-32 w-full h-full">
         <OpportunitySection opportunity={opportunity} url={url} />
       </main>

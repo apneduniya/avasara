@@ -10,7 +10,7 @@ import { auth } from "@/lib/auth";
 import { headers as getNextHeaders } from "next/headers";
 
 
-async function getOpportunity(slug: string): Promise<{ opportunity: ISingleOpportunity | null; error: string | null }> {
+async function getOpportunity(slug: string): Promise<{ opportunity: ISingleOpportunity | null; error: string | null; isAuthenticated: boolean }> {
   try {
     const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
     if (!apiUrl) {
@@ -46,14 +46,14 @@ async function getOpportunity(slug: string): Promise<{ opportunity: ISingleOppor
       } catch {
         // If response is not JSON, use default message
       }
-      return { opportunity: null, error: errorMessage };
+      return { opportunity: null, error: errorMessage, isAuthenticated: !!session };
     }
 
     const data = await response.json();
-    return { opportunity: data.data || null, error: null };
+    return { opportunity: data.data || null, error: null, isAuthenticated: !!session };
   } catch (error) {
     console.error("Error fetching opportunity:", error);
-    return { opportunity: null, error: error instanceof Error ? error.message : "Failed to fetch opportunity" };
+    return { opportunity: null, error: error instanceof Error ? error.message : "Failed to fetch opportunity", isAuthenticated: false };
   }
 }
 
@@ -190,7 +190,7 @@ export default async function OpportunityPage({
 }) {
   const { slug } = await params;
   const resolvedSearchParams = await searchParams;
-  const { opportunity, error } = await getOpportunity(slug);
+  const { opportunity, error, isAuthenticated } = await getOpportunity(slug);
 
   if (!opportunity) {
     return (
@@ -453,6 +453,7 @@ export default async function OpportunityPage({
           slug={slug}
           opportunity={opportunity}
           telegramUsername={resolvedSearchParams.telegram_username}
+          isAuthenticated={isAuthenticated}
         />
       </Suspense>
     </>

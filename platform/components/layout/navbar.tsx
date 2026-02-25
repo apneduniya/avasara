@@ -4,20 +4,18 @@ import LogoWithText from "@/components/common/logo/logo-with-text";
 import links from "@/data/links.json";
 import Link from "next/link";
 import PrimaryButton from "@/components/common/buttons/primary";
-import useMediaQuery from "@/hooks/use-media-query";
 import { useState, useEffect } from "react";
 import styles from "@/styles/navbar.module.css";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
-import { Skeleton } from "@/components/ui/skeleton";
 import { authClient } from "@/lib/auth-client";
+import ProfileNavDropdownMenu from "../common/profile/nav-dropdown-menu";
 
 interface NavbarProps {
   bottomBorder?: boolean;
 }
 
 export default function Navbar({ bottomBorder = false }: NavbarProps) {
-  const isMobile = useMediaQuery("(max-width: 768px)");
   const [isActive, setIsActive] = useState(false);
   const [hasScrolled, setHasScrolled] = useState(false);
   const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
@@ -47,11 +45,7 @@ export default function Navbar({ bottomBorder = false }: NavbarProps) {
 
     if (isAuthenticated) {
       return (
-        <Link href="/dashboard">
-          <PrimaryButton className="px-16">
-            <span className="text-sm font-medium">Dashboard</span>
-          </PrimaryButton>
-        </Link>
+        <ProfileNavDropdownMenu />
       );
     }
     return (
@@ -103,24 +97,20 @@ export default function Navbar({ bottomBorder = false }: NavbarProps) {
     </div>
   );
 
-  if (isMobile) {
-    return (
-      <>
-        <nav className={cn("sticky top-0 left-0 right-0 bg-white w-full flex justify-between items-center z-50 px-4 md:px-8 lg:px-16 py-4", (hasScrolled || bottomBorder) && "border-b border-slate-200")}>
-          <Link href="/">
-            <LogoWithText className="w-52" />
-          </Link>
-          {menu}
-          {isActive && menuItems}
-        </nav>
-      </>
-    );
-  }
-
   return (
     <>
+      {/* Mobile Navigation */}
+      <nav className={cn("md:hidden sticky top-0 left-0 right-0 bg-white w-full flex justify-between items-center z-50 px-4 md:px-8 lg:px-16 py-4", (hasScrolled || bottomBorder) && "border-b border-slate-200")}>
+        <Link href="/">
+          <LogoWithText className="w-52" />
+        </Link>
+        {menu}
+        {isActive && menuItems}
+      </nav>
+
+      {/* Desktop Navigation */}
       <nav className={cn(
-        "sticky top-0 left-0 right-0 bg-white w-full flex justify-between items-center z-50 px-4 md:px-8 lg:px-16 py-4 transition-all duration-300",
+        "hidden md:flex sticky top-0 left-0 right-0 bg-white w-full justify-between items-center z-50 px-4 md:px-8 lg:px-16 py-4 transition-all duration-300",
         (hasScrolled || bottomBorder) && "border-b border-slate-200"
       )}>
         <Link href="/">
