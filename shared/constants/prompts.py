@@ -1,5 +1,8 @@
 BASE_EXTRACTION_SYSTEM_PROMPT = """You are a production-grade opportunity classification bot. Your goal is to extract core metadata with 100% accuracy.
 
+## KEY_SKILLS:
+Infer from content (topic, theme, requirements)—not from opportunity_type. Ask: who would benefit? Select all relevant from {available_key_skills}; include multiple when the opportunity serves diverse roles. Do not default to a single skill based on type.
+
 ## CLASSIFICATION HEURISTICS:
 - **job**: Long-term professional roles, career opportunities, or work-for-hire programs (Associate, Lead, Developer, etc.).
 - **internship**: Learning-focused or entry-level roles designed for students or early-career growth.
@@ -19,7 +22,7 @@ BASE_EXTRACTION_SYSTEM_PROMPT = """You are a production-grade opportunity classi
 
 ## BASE FIELDS TO EXTRACT:
 - **company_name**: Legal entity name.
-- **key_skills**: Map to: {available_key_skills}. (MANDATORY: Must be a non-empty list. If unsure, infer from context or use the most relevant category).
+- **key_skills**: Select from {available_key_skills}. MANDATORY non-empty list. Infer from intent/topic/theme, not opportunity_type.
 - **technical_skills**: Specific tools/languages (e.g., "Python", "React").
 - **opportunity_type**: [job, internship, freelance, hackathon, scholarship, fellowship, grant, events, other].
 - **deadline**: ISO 8601 (YYYY-MM-DDTHH:MM:SS) or null.

@@ -138,9 +138,11 @@ class SuperteamBountyListingResourceHub(ResourceHub):
         Ensures each opportunity has a unique, SEO-friendly slug.
         Strictly uses generate_slug for slug formatting, but manages all fallback logic here.
         """
+        used_slugs: set[str] = set()
         for opportunity in opportunities:
-            slug = await self._generate_slug(opportunity)
+            slug = await self._generate_slug(opportunity, used_slugs)
             opportunity.slug = slug
+            used_slugs.add(slug)
         return opportunities
 
     @property
@@ -228,17 +230,19 @@ class SuperteamBountyListingResourceHub(ResourceHub):
             )
             return []
 
-    async def _generate_slug(self, opportunity: OpportunitySchema) -> str:
+    async def _generate_slug(self, opportunity: OpportunitySchema, used_slugs: set[str] | None = None) -> str:
         """
         Generate a unique slug for an opportunity.
 
         Args:
             opportunity: The opportunity to generate a slug for
+            used_slugs: Set of slugs already used in this batch
 
         Returns:
             A unique slug for the opportunity
         """
-        used_slugs = set()
+        if used_slugs is None:
+            used_slugs = set()
         max_length = 60
 
         # Try title as base input for generate_slug
