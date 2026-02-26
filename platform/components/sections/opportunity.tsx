@@ -12,6 +12,8 @@ import { differenceInCalendarDays } from "date-fns";
 import { cn } from "@/lib/utils";
 import { ShareDialog } from "@/components/common/dialog/share";
 import { openNewTab } from "@/utils/open-new-tab";
+import formatLocation from "@/utils/format-location";
+
 
 
 interface OpportunitySectionProps {
@@ -269,7 +271,7 @@ function OtherDetails({
         <div className="flex gap-1 items-center">
           <MapPin className="w-3.5 h-3.5 text-black" />
           <span className="font-light text-sm text-black capitalize">
-            {location}
+            {formatLocation(location)}
           </span>
         </div>
       </div>

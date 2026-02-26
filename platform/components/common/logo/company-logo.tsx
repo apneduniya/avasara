@@ -51,14 +51,17 @@ export function CompanyLogo({
       <DialogTrigger asChild className="cursor-pointer">
         {avatar}
       </DialogTrigger>
-      <DialogContent className="max-w-md sm:max-w-lg flex flex-col items-center justify-center p-4">
+      <DialogContent
+        className="w-fit max-w-[95vw] p-0 gap-0 overflow-hidden border-none bg-transparent shadow-none"
+        showCloseButton={false}
+      >
         <DialogTitle className="sr-only">
           {companyName ? `${companyName} logo` : "Company logo"}
         </DialogTitle>
         <img
           src={src}
           alt={alt || companyName || ""}
-          className="max-h-[70vh] w-auto object-contain rounded-md"
+          className="max-h-[90vh] w-auto object-contain rounded-md"
         />
       </DialogContent>
     </Dialog>
