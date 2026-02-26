@@ -1,6 +1,6 @@
 import typing as t
 from app.platforms.peerlist.models import PeerlistJob
-from app.utils.html_sanitizer import HTMLSanitizerAdvanced
+from app.utils import HTMLSanitizerAdvanced, get_favicon_url
 from shared.constants.timestamp import utc_now
 
 class PeerlistMapper:
@@ -51,10 +51,15 @@ class PeerlistMapper:
             if profile_handle and job_id:
                 know_more_link = f"https://peerlist.io/company/{profile_handle}/careers/{job_id}/apply"
 
+        company_logo = company.get("logo")
+        if company_logo and "logo.clearbit.com" in company_logo:
+            domain = company.get("domain") or company_logo.split("/")[-1]
+            company_logo = get_favicon_url(domain)
+
         mapped_data = {
             "title": item.get("jobTitle"),
             "company_name": company.get("name"),
-            "company_logo": company.get("logo"),
+            "company_logo": company_logo,
             "know_more_link": know_more_link,
             "location": location_str,
             "opportunity_type": opportunity_type,
