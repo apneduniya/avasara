@@ -237,6 +237,10 @@ class KarmaGrantsResourceHub(ResourceHub):
             slug = await self._generate_slug(opportunity, used_slugs)
             opportunity.slug = slug
             used_slugs.add(slug)
+            
+        # Populate latitude and longitude for non-remote locations
+        opportunities = await self._populate_lat_long(opportunities)
+        
         return opportunities
 
     def _is_valid_program(self, program: t.Dict) -> bool:

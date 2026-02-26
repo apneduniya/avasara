@@ -1,4 +1,5 @@
 import typing as t
+import asyncio
 from abc import ABC, abstractmethod
 
 from app.core.logging import logger
@@ -6,6 +7,7 @@ from infra.config import config
 from app.service.monitoring import ScraperMonitor
 from shared.schemas.opportunity import OpportunitySchema
 from app.agent.opportunity import OpportunityProcessor
+from infra.geoapify import geoapify_client
 
 
 class BaseResourceHub(ABC):
@@ -114,3 +116,29 @@ class ResourceHub(BaseResourceHub):
                 f"Details: {str(e)[:300]}"
             )
             raise
+
+    async def _populate_lat_long(self, opportunities: t.List[OpportunitySchema]) -> t.List[OpportunitySchema]:
+        """Fetch and populate latitude and longitude using Geoapify client for non-remote locations."""
+        
+        # Limit to 5 concurrent requests to respect Geoapify free tier limits
+        semaphore = asyncio.Semaphore(5)
+        
+        async def fetch_coords(opp: OpportunitySchema):
+            if not opp.location or opp.location.lower().strip() == "remote":
+                return opp
+                
+            async with semaphore:
+                try:
+                    coords = await geoapify_client.geocode(opp.location)
+                    if coords:
+                        opp.latitude = str(coords[0])
+                        opp.longitude = str(coords[1])
+                    await asyncio.sleep(0.2)  # Small delay to keep within rate limits
+                except Exception as e:
+                    logger.warning(f"Failed to fetch coordinates for location '{opp.location}': {str(e)[:200]}")
+            return opp
+
+        tasks = [fetch_coords(opp) for opp in opportunities]
+        await asyncio.gather(*tasks)
+            
+        return opportunities
