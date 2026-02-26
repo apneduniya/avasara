@@ -15,7 +15,7 @@ import Footer from "@/components/layout/footer";
 
 interface OpportunityRedirectClientProps {
   slug: string;
-  opportunity: ISingleOpportunity; // Using any for now to avoid re-defining the whole interface
+  opportunity: ISingleOpportunity;
   telegramUsername?: string | null;
   isAuthenticated?: boolean;
 }

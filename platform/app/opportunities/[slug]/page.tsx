@@ -89,20 +89,37 @@ export async function generateMetadata({
     year: "numeric",
   });
 
-  // Create SEO-optimized title (optimize for 50-60 chars, brand at end)
-  // Google shows ~60 chars, but we want the key info first
+  // CTR-optimized titles: type-specific, no emoji, front-load value
   const titleMaxLength = 60;
   const brandSuffix = ` | ${basicInfo.name}`;
-  
-  // Action-oriented title for higher CTR
-  const actionTitle = `${opportunity.is_verified ? "✅ " : ""}Apply for ${opportunity.title}${rewardText ? ` - ${rewardText}` : ""}`;
-  
+  const company = opportunity.company_name || "";
+  const isRemote = !opportunity.location || opportunity.location.toLowerCase().includes("remote");
+
+  let actionTitle: string;
+  const type = opportunity.opportunity_type;
+  if (["job", "internship", "freelance"].includes(type)) {
+    actionTitle = company
+      ? `${opportunity.title} at ${company}`
+      : opportunity.title;
+    if (rewardText) actionTitle += ` — ${rewardText}`;
+    else if (isRemote) actionTitle += " — Remote";
+  } else if (["grant", "scholarship", "fellowship"].includes(type)) {
+    actionTitle = rewardText ? `${opportunity.title} — Up to ${rewardText}` : opportunity.title;
+  } else if (["hackathon", "events"].includes(type)) {
+    actionTitle = opportunity.deadline
+      ? `${opportunity.title} — Deadline ${deadlineText}`
+      : opportunity.title;
+    if (rewardText) actionTitle += ` • ${rewardText}`;
+  } else {
+    actionTitle = rewardText ? `${opportunity.title} — ${rewardText}` : opportunity.title;
+  }
+
   const titlePrefix = actionTitle.length + brandSuffix.length > titleMaxLength
     ? actionTitle.substring(0, titleMaxLength - brandSuffix.length - 3) + "..."
     : actionTitle;
   const title = `${titlePrefix}${brandSuffix}`;
 
-  // Create rich description with key details
+  // Create rich description with key details + CTA
   const details = opportunity.details;
   let detailSnippet = "";
   
@@ -121,7 +138,7 @@ export async function generateMetadata({
     : "";
 
   const descriptionParts = [
-    opportunity.is_featured ? "Featured Opportunity: " : "",
+    opportunity.is_featured ? "Featured: " : "",
     urgencySnippet,
     detailSnippet,
     opportunity.description,
@@ -130,7 +147,11 @@ export async function generateMetadata({
     opportunity.location && `Location: ${opportunity.location}`,
   ].filter(Boolean);
 
-  const description = descriptionParts.join(" • ");
+  let description = descriptionParts.join(" • ");
+  // Add CTA for CTR
+  if (!description.toLowerCase().includes("apply") && !description.toLowerCase().includes("view")) {
+    description += " — Apply now on Avasara.";
+  }
   const finalDescription = description.length > 160
     ? description.substring(0, 157).split(" ").slice(0, -1).join(" ") + "..."
     : description;
@@ -281,6 +302,7 @@ export default async function OpportunityPage({
       "@type": "JobPosting",
       title: opportunity.title,
       datePosted: jobPosted || "",
+      ...(opportunity.updated_at && { dateModified: opportunity.updated_at }),
       validThrough: opportunity.deadline || "",
       employmentType: employmentTypeMap[opportunity.opportunity_type] || "FULL_TIME",
       hiringOrganization: organization,
