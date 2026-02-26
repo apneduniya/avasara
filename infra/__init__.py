@@ -24,6 +24,7 @@ from infra.config import config, Config
 from infra.scheduler import SchedulerManager
 from infra.scheduler.base import BaseScheduler
 from infra.monitoring import DiscordWebhookClient
+from infra.geoapify import GeoapifyClient, geoapify_client
 
 __all__ = [
     # PostgreSQL
@@ -50,4 +51,7 @@ __all__ = [
     "BaseScheduler",
     # Monitoring
     "DiscordWebhookClient",
+    # Geoapify
+    "GeoapifyClient",
+    "geoapify_client",
 ]

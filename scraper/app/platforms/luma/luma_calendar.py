@@ -12,7 +12,9 @@ from app.platforms.luma.routes import LumaAPIRoutes
 from shared.schemas.opportunity import OpportunitySchema
 from shared.utils.slug import generate_slug
 
-from app.platforms.luma.models import CalendarEntry
+from app.platforms.luma.models import CalendarEntry, LumaEventDetailsResponse
+from app.service.monitoring import ScraperMonitor
+import asyncio
 
 
 class LumaCalendarResourceHub(ResourceHub):
@@ -188,10 +190,12 @@ class LumaCalendarResourceHub(ResourceHub):
                 if platform_id:
                     resource_by_platform_id[platform_id] = resource
         
+        used_slugs: set[str] = set()
         for opportunity in opportunities:
             # Generate slug
-            slug = await self._generate_slug(opportunity)
+            slug = await self._generate_slug(opportunity, used_slugs)
             opportunity.slug = slug
+            used_slugs.add(slug)
             
             # Extract latitude and longitude from raw resource data
             if opportunity.platform_id and opportunity.platform_id in resource_by_platform_id:
@@ -207,6 +211,26 @@ class LumaCalendarResourceHub(ResourceHub):
                 logger.debug(f"No raw resource found for platform_id: {opportunity.platform_id}")
         
         return opportunities
+
+    def _pre_process_cleanup(self, mapped_data: dict) -> dict:
+        """Remove unnecessary data to reduce LLM token usage."""
+        keys_to_remove = [
+            "platform_raw",
+            "geo",
+            "hosts",
+            "calendar_id",
+            "visibility",
+            "waitlist_enabled",
+            "approval_required",
+            "price",
+            "max_price",
+            "spots_remaining",
+            "is_sold_out",
+            "is_free"
+        ]
+        for key in keys_to_remove:
+            mapped_data.pop(key, None)
+        return mapped_data
 
     @property
     def resource_data(self) -> list[dict]:
@@ -228,20 +252,58 @@ class LumaCalendarResourceHub(ResourceHub):
 
             for entry in self.raw_resource_data:
                 try:
+                    mapped = None
                     # Try to parse as Pydantic model first for better type safety
                     if isinstance(entry, dict):
                         try:
                             entry_model = CalendarEntry(**entry)
-                            processed.append(LumaCalendarMapper.map_entry_to_opportunity(entry_model))
+                            mapped = LumaCalendarMapper.map_entry_to_opportunity(entry_model)
                         except Exception as model_exc:
                             # Fallback to dict-based mapping
                             logger.warning(f"Failed to parse as Pydantic model, using dict mapper: {model_exc}")
-                            processed.append(LumaCalendarMapper.map_dict_to_opportunity(entry))
+                            
+                            event_id = entry.get("event", {}).get("api_id") or entry.get("api_id")
+                            asyncio.create_task(ScraperMonitor.notify_schema_change_warning(
+                                platform=self.platform_name,
+                                endpoint="CALENDAR_ITEMS",
+                                error=str(model_exc)
+                            ))
+                            
+                            mapped = LumaCalendarMapper.map_dict_to_opportunity(entry)
                     elif hasattr(entry, 'event'):
-                        processed.append(LumaCalendarMapper.map_entry_to_opportunity(entry))
+                        mapped = LumaCalendarMapper.map_entry_to_opportunity(entry)
                     else:
                         # Unknown type, try dict mapper
-                        processed.append(LumaCalendarMapper.map_dict_to_opportunity(entry if isinstance(entry, dict) else {}))
+                        mapped = LumaCalendarMapper.map_dict_to_opportunity(entry if isinstance(entry, dict) else {})
+                    
+                    if mapped:
+                        mapped = self._pre_process_cleanup(mapped)
+                        
+                        event_id = mapped.get("platform_id")
+                        if event_id:
+                            try:
+                                details_data = self.api.get(LumaAPIRoutes.GET_EVENT_DETAILS, params={"event_api_id": event_id})
+                                if isinstance(details_data, dict):
+                                    details_model = LumaEventDetailsResponse(**details_data)
+                                    desc_text = details_model.get_description_text()
+                                    if desc_text:
+                                        mapped["description"] = f"{mapped.get('description', '')}\n\n{desc_text}".strip()
+                                    
+                                    if details_model.has_available_ticket_types is not None:
+                                        mapped["has_available_ticket_types"] = details_model.has_available_ticket_types
+                                    if details_model.guest_count is not None:
+                                        mapped["guest_count"] = details_model.guest_count
+                                    if details_model.ticket_count is not None:
+                                        mapped["ticket_count"] = details_model.ticket_count
+                            except Exception as detail_exc:
+                                logger.warning(f"⚠️  Event Detail Fetch Failed | Platform: luma | ID: {event_id} | Error: {str(detail_exc)[:200]}")
+                                asyncio.create_task(ScraperMonitor.notify_schema_change_warning(
+                                    platform=self.platform_name,
+                                    endpoint="GET_EVENT_DETAILS",
+                                    error=str(detail_exc)
+                                ))
+
+                        processed.append(mapped)
                 except Exception as exc:
                     failed_count += 1
                     event_id = (entry.get("event") if isinstance(entry, dict) else getattr(entry, "event", None)) or {}
@@ -269,17 +331,19 @@ class LumaCalendarResourceHub(ResourceHub):
             )
             return []
 
-    async def _generate_slug(self, opportunity: OpportunitySchema) -> str:
+    async def _generate_slug(self, opportunity: OpportunitySchema, used_slugs: set[str] | None = None) -> str:
         """
         Generate a unique slug for an opportunity.
 
         Args:
             opportunity: The opportunity to generate a slug for
+            used_slugs: Set of slugs already used in this batch
 
         Returns:
             A unique slug for the opportunity
         """
-        used_slugs = set()
+        if used_slugs is None:
+            used_slugs = set()
         max_length = 60
 
         # Try title as base input for generate_slug

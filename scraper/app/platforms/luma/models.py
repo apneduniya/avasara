@@ -250,3 +250,35 @@ class LumaPaginatedResponse(BaseModel):
     total_count: Optional[int] = None
     page: Optional[int] = None
     page_size: Optional[int] = None
+
+
+class LumaEventDetailsResponse(CalendarEntry):
+    """Response model for /event/get endpoint."""
+    description_mirror: Optional[Dict[str, Any]] = None
+    has_available_ticket_types: Optional[bool] = None
+
+    def get_description_text(self) -> str:
+        """Extract plain text from description_mirror."""
+        if not self.description_mirror or not isinstance(self.description_mirror, dict):
+            return ""
+        
+        text_parts = []
+        
+        def extract_text(node: Any):
+            if isinstance(node, dict):
+                if node.get("type") == "text" and "text" in node:
+                    text_parts.append(node.get("text", ""))
+                elif node.get("type") == "hard_break":
+                    text_parts.append("\n")
+                if "content" in node and isinstance(node["content"], list):
+                    for child in node["content"]:
+                        extract_text(child)
+                    if node.get("type") == "paragraph":
+                        text_parts.append("\n\n")
+            elif isinstance(node, list):
+                for child in node:
+                    extract_text(child)
+
+        extract_text(self.description_mirror)
+        return "".join(text_parts).strip()
+

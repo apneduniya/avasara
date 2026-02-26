@@ -8,3 +8,4 @@ class LumaAPIRoutes(Enum):
     
     CALENDAR_ITEMS = "/calendar/get-items"
     DISCOVER_EVENTS = "/discover/get-paginated-events"
+    GET_EVENT_DETAILS = "/event/get"

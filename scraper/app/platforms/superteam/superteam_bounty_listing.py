@@ -11,6 +11,9 @@ from shared.constants.timestamp import utc_now
 from app.repository.opportunity import OpportunityRepository
 from shared.schemas.opportunity import OpportunitySchema
 from shared.utils.slug import generate_slug
+from app.platforms.superteam.models import SuperteamListing, SuperteamListingDetails
+from app.service.monitoring import ScraperMonitor
+import asyncio
 
 
 class SuperteamBountyListingResourceHub(ResourceHub):
@@ -138,10 +141,58 @@ class SuperteamBountyListingResourceHub(ResourceHub):
         Ensures each opportunity has a unique, SEO-friendly slug.
         Strictly uses generate_slug for slug formatting, but manages all fallback logic here.
         """
+        used_slugs: set[str] = set()
         for opportunity in opportunities:
-            slug = await self._generate_slug(opportunity)
+            slug = await self._generate_slug(opportunity, used_slugs)
             opportunity.slug = slug
+            used_slugs.add(slug)
+            
+        # Populate latitude and longitude for non-remote locations
+        opportunities = await self._populate_lat_long(opportunities)
+        
         return opportunities
+
+    def _pre_process_cleanup(self, mapped_data: dict) -> dict:
+        """Remove unnecessary data to reduce LLM token usage."""
+        keys_to_remove = [
+            "commitmentDate",
+            "eligibility",
+            "usdValue",
+            "tokenUsdAtPublish",
+            "sponsorId",
+            "pocId",
+            "source",
+            "isPublished",
+            "isFeatured",
+            "isActive",
+            "isArchived",
+            "createdAt",
+            "updatedAt",
+            "templateId",
+            "hackathonprize",
+            "references",
+            "publishedAt",
+            "isPrivate",
+            "hackathonId",
+            "shouldSendEmail",
+            "isFndnPaying",
+            "discordMessageIds",
+            "telegramMessageIds",
+            "ai",
+            "publishedBy",
+            "XWeeklyThread",
+            "XStandalonePost",
+            "poc",
+            "Hackathon",
+            "_count",
+            "count",
+            "id",
+            "status",
+            "agentAccess"
+        ]
+        for key in keys_to_remove:
+            mapped_data.pop(key, None)
+        return mapped_data
 
     @property
     def resource_data(self) -> t.List[t.Dict]:
@@ -198,7 +249,18 @@ class SuperteamBountyListingResourceHub(ResourceHub):
                 f"Details fetched: {len(details_list)}"
             )
             
-            for item in data:
+            for i, item in enumerate(data):
+                # Validate with Pydantic model
+                try:
+                    SuperteamListingDetails(**item)
+                except Exception as model_exc:
+                    logger.warning(f"Failed to parse Superteam Listing Details as Pydantic model: {model_exc}")
+                    asyncio.create_task(ScraperMonitor.notify_schema_change_warning(
+                        platform=self.platform_name,
+                        endpoint="SUPERTEAM_BOUNTY_LISTINGS_DETAILS",
+                        error=str(model_exc)
+                    ))
+                
                 item["know_more_link"] = f"https://superteam.fun/earn/listing/{item['slug']}"
                 item["platform_name"] = self.platform_name
                 item["fetched_at"] = utc_now()
@@ -211,6 +273,9 @@ class SuperteamBountyListingResourceHub(ResourceHub):
                 
                 if "description" in item:
                     item["description"] = HTMLSanitizerAdvanced().sanitize_with_structure(item["description"])
+
+                # Remove unnecessary keys from dictionary to save LLM tokens
+                data[i] = self._pre_process_cleanup(item)
 
             success_rate = (len(data) / len(data_to_process)) * 100 if data_to_process else 0
             logger.info(
@@ -228,17 +293,19 @@ class SuperteamBountyListingResourceHub(ResourceHub):
             )
             return []
 
-    async def _generate_slug(self, opportunity: OpportunitySchema) -> str:
+    async def _generate_slug(self, opportunity: OpportunitySchema, used_slugs: set[str] | None = None) -> str:
         """
         Generate a unique slug for an opportunity.
 
         Args:
             opportunity: The opportunity to generate a slug for
+            used_slugs: Set of slugs already used in this batch
 
         Returns:
             A unique slug for the opportunity
         """
-        used_slugs = set()
+        if used_slugs is None:
+            used_slugs = set()
         max_length = 60
 
         # Try title as base input for generate_slug

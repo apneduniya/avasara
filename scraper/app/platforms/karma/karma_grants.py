@@ -11,6 +11,8 @@ from app.platforms.karma.helper.mapper import map_karma_grant_to_opportunity
 from app.repository.opportunity import OpportunityRepository
 from shared.schemas.opportunity import OpportunitySchema
 from shared.utils.slug import generate_slug
+from app.platforms.karma.models import KarmaProgram
+from app.service.monitoring import ScraperMonitor
 
 
 class KarmaGrantsResourceHub(ResourceHub):
@@ -230,10 +232,71 @@ class KarmaGrantsResourceHub(ResourceHub):
         Ensures each opportunity has a unique, SEO-friendly slug.
         Strictly uses generate_slug for slug formatting, but manages all fallback logic here.
         """
+        used_slugs: set[str] = set()
         for opportunity in opportunities:
-            slug = await self._generate_slug(opportunity)
+            slug = await self._generate_slug(opportunity, used_slugs)
             opportunity.slug = slug
+            used_slugs.add(slug)
+            
+        # Populate latitude and longitude for non-remote locations
+        opportunities = await self._populate_lat_long(opportunities)
+        
         return opportunities
+
+    def _is_valid_program(self, program: t.Dict) -> bool:
+        """
+        Private check to eliminate invalid programs.
+        Checks for valid status and application links to avoid 404s.
+        """
+        if not program.get("isValid", True):
+            return False
+            
+        metadata = program.get("metadata", {})
+        if metadata.get("status") and metadata.get("status").lower() != "active":
+            return False
+            
+        social_links = metadata.get("socialLinks", {})
+        grants_site = social_links.get("grantsSite", "").strip() if social_links.get("grantsSite") else ""
+        website = metadata.get("website", "").strip() if metadata.get("website") else ""
+        org_website = social_links.get("orgWebsite", "").strip() if social_links.get("orgWebsite") else ""
+
+        # Drop programs that do not have any valid link to apply/read more 
+        if not grants_site and not website and not org_website:
+            return False
+            
+        return True
+
+    def _pre_process_cleanup(self, mapped_data: dict) -> dict:
+        """Remove unnecessary data to reduce LLM token usage."""
+        if "platform_raw" in mapped_data:
+            keys_to_remove = [
+                "_id",
+                "chainID",
+                "isOnKarma",
+                "bugBounty",
+                "platformsUsed",
+                "type",
+                "communityRef",
+                "projectTwitter",
+                "grantsToDate",
+                "amountDistributedToDate",
+                "programBudget",
+                "maxGrantSize",
+                "minGrantSize",
+                "logoImg",
+                "bannerImg",
+                "shortDescription",
+                "isValid",
+                "createdAt",
+                "updatedAt"
+            ]
+            raw = mapped_data["platform_raw"]
+            if isinstance(raw, dict):
+                for key in keys_to_remove:
+                    raw.pop(key, None)
+                    if "metadata" in raw and isinstance(raw["metadata"], dict):
+                        raw["metadata"].pop(key, None)
+        return mapped_data
 
     @property
     def resource_data(self) -> t.List[t.Dict]:
@@ -253,15 +316,26 @@ class KarmaGrantsResourceHub(ResourceHub):
             
             for program in self.raw_resource_data:
                 try:
-                    if not program.get("isValid", True):
+                    if not self._is_valid_program(program):
                         skipped_invalid += 1
                         logger.debug(
-                            f"⏭️  Skipped Invalid | ID: {program.get('programId')} | "
-                            f"Reason: isValid=False"
+                            f"⏭️  Skipped Invalid/Inactive/Missing Links | ID: {program.get('programId')}"
                         )
                         continue
+
+                    # Validate with Pydantic model
+                    try:
+                        KarmaProgram(**program)
+                    except Exception as model_exc:
+                        logger.warning(f"Failed to parse Karma Program as Pydantic model: {model_exc}")
+                        asyncio.create_task(ScraperMonitor.notify_schema_change_warning(
+                            platform=self.platform_name,
+                            endpoint="KARMA_REGISTRY",
+                            error=str(model_exc)
+                        ))
                     
                     opportunity_dict = map_karma_grant_to_opportunity(program)
+                    opportunity_dict = self._pre_process_cleanup(opportunity_dict)
                     processed.append(opportunity_dict)
                     
                 except Exception as exc:
@@ -291,17 +365,19 @@ class KarmaGrantsResourceHub(ResourceHub):
             )
             return []
 
-    async def _generate_slug(self, opportunity: OpportunitySchema) -> str:
+    async def _generate_slug(self, opportunity: OpportunitySchema, used_slugs: set[str] | None = None) -> str:
         """
         Generate a unique slug for an opportunity.
 
         Args:
             opportunity: The opportunity to generate a slug for
+            used_slugs: Set of slugs already used in this batch
 
         Returns:
             A unique slug for the opportunity
         """
-        used_slugs = set()
+        if used_slugs is None:
+            used_slugs = set()
         max_length = 60
 
         # Try title as base input for generate_slug

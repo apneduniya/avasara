@@ -9,8 +9,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/use-auth";
-import { ChevronDownIcon, LogOutIcon, User, Bell, CircleHelp, ChevronRight } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { ChevronDownIcon, LogOutIcon, User, Bell, CircleHelp, ChevronRight, LayoutDashboard } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
 import truncateString from "@/utils/truncate-string";
 import posthog from "posthog-js";
@@ -23,10 +23,13 @@ import { cn } from "@/lib/utils";
 export default function ProfileDropdownMenu() {
   const { user, logout, isLoading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
 
   const [showNotifications, setShowNotifications] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+
+  const isDashboard = pathname.includes("/dashboard");
 
   const handleLogout = () => {
     // Track logout event before resetting PostHog
@@ -68,6 +71,16 @@ export default function ProfileDropdownMenu() {
           <ChevronDownIcon className={cn("w-4 h-4 text-muted-foreground", isDropdownOpen && "rotate-180")} />
         </DropdownMenuTrigger>
         <DropdownMenuContent className="w-64" align="end">
+
+          {!isDashboard ? (
+            <DropdownMenuItem
+              className="cursor-pointer gap-3 py-3 focus:bg-slate-50"
+              onSelect={(e) => { e.preventDefault(); router.push("/dashboard"); }}
+            >
+              <LayoutDashboard className="w-4 h-4 text-muted-foreground" />
+              <span className="text-sm">Dashboard</span>
+            </DropdownMenuItem>
+          ) : null}
 
           <DropdownMenuItem
             className="cursor-pointer gap-3 py-3 focus:bg-slate-50"

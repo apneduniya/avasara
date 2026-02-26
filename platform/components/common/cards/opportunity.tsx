@@ -3,6 +3,7 @@
 import { IOpportunity } from "@/types/opportunities";
 import removeEmojis from "@/utils/remove-emojis";
 import formatDeadline from "@/utils/format-deadline";
+import formatLocation from "@/utils/format-location";
 import { formatCurrencyString } from "@/utils/format-number";
 import {
   MapPin,
@@ -294,7 +295,7 @@ function OtherDetails({
         <div className="flex gap-1 items-center">
           <MapPin className="w-3 h-3 text-black" />
           <span className="font-light text-xs text-black capitalize">
-            {location}
+            {formatLocation(location)}
           </span>
         </div>
       </div>
@@ -670,10 +671,7 @@ export function MiniOpportunityCard({
               <div className="flex flex-row items-center gap-1">
                 <MapPin className="w-2.5 h-2.5 text-black" />
                 <span className="font-light text-xs text-black capitalize">
-                  {truncateString(
-                    opportunity.location || "No location specified",
-                    15,
-                  )}
+                  {formatLocation(opportunity.location || "No location specified", 15)}
                 </span>
               </div>
             </div>
