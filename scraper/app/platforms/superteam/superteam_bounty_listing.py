@@ -11,6 +11,9 @@ from shared.constants.timestamp import utc_now
 from app.repository.opportunity import OpportunityRepository
 from shared.schemas.opportunity import OpportunitySchema
 from shared.utils.slug import generate_slug
+from app.platforms.superteam.models import SuperteamListing, SuperteamListingDetails
+from app.service.monitoring import ScraperMonitor
+import asyncio
 
 
 class SuperteamBountyListingResourceHub(ResourceHub):
@@ -145,6 +148,48 @@ class SuperteamBountyListingResourceHub(ResourceHub):
             used_slugs.add(slug)
         return opportunities
 
+    def _pre_process_cleanup(self, mapped_data: dict) -> dict:
+        """Remove unnecessary data to reduce LLM token usage."""
+        keys_to_remove = [
+            "commitmentDate",
+            "eligibility",
+            "usdValue",
+            "tokenUsdAtPublish",
+            "sponsorId",
+            "pocId",
+            "source",
+            "isPublished",
+            "isFeatured",
+            "isActive",
+            "isArchived",
+            "createdAt",
+            "updatedAt",
+            "templateId",
+            "hackathonprize",
+            "references",
+            "publishedAt",
+            "isPrivate",
+            "hackathonId",
+            "shouldSendEmail",
+            "isFndnPaying",
+            "discordMessageIds",
+            "telegramMessageIds",
+            "ai",
+            "publishedBy",
+            "XWeeklyThread",
+            "XStandalonePost",
+            "poc",
+            "Hackathon",
+            "_count",
+            "count",
+            "id",
+            "status",
+            "agentAccess"
+        ]
+        for key in keys_to_remove:
+            mapped_data.pop(key, None)
+        return mapped_data
+
     @property
     def resource_data(self) -> t.List[t.Dict]:
         """Get processed bounty listing data with additional metadata."""
@@ -200,7 +245,18 @@ class SuperteamBountyListingResourceHub(ResourceHub):
                 f"Details fetched: {len(details_list)}"
             )
             
-            for item in data:
+            for i, item in enumerate(data):
+                # Validate with Pydantic model
+                try:
+                    SuperteamListingDetails(**item)
+                except Exception as model_exc:
+                    logger.warning(f"Failed to parse Superteam Listing Details as Pydantic model: {model_exc}")
+                    asyncio.create_task(ScraperMonitor.notify_schema_change_warning(
+                        platform=self.platform_name,
+                        endpoint="SUPERTEAM_BOUNTY_LISTINGS_DETAILS",
+                        error=str(model_exc)
+                    ))
+                
                 item["know_more_link"] = f"https://superteam.fun/earn/listing/{item['slug']}"
                 item["platform_name"] = self.platform_name
                 item["fetched_at"] = utc_now()
@@ -213,6 +269,9 @@ class SuperteamBountyListingResourceHub(ResourceHub):
                 
                 if "description" in item:
                     item["description"] = HTMLSanitizerAdvanced().sanitize_with_structure(item["description"])
+
+                # Remove unnecessary keys from dictionary to save LLM tokens
+                data[i] = self._pre_process_cleanup(item)
 
             success_rate = (len(data) / len(data_to_process)) * 100 if data_to_process else 0
             logger.info(

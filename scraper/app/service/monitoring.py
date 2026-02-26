@@ -69,3 +69,16 @@ class ScraperMonitor:
             ],
             color_key="critical"
         )
+        
+    @staticmethod
+    async def notify_schema_change_warning(platform: str, endpoint: str, error: str):
+        await ScraperMonitor._send(
+            title="⚠️ Schema Change Warning",
+            description=f"Model validation failed for **{platform}**. The API response may have changed.",
+            fields=[
+                {"name": "Platform", "value": platform, "inline": True},
+                {"name": "Endpoint/Item", "value": endpoint, "inline": True},
+                {"name": "Error details", "value": f"```{error[:1000]}```", "inline": False},
+            ],
+            color_key="warning"
+        )

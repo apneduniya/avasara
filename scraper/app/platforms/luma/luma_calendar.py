@@ -13,6 +13,8 @@ from shared.schemas.opportunity import OpportunitySchema
 from shared.utils.slug import generate_slug
 
 from app.platforms.luma.models import CalendarEntry, LumaEventDetailsResponse
+from app.service.monitoring import ScraperMonitor
+import asyncio
 
 
 class LumaCalendarResourceHub(ResourceHub):
@@ -259,6 +261,14 @@ class LumaCalendarResourceHub(ResourceHub):
                         except Exception as model_exc:
                             # Fallback to dict-based mapping
                             logger.warning(f"Failed to parse as Pydantic model, using dict mapper: {model_exc}")
+                            
+                            event_id = entry.get("event", {}).get("api_id") or entry.get("api_id")
+                            asyncio.create_task(ScraperMonitor.notify_schema_change_warning(
+                                platform=self.platform_name,
+                                endpoint="CALENDAR_ITEMS",
+                                error=str(model_exc)
+                            ))
+                            
                             mapped = LumaCalendarMapper.map_dict_to_opportunity(entry)
                     elif hasattr(entry, 'event'):
                         mapped = LumaCalendarMapper.map_entry_to_opportunity(entry)
@@ -287,6 +297,11 @@ class LumaCalendarResourceHub(ResourceHub):
                                         mapped["ticket_count"] = details_model.ticket_count
                             except Exception as detail_exc:
                                 logger.warning(f"⚠️  Event Detail Fetch Failed | Platform: luma | ID: {event_id} | Error: {str(detail_exc)[:200]}")
+                                asyncio.create_task(ScraperMonitor.notify_schema_change_warning(
+                                    platform=self.platform_name,
+                                    endpoint="GET_EVENT_DETAILS",
+                                    error=str(detail_exc)
+                                ))
 
                         processed.append(mapped)
                 except Exception as exc:
