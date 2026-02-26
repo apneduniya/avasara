@@ -10,6 +10,7 @@ from sqlalchemy import select, func, and_, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shared.models.opportunity import OpportunityOrm
+from shared.utils.deadline import deadline_not_expired_condition, deadline_expired_condition
 from infra.postgres import get_db_session
 from shared.constants.timestamp import utc_now
 
@@ -41,10 +42,10 @@ class OpportunityRepository:
             s = session or await stack.enter_async_context(get_db_session())
             
             conditions = [OpportunityOrm.active == True]
-            
-            # Filter expired if needed
             if not expired:
-                conditions.append(OpportunityOrm.deadline > utc_now())
+                conditions.append(deadline_not_expired_condition(OpportunityOrm))
+            else:
+                conditions.append(deadline_expired_condition(OpportunityOrm))
             
             combined_condition = and_(*conditions)
             
@@ -84,10 +85,10 @@ class OpportunityRepository:
             # Build skill conditions
             skill_conditions = [OpportunityOrm.key_skills.contains(skill) for skill in skills]
             conditions = [or_(*skill_conditions), OpportunityOrm.active == True]
-            
-            # Filter expired if needed
             if not expired:
-                conditions.append(OpportunityOrm.deadline > utc_now())
+                conditions.append(deadline_not_expired_condition(OpportunityOrm))
+            else:
+                conditions.append(deadline_expired_condition(OpportunityOrm))
             
             combined_condition = and_(*conditions)
             
@@ -125,7 +126,7 @@ class OpportunityRepository:
                     and_(
                         OpportunityOrm.created_at >= cutoff_time,
                         OpportunityOrm.active == True,
-                        OpportunityOrm.deadline > utc_now()
+                        deadline_not_expired_condition(OpportunityOrm)
                     )
                 )
                 .order_by(OpportunityOrm.created_at.desc())
