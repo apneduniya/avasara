@@ -11,8 +11,8 @@ from infra.postgres.session import get_db_session
 from app.core.logging import logger
 from app.service.opportunity.filter.deadline import get_deadline_range
 from app.service.opportunity.filter.type import get_opportunity_types_for_category
+from shared.utils.deadline import deadline_not_expired_condition, deadline_expired_condition
 from shared.utils.slug import generate_slug
-from shared.constants.timestamp import utc_now
 from shared.models.core.pageable import PageRequestSchema
 
 
@@ -197,9 +197,7 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
             s = session or await stack.enter_async_context(get_db_session())
             skill_conditions = [OpportunityOrm.key_skills.contains(skill) for skill in skills]
             conditions = [or_(*skill_conditions)]
-            
-            now = utc_now()
-            conditions.append(OpportunityOrm.deadline < now if expired else OpportunityOrm.deadline >= now)
+            conditions.append(deadline_expired_condition(OpportunityOrm) if expired else deadline_not_expired_condition(OpportunityOrm))
             conditions.append(OpportunityOrm.is_archived.is_not(True))
 
             opportunity_types = get_opportunity_types_for_category(type_category)
@@ -258,14 +256,12 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
         async with AsyncExitStack() as stack:
             s = session or await stack.enter_async_context(get_db_session())
             
-            # Build conditions
+            # Build conditions (null deadline = open, not expired)
             conditions = []
-            now = utc_now()
-            
             if expired:
-                conditions.append(OpportunityOrm.deadline < now)
+                conditions.append(deadline_expired_condition(OpportunityOrm))
             else:
-                conditions.append(OpportunityOrm.deadline >= now)
+                conditions.append(deadline_not_expired_condition(OpportunityOrm))
                 if range_dt := get_deadline_range(deadline_keyword):
                     conditions.append(OpportunityOrm.deadline <= range_dt[1])
 
@@ -306,12 +302,10 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
             s = session or await stack.enter_async_context(get_db_session())
             skill_conditions = [OpportunityOrm.key_skills.contains(skill) for skill in skills]
             conditions = [or_(*skill_conditions)]
-            
-            now = utc_now()
             if expired:
-                conditions.append(OpportunityOrm.deadline < now)
+                conditions.append(deadline_expired_condition(OpportunityOrm))
             else:
-                conditions.append(OpportunityOrm.deadline >= now)
+                conditions.append(deadline_not_expired_condition(OpportunityOrm))
                 deadline_range = get_deadline_range(deadline_keyword)
                 if deadline_range:
                     _, end = deadline_range
@@ -348,13 +342,8 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
             conditions = [
                 UserBookmarkOrm.user_id == user_id
             ]
-            
-            now = utc_now()
             if expired is not None:
-                if expired:
-                    conditions.append(OpportunityOrm.deadline < now)
-                else:
-                    conditions.append(OpportunityOrm.deadline >= now)
+                conditions.append(deadline_expired_condition(OpportunityOrm) if expired else deadline_not_expired_condition(OpportunityOrm))
             
             conditions.append(OpportunityOrm.is_archived.is_not(True))
 
@@ -423,15 +412,12 @@ class OpportunityRepository(GenericRepository[OpportunityOrm]):
             s = session or await stack.enter_async_context(get_db_session())
             
             conditions = []
-            now = utc_now()
-            
-            # 1. Base Filters
+            # 1. Base Filters (null deadline = open, not expired)
             conditions.append(OpportunityOrm.is_archived.is_not(True))
-            
             if expired:
-                conditions.append(OpportunityOrm.deadline < now)
+                conditions.append(deadline_expired_condition(OpportunityOrm))
             else:
-                conditions.append(OpportunityOrm.deadline >= now)
+                conditions.append(deadline_not_expired_condition(OpportunityOrm))
                 if range_dt := get_deadline_range(deadline_keyword):
                     conditions.append(OpportunityOrm.deadline <= range_dt[1])
 

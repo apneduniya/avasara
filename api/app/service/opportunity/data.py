@@ -183,25 +183,31 @@ class OpportunityService:
         """Convert reward amounts to target currency and format display string."""
         if not opportunities:
             return opportunities
-        
+
         target_currency = target_currency.lower().strip()
         converter = CurrencyConverter()
         formatter = CurrencyFormatter()
-        
-        logger.debug(f"Converting {len(opportunities)} opportunities to {target_currency.upper()}")
-        
-        # Process each opportunity
+
+        # Pre-fetch all unique source currencies in parallel (avoids N sequential API calls)
+        unique_currencies = {
+            opp.currency.lower().strip()
+            for opp in opportunities
+            if opp.reward_amount and opp.currency
+        } - {target_currency}
+        if unique_currencies:
+            await asyncio.gather(*[
+                converter.get_exchange_rate(c, target_currency)
+                for c in unique_currencies
+            ])
+
         for opp in opportunities:
             if opp.reward_amount and opp.currency:
                 source_currency = opp.currency.lower().strip()
-                
                 if source_currency == target_currency:
-                    # Same currency - no conversion needed
                     opp.formatted_reward_amount = formatter.format_amount(
                         opp.reward_amount, opp.currency
                     )
                 else:
-                    # Convert currency
                     try:
                         converted_amount = await converter.convert(
                             opp.reward_amount, source_currency, target_currency
@@ -216,7 +222,7 @@ class OpportunityService:
                         )
             else:
                 opp.formatted_reward_amount = None
-        
+
         return opportunities
 
     async def _populate_user_interactions(

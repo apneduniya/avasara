@@ -19,6 +19,7 @@ from app.platforms.superteam import SuperteamBountyListingResourceHub
 from app.platforms.luma import LumaCalendarResourceHub
 from app.platforms.luma.luma_nearby import LumaNearbyResourceHub
 from app.platforms.karma import KarmaGrantsResourceHub
+from app.platforms.peerlist import PeerlistJobsResourceHub
 
 from core.resource_hub import ResourceHub
 from infra.scheduler.manager import SchedulerManager
@@ -50,6 +51,7 @@ RESOURCE_HUBS_REGISTRY: dict[str, ResourceHub] = {
     "luma_calendar": LumaCalendarResourceHub(),
     "luma_nearby": LumaNearbyResourceHub(),
     "karma": KarmaGrantsResourceHub(),
+    "peerlist": PeerlistJobsResourceHub(),
 }
 
 

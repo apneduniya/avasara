@@ -5,7 +5,7 @@ import { CompanyLogo } from "@/components/common/logo/company-logo";
 import posthog from "posthog-js";
 import { useState } from "react";
 import { trackGA4Event } from "@/lib/analytics";
-import { ArrowUpIcon, CalendarIcon, MapPin, Share2Icon } from "lucide-react";
+import { ArrowUpIcon, CalendarIcon, ClockIcon, MapPin, Share2Icon } from "lucide-react";
 import formatDeadline from "@/utils/format-deadline";
 import formatOrdinalDate from "@/utils/format-ordinal-date";
 import { differenceInCalendarDays } from "date-fns";
@@ -261,13 +261,20 @@ function OtherDetails({
     <>
       <div className="flex flex-row items-center justify-between flex-wrap gap-4 lg:gap-0">
         <span className="font-light text-sm capitalize">{opportunityType}</span>
-        {timeCommitment && <span className="font-light text-sm text-slate-500">• {timeCommitment}</span>}
-        <div className="flex gap-1 items-center">
-          <CalendarIcon className={cn("w-3.5 h-3.5", isExpired ? "text-slate-500" : isDeadlineLessThan7Days ? "text-[#741307]" : "text-black")} />
-          <span className={cn("font-light text-sm text-black", isExpired ? "text-slate-500" : isDeadlineLessThan7Days && "text-[#741307]")}>
-            {formatDeadline(deadline)}
-          </span>
-        </div>
+        {timeCommitment && (
+          <div className="flex gap-1 items-center">
+            <ClockIcon className="w-3.5 h-3.5 text-black" />
+            <span className="font-light text-sm text-black">{timeCommitment}</span>
+          </div>
+        )}
+        {deadline && (
+          <div className="flex gap-1 items-center">
+            <CalendarIcon className={cn("w-3.5 h-3.5", isExpired ? "text-slate-500" : isDeadlineLessThan7Days ? "text-[#741307]" : "text-black")} />
+            <span className={cn("font-light text-sm text-black", isExpired ? "text-slate-500" : isDeadlineLessThan7Days && "text-[#741307]")}>
+              {formatDeadline(deadline)}
+            </span>
+          </div>
+        )}
         <div className="flex gap-1 items-center">
           <MapPin className="w-3.5 h-3.5 text-black" />
           <span className="font-light text-sm text-black capitalize">

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shared.models.user_rank_snapshot import UserRankSnapshot
 from shared.models.user_opportunity_ranking import UserOpportunityRanking
 from shared.models.opportunity import OpportunityOrm
+from shared.utils.deadline import deadline_not_expired_condition
 from infra.postgres.session import get_db_session
 from shared.constants.timestamp import utc_now
 
@@ -110,14 +111,11 @@ class RankingRepository:
             return []
         
         opportunity_ids = [opp_id for opp_id, _ in ranked_opportunities]
-        now = utc_now()
-        
-        # Fetch opportunities to validate
         stmt = select(OpportunityOrm.id).where(
             and_(
                 OpportunityOrm.id.in_(opportunity_ids),
                 OpportunityOrm.is_archived.is_not(True),
-                OpportunityOrm.deadline > now
+                deadline_not_expired_condition(OpportunityOrm)
             )
         )
         result = await session.execute(stmt)
@@ -139,8 +137,6 @@ class RankingRepository:
         
         async with AsyncExitStack() as stack:
             s = session or await stack.enter_async_context(get_db_session())
-            now = utc_now()
-            
             # Also check for opportunities that don't exist (deleted)
             all_ranking_opp_ids = (
                 select(UserOpportunityRanking.opportunity_id)
@@ -155,14 +151,14 @@ class RankingRepository:
             if not ranking_opp_ids:
                 return 0
             
-            # Check which opportunities exist and are valid
+            # Check which opportunities exist and are valid (null deadline = open)
             valid_opps_query = (
                 select(OpportunityOrm.id)
                 .where(
                     and_(
                         OpportunityOrm.id.in_(ranking_opp_ids),
                         OpportunityOrm.is_archived.is_not(True),
-                        OpportunityOrm.deadline > now
+                        deadline_not_expired_condition(OpportunityOrm)
                     )
                 )
             )

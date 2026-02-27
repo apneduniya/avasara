@@ -133,8 +133,6 @@ export default function OpportunityCard({
   opportunity: IOpportunity;
 }) {
   const isMobile = useMediaQuery("(max-width: 768px)");
-  const isTablet = useMediaQuery("(max-width: 1024px)");
-  const isSmallLaptop = useMediaQuery("(max-width: 1280px)");
   const { user } = useAuth();
   const currency = user?.preferred_currency || "usd";
 
@@ -285,13 +283,17 @@ function OtherDetails({
         }
         <span className="font-light text-xs capitalize">{opportunityType}</span>
         <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
-        <div className="flex gap-1 items-center">
-          <CalendarIcon className="w-3 h-3 text-black" />
-          <span className="font-light text-xs text-black">
-            {formatDeadline(deadline)}
-          </span>
-        </div>
-        <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
+        {deadline && (
+          <>
+            <div className="flex gap-1 items-center">
+              <CalendarIcon className="w-3 h-3 text-black" />
+              <span className="font-light text-xs text-black">
+                {formatDeadline(deadline)}
+              </span>
+            </div>
+            <div className="h-0.5 w-0.5 bg-black rounded-full"></div>
+          </>
+        )}
         <div className="flex gap-1 items-center">
           <MapPin className="w-3 h-3 text-black" />
           <span className="font-light text-xs text-black capitalize">
