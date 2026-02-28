@@ -66,3 +66,53 @@ class FirstDollarBountiesResponse(BaseModel):
     success: bool
     data: list[FirstDollarBounty]
     pagination: Optional[FirstDollarPagination] = None
+
+
+class FirstDollarJobSkill(BaseModel):
+    id: Optional[str] = None
+    jobId: Optional[str] = None
+    skill: Optional[str] = None
+    createdAt: Optional[str] = None
+
+
+class FirstDollarJobCount(BaseModel):
+    jobApplications: Optional[int] = None
+
+
+class FirstDollarJob(BaseModel):
+    id: str
+    title: str
+    description: Optional[str] = None
+    status: Optional[str] = None
+    slug: Optional[str] = None
+    totalSalary: Optional[str] = None
+    salaryCurrency: Optional[str] = None
+    salaryMin: Optional[str] = None
+    salaryMax: Optional[str] = None
+    salaryNegotiable: Optional[str] = None
+    salaryFrequency: Optional[str] = None
+    jobLocation: Optional[str] = None
+    jobType: Optional[str] = None
+    deadline: Optional[str] = None
+    questions: Optional[list[str]] = None
+    contact: Optional[str] = None
+    isFeatured: Optional[bool] = None
+    viewCount: Optional[int] = None
+    applicationCount: Optional[int] = None
+    createdAt: Optional[str] = None
+    updatedAt: Optional[str] = None
+    publishedAt: Optional[str] = None
+    visibility: Optional[str] = None
+    geoLocking: Optional[str] = None
+    experienceLevel: Optional[str] = None
+    applicationType: Optional[str] = None
+    creator: Optional[FirstDollarCreator] = None
+    company: Optional[FirstDollarCompany] = None
+    jobSkills: Optional[list[FirstDollarJobSkill]] = None
+    _count: Optional[FirstDollarJobCount] = None
+
+
+class FirstDollarJobsResponse(BaseModel):
+    success: bool
+    data: list[FirstDollarJob]
+    pagination: Optional[FirstDollarPagination] = None

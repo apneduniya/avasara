@@ -9,7 +9,7 @@ from app.platforms.superteam import SuperteamBountyListingResourceHub, Superteam
 from app.platforms.luma import LumaCalendarResourceHub, LumaAPIRoutes
 from app.platforms.karma import KarmaGrantsResourceHub, KarmaAPIRoutes
 from app.platforms.peerlist import PeerlistJobsResourceHub, PeerlistAPIRoutes
-from app.platforms.firstdollar import FirstDollarBountiesResourceHub, FirstDollarAPIRoutes
+from app.platforms.firstdollar import FirstDollarBountiesResourceHub, FirstDollarJobsResourceHub, FirstDollarAPIRoutes
 
 __all__ = [
     "SuperteamBountyListingResourceHub",
@@ -21,5 +21,6 @@ __all__ = [
     "PeerlistJobsResourceHub",
     "PeerlistAPIRoutes",
     "FirstDollarBountiesResourceHub",
+    "FirstDollarJobsResourceHub",
     "FirstDollarAPIRoutes",
 ]
