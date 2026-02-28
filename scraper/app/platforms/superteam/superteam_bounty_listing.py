@@ -47,12 +47,18 @@ class SuperteamBountyListingResourceHub(ResourceHub):
 
     def fetch(self) -> t.List[t.Dict]:
         start_time = time.time()
+        params = {
+            "tab": "bounties",
+            "status": "open",
+            "sortBy": "Date",
+            "order": "asc",
+        }
         try:
             logger.info(
                 f"📥 Fetching Bounties | Platform: Superteam | "
-                f"Endpoint: {SuperteamAPIRoutes.SUPERTEAM_BOUNTY_LISTINGS.value}"
+                f"Endpoint: {SuperteamAPIRoutes.SUPERTEAM_BOUNTY_LISTINGS.value} | Params: {params}"
             )
-            data = self.api.get(SuperteamAPIRoutes.SUPERTEAM_BOUNTY_LISTINGS)
+            data = self.api.get(SuperteamAPIRoutes.SUPERTEAM_BOUNTY_LISTINGS, params=params)
             if not isinstance(data, list):
                 logger.error(
                     f"❌ Invalid Response Format | Platform: Superteam | "
