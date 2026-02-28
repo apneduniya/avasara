@@ -1,6 +1,6 @@
 import typing as t
 from app.platforms.peerlist.models import PeerlistJob
-from app.utils import HTMLSanitizerAdvanced, get_favicon_url
+from app.utils import HTMLSanitizerAdvanced, get_favicon_url, normalize_description_text
 from shared.constants.timestamp import utc_now
 
 class PeerlistMapper:
@@ -42,6 +42,7 @@ class PeerlistMapper:
         description = item.get("jobDescription", "")
         if description:
             description = HTMLSanitizerAdvanced().sanitize_with_structure(description)
+            description = normalize_description_text(description)
 
         # Format know_more_link
         know_more_link = item.get("applyLink")
