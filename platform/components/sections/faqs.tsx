@@ -21,9 +21,9 @@ export default function FaqsSection() {
         className="w-full h-full min-h-[50dvh] mx-auto flex xl:flex-row flex-col justify-center gap-16 md:px-40 px-8"
       >
         <div className="xl:max-w-82 flex flex-col gap-16">
-          <h1 className="flex flex-col font-black text-4xl sm:text-5xl">
+          <h2 className="flex flex-col font-black text-4xl sm:text-5xl">
             Frequently asked questions
-          </h1>
+          </h2>
           <div className="flex flex-wrap xl:flex-col gap-4">
             {faqsData.map((category) => (
               <button
