@@ -15,11 +15,12 @@ import sys
 from app.consumers.scrape_consumer import ScrapeConsumer
 
 from app.scheduler.resource_hub_scheduler import ResourceHubScheduler
-from app.platforms.superteam import SuperteamBountyListingResourceHub
+from app.platforms.superteam import SuperteamBountyListingResourceHub, SuperteamProjectsListingResourceHub
 from app.platforms.luma import LumaCalendarResourceHub
 from app.platforms.luma.luma_nearby import LumaNearbyResourceHub
 from app.platforms.karma import KarmaGrantsResourceHub
 from app.platforms.peerlist import PeerlistJobsResourceHub
+from app.platforms.firstdollar import FirstDollarBountiesResourceHub, FirstDollarJobsResourceHub
 
 from core.resource_hub import ResourceHub
 from infra.scheduler.manager import SchedulerManager
@@ -47,11 +48,17 @@ def signal_handler(signum, frame):
 
 
 RESOURCE_HUBS_REGISTRY: dict[str, ResourceHub] = {
-    "superteam": SuperteamBountyListingResourceHub(),
+    "superteam_bounty_listing": SuperteamBountyListingResourceHub(),
+    "superteam_projects_listing": SuperteamProjectsListingResourceHub(),
+
     "luma_calendar": LumaCalendarResourceHub(),
     "luma_nearby": LumaNearbyResourceHub(),
-    "karma": KarmaGrantsResourceHub(),
-    "peerlist": PeerlistJobsResourceHub(),
+
+    # "karma_grants": KarmaGrantsResourceHub(),
+    "peerlist_jobs": PeerlistJobsResourceHub(),
+    
+    "firstdollar_bounties": FirstDollarBountiesResourceHub(),
+    "firstdollar_jobs": FirstDollarJobsResourceHub(), 
 }
 
 

@@ -11,6 +11,7 @@ from shared.constants.timestamp import utc_now
 from app.repository.opportunity import OpportunityRepository
 from shared.schemas.opportunity import OpportunitySchema
 from shared.utils.slug import generate_slug
+from app.utils.text_normalizer import normalize_description_text
 from app.platforms.superteam.models import SuperteamListing, SuperteamListingDetails
 from app.service.monitoring import ScraperMonitor
 import asyncio
@@ -46,12 +47,18 @@ class SuperteamBountyListingResourceHub(ResourceHub):
 
     def fetch(self) -> t.List[t.Dict]:
         start_time = time.time()
+        params = {
+            "tab": "bounties",
+            "status": "open",
+            "sortBy": "Date",
+            "order": "asc",
+        }
         try:
             logger.info(
                 f"📥 Fetching Bounties | Platform: Superteam | "
-                f"Endpoint: {SuperteamAPIRoutes.SUPERTEAM_BOUNTY_LISTINGS.value}"
+                f"Endpoint: {SuperteamAPIRoutes.SUPERTEAM_BOUNTY_LISTINGS.value} | Params: {params}"
             )
-            data = self.api.get(SuperteamAPIRoutes.SUPERTEAM_BOUNTY_LISTINGS)
+            data = self.api.get(SuperteamAPIRoutes.SUPERTEAM_BOUNTY_LISTINGS, params=params)
             if not isinstance(data, list):
                 logger.error(
                     f"❌ Invalid Response Format | Platform: Superteam | "
@@ -273,6 +280,7 @@ class SuperteamBountyListingResourceHub(ResourceHub):
                 
                 if "description" in item:
                     item["description"] = HTMLSanitizerAdvanced().sanitize_with_structure(item["description"])
+                    item["description"] = normalize_description_text(item["description"])
 
                 # Remove unnecessary keys from dictionary to save LLM tokens
                 data[i] = self._pre_process_cleanup(item)

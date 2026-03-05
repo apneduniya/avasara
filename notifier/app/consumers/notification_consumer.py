@@ -13,7 +13,7 @@ Note: The notifier does NOT send messages directly - that's the telegram-bot's j
 import logging
 from typing import Any
 
-from app.formatters.enriched_opportunity import EnrichedOpportunityFormatter
+from app.formatters import FormatResolver, CompactFormat, RichFormat
 from shared.queues import NotificationIntentPayload
 from infra.rabbitmq import RabbitMQClient
 from infra.redis_client import get_redis_client
@@ -40,7 +40,11 @@ class NotificationConsumer:
         self.rate_limiter = RateLimiter()
         self.budget = NotificationBudget()
         self.delivery_dispatcher = DeliveryDispatcher(self.rabbitmq)
-        self.enriched_opportunity_formatter = EnrichedOpportunityFormatter()
+        
+        # Initialize format resolver with available formatters
+        self.format_resolver = FormatResolver()
+        self.format_resolver.register(CompactFormat())
+        self.format_resolver.register(RichFormat())
     
     async def process_message(self, message: dict[str, Any]) -> None:
         """Process a notification intent message.
@@ -90,11 +94,29 @@ class NotificationConsumer:
                 logger.warning(f"Opportunity {payload.opportunity_id} not found")
                 return
             
+            # Get platform for format selection
+            platform = user.opportunity_delivery_channel.preferred_channel if user.opportunity_delivery_channel else None
+            if not platform:
+                logger.debug(f"User {payload.user_id} has no preferred delivery channel, skipping")
+                return
+            
+            # Get formatter based on platform and A/B testing
+            formatter = self.format_resolver.get_formatter(platform, user_id=user.user_id)
+            
+            # Get variant info for tracking
+            format_variant, is_ab_test = self.format_resolver.get_variant_info(user_id=user.user_id)
+            
             # Build notification message
-            message_text, tracking_params = await self.enriched_opportunity_formatter.format(
+            message_text, tracking_params = await formatter.format(
                 opportunity=opportunity,
                 user=user,
-                matched_skills=payload.matched_skills
+                matched_skills=payload.matched_skills,
+                **{
+                    "location_match": payload.location_match,
+                    "platform": platform,
+                    "format_variant": format_variant,
+                    "is_ab_test": is_ab_test
+                }
             )
             
             # Dispatch to enabled delivery channels

@@ -23,14 +23,14 @@ export default function FeaturesCard({
           className,
         )}
       >
-        <h1
+        <h2
           className={cn(
             "md:text-4xl sm:text-3xl text-2xl font-black",
             `text-[${titleColor}]`,
           )}
         >
           {title}
-        </h1>
+        </h2>
         <p
           className={cn("text-sm text-gray-500", `text-[${descriptionColor}]`)}
         >

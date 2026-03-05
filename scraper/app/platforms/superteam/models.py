@@ -1,5 +1,11 @@
-from typing import Optional, List, Dict, Any, Union
+from typing import Any, Dict, List, Optional
+
 from pydantic import BaseModel, Field
+
+
+class SuperteamChapter(BaseModel):
+    id: Optional[str] = None
+
 
 class SuperteamSponsor(BaseModel):
     name: Optional[str] = None
@@ -9,10 +15,13 @@ class SuperteamSponsor(BaseModel):
     st: Optional[bool] = None
     entityName: Optional[str] = None
     isCaution: Optional[bool] = None
+    chapter: Optional[SuperteamChapter] = None
+
 
 class SuperteamCount(BaseModel):
     Comments: Optional[int] = None
     Submission: Optional[int] = None
+
 
 class SuperteamListing(BaseModel):
     id: Optional[str] = None
@@ -34,6 +43,7 @@ class SuperteamListing(BaseModel):
     count: Optional[SuperteamCount] = Field(None, alias="_count")
     sponsor: Optional[SuperteamSponsor] = None
 
+
 class SuperteamPOC(BaseModel):
     id: Optional[str] = None
     firstName: Optional[str] = None
@@ -41,9 +51,11 @@ class SuperteamPOC(BaseModel):
     username: Optional[str] = None
     photo: Optional[str] = None
 
+
 class SuperteamSkill(BaseModel):
     skills: Optional[str] = None
     subskills: Optional[List[str]] = None
+
 
 class SuperteamListingDetails(SuperteamListing):
     description: Optional[str] = None

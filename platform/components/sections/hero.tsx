@@ -25,10 +25,10 @@ export default function HeroSection() {
           <IphoneMockup />
           <div className="absolute bottom-0 m-auto z-10 flex flex-col items-center justify-center">
             <CloudHeading>
-              <h1 className="md:text-5xl text-3xl">Your opportunities</h1>
-              <h1 className="text-blue-primary md:text-5xl text-3xl">
+              <h2 className="md:text-5xl text-3xl font-black">Your opportunities</h2>
+              <h2 className="text-blue-primary md:text-5xl text-3xl font-black">
                 On your DM
-              </h1>
+              </h2>
             </CloudHeading>
           </div>
         </div>
