@@ -77,7 +77,7 @@ async def test_redis_connection() -> bool:
         return False
 
 
-async def set_service_heartbeat(service_name: str, timestamp: str, ttl: int = 60) -> bool:
+async def set_service_heartbeat(service_name: str, timestamp: str, ttl: int = 600) -> bool:
     """Infrastructure: Just writes a heartbeat timestamp to Redis."""
     client = await get_redis_client()
     if not client:

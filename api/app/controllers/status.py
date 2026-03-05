@@ -86,7 +86,7 @@ class StatusController:
             # 2. Background Workers Health (Application Logic)
             bg_services = ["background-tasks", "notifier", "scraper", "ranker"]
             bg_workers_health = {}
-            stale_threshold = 60 # Application rule: 60s is stale
+            stale_threshold = 600 # Application rule: 10m is stale (matches 5m heartbeat + buffer)
             
             for service in bg_services:
                 status = {
