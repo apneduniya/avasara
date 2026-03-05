@@ -42,7 +42,7 @@ Created a comprehensive timestamp utilities suite in `shared/constants/timestamp
 - ✅ `app/service/trending/calculator.py` - Trending score calculations
 
 **Notifier Service:**
-- ✅ `app/formatters/enriched_opportunity.py` - Deadline urgency formatting
+- ✅ `app/formatters/compact_opportunity.py` - Deadline urgency formatting
 
 **Background Tasks Service:**
 - ✅ `app/repository/user_opportunity_interaction.py` - User feedback processing

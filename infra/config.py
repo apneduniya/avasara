@@ -141,6 +141,11 @@ class Config(BaseSettings):
     LOCATION_FILTER_ENABLED: bool = True  # Feature flag to enable/disable location filtering
     LOCATION_GEOCODE_CACHE_TTL: int = 60 * 60 * 24 * 7  # 7 days cache TTL for geocoding results
 
+    # Notification Format Configuration
+    NOTIFICATION_FORMAT_AB_ENABLED: bool = False
+    NOTIFICATION_FORMAT_DEFAULT: str = "rich"
+    NOTIFICATION_FORMAT_OVERRIDE: str = ""
+
     # LLM Rate Limiting Configuration
     LLM_CHUNK_SIZE: int = 5  # Number of opportunities to process per LLM call (reduced from 10 to avoid truncation)
     LLM_MAX_CONCURRENT_REQUESTS: int = 1  # Maximum concurrent LLM API requests (reduced to avoid rate limits)
