@@ -117,7 +117,7 @@ dependencies = [
     "opentelemetry-proto==1.37.0",
     "opentelemetry-sdk==1.37.0",
     "opentelemetry-semantic-conventions==0.58b0",
-    "orjson==3.11.3",
+    "orjson==3.11.6",
     "overrides==7.7.0",
     "packaging==25.0",
     "pamqp==3.3.0",
