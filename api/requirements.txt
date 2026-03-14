@@ -624,7 +624,7 @@ pygments==2.19.2
     #   ipython
     #   ipython-pygments-lexers
     #   rich
-pyjwt==2.10.1
+pyjwt==2.12.0
     # via
     #   avasara (.././pyproject.toml)
     #   crewai
