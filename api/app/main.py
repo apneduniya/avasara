@@ -23,6 +23,7 @@ from app.controllers.invite_code import invite_code_router
 from app.controllers.status import status_router
 from app.controllers.stats import stats_router
 from app.controllers.notification import notification_router
+from app.controllers.whatsapp_webhook import whatsapp_webhook_router
 
 
 if config.SENTRY_ENABLED:
@@ -149,6 +150,7 @@ def create_application() -> FastAPI:
     app.include_router(status_router, prefix="/status", tags=["status"])
     app.include_router(stats_router, prefix="/stats", tags=["stats"])
     app.include_router(notification_router, prefix="/notifications", tags=["notifications"])
+    app.include_router(whatsapp_webhook_router, prefix="/webhooks/whatsapp", tags=["webhooks"])
 
     # Metrics
     app.add_route("/metrics", metrics_endpoint)

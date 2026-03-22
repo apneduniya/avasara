@@ -72,6 +72,14 @@ class Config(BaseSettings):
     TELEGRAM_BOT_TOKEN: str = ""
     TELEGRAM_BOT_TIMEOUT: int = 60
     TELEGRAM_BOT_CONNECT_TIMEOUT: int = 30
+
+    # WhatsApp (MSG91 transport) — see infra/whatsapp/msg91.py
+    MSG91_AUTHKEY: str = ""
+    MSG91_WHATSAPP_BASE_URL: str = "https://control.msg91.com"
+    MSG91_WHATSAPP_SEND_PATH: str = "/api/v5/whatsapp/whatsapp-outbound-message/"
+    MSG91_WHATSAPP_INTEGRATED_NUMBER: str = ""  # Business WA number, digits with country code (e.g. 9180...)
+    MSG91_WHATSAPP_REQUEST_TIMEOUT_S: float = 30.0
+    WHATSAPP_INBOUND_WEBHOOK_SECRET: str = ""  # If set, require matching X-Avasara-Webhook-Secret header or webhook_secret query param
     
     # Discord Monitoring Configuration
     DISCORD_MONITORING_WEBHOOK_URL: str = ""
