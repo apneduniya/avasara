@@ -1,0 +1,27 @@
+---
+description: Next.js platform app — routing, API client, auth, and UI stack
+globs: platform/**/*.ts,platform/**/*.tsx
+alwaysApply: false
+---
+
+# Platform (`platform/`)
+
+**Stack**
+
+- Next.js 16 App Router, React 19, Tailwind 4, Radix UI, TanStack Query, Better Auth (+ Telegram plugin), Zod + react-hook-form, axios.
+
+**Backend access**
+
+- Use `platform/utils/backend-api.ts` (`apiClient`) for authenticated calls to the FastAPI backend — requires `NEXT_PUBLIC_API_BASE_URL`, session token flow via `/api/auth/get-session-token`, `withCredentials: true`.
+- Prefer colocating fetch logic in `platform/services/` and types in `platform/types/`.
+
+**Structure**
+
+- `app/` — routes, layouts, Route Handlers (`app/api/...`).
+- `components/` — UI and sections; reuse `components/ui/` primitives.
+- `hooks/`, `lib/`, `utils/` — client hooks, auth client, helpers.
+
+**Conventions**
+
+- Match existing component and Tailwind patterns; avoid new global state unless the codebase already uses the same approach.
+- SEO: follow existing `sitemap`, metadata, and schema components under `components/seo/`.
