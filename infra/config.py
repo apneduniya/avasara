@@ -153,6 +153,8 @@ class Config(BaseSettings):
     NOTIFICATION_FORMAT_AB_ENABLED: bool = False
     NOTIFICATION_FORMAT_DEFAULT: str = "rich"
     NOTIFICATION_FORMAT_OVERRIDE: str = ""
+    # When True, notifier skips notification.intent (ranker skill-match) only; welcome_match and other flows still send.
+    OPPORTUNITY_NOTIFICATIONS_PAUSED: bool = False
 
     # LLM Rate Limiting Configuration
     LLM_CHUNK_SIZE: int = 5  # Number of opportunities to process per LLM call (reduced from 10 to avoid truncation)

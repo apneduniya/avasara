@@ -23,6 +23,7 @@ from policies.budget import NotificationBudget
 from app.repository.opportunity import OpportunityRepository
 from app.repository.users_profile import UsersProfileRepository
 from app.delivery.dispatcher import DeliveryDispatcher
+from infra.config import config
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +61,13 @@ class NotificationConsumer:
                 f"Opportunity: {payload.opportunity_id} | "
                 f"Relevance: {payload.relevance_score:.2f}"
             )
-            
+
+            if config.OPPORTUNITY_NOTIFICATIONS_PAUSED:
+                logger.info(
+                    "Opportunity notifications paused (OPPORTUNITY_NOTIFICATIONS_PAUSED); skipping notification intent"
+                )
+                return
+
             # Check rate limit
             if not await self.rate_limiter.can_notify(payload.user_id):
                 logger.info(f"Rate limited: user {payload.user_id}")
