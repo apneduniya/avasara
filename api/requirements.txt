@@ -693,7 +693,7 @@ regex==2025.9.1
     #   avasara (.././pyproject.toml)
     #   crewai
     #   tiktoken
-requests==2.32.5
+requests==2.33.0
     # via
     #   avasara (.././pyproject.toml)
     #   composio-core
