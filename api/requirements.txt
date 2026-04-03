@@ -374,7 +374,7 @@ limits==5.6.0
     # via
     #   avasara (.././pyproject.toml)
     #   slowapi
-litellm==1.74.9
+litellm==1.83.0
     # via
     #   avasara (.././pyproject.toml)
     #   crewai
