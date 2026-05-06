@@ -21,7 +21,13 @@ class AvasaraAPIClient:
         type_: str | None = None,
         location: str | None = None,
         remote: bool = False,
+        skills: list[str] | None = None,
+        min_reward: float | None = None,
+        max_reward: float | None = None,
+        deadline: str | None = None,
+        expired: bool = False,
         sort_by: str = "relevance",
+        currency: str | None = None,
         limit: int = 10,
     ) -> list[dict[str, Any]]:
         params: dict[str, Any] = {
@@ -29,6 +35,7 @@ class AvasaraAPIClient:
             "size": max(1, min(20, limit)),
             "sort_by": sort_by,
             "remote": str(remote).lower(),
+            "expired": str(expired).lower(),
         }
         if query:
             params["q"] = query
@@ -36,17 +43,43 @@ class AvasaraAPIClient:
             params["type"] = type_
         if location:
             params["location"] = location
+        if skills:
+            params["skills"] = skills
+        if min_reward is not None:
+            params["min_reward"] = min_reward
+        if max_reward is not None:
+            params["max_reward"] = max_reward
+        if deadline:
+            params["deadline"] = deadline
+        if currency:
+            params["currency"] = currency
 
         try:
             resp = await self._client.get("/opportunities/search", params=params)
             resp.raise_for_status()
         except httpx.HTTPError as e:
-            logger.warning("avasara /opportunity/search failed: %s", e)
+            logger.warning("avasara /opportunities/search failed: %s", e)
             return []
 
         body = resp.json()
         page = (body or {}).get("data") or {}
         return page.get("data") or []
+
+    async def get_opportunity(self, slug_or_id: str) -> dict[str, Any] | None:
+        try:
+            resp = await self._client.get(f"/opportunities/{slug_or_id}")
+            resp.raise_for_status()
+        except httpx.HTTPStatusError as e:
+            if e.response.status_code == 404:
+                return None
+            logger.warning("avasara /opportunities/%s failed: %s", slug_or_id, e)
+            return None
+        except httpx.HTTPError as e:
+            logger.warning("avasara /opportunities/%s failed: %s", slug_or_id, e)
+            return None
+
+        body = resp.json()
+        return (body or {}).get("data")
 
     async def aclose(self) -> None:
         await self._client.aclose()

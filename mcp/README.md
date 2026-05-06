@@ -7,12 +7,16 @@ This is a **distribution experiment** — see the design doc at
 `~/.gstack/projects/apneduniya-avasara/` for the rationale, kill criterion, and
 v2 trigger.
 
-## What it exposes (v1)
+## What it exposes
 
-One tool: `search_opportunities(query, type, location, remote, sort_by, limit)`.
+Two tools:
 
-No auth. No personalization. No bookmarks. v1 is the smallest possible thing
-that lets us learn whether anyone wants this on Poke.
+- `search_opportunities(query, type, location, remote, skills, min_reward, max_reward, deadline, expired, sort_by, currency, limit)`
+- `get_opportunity(slug_or_id)`
+
+No auth. No personalization. No bookmarks. Search returns rich public comparison
+fields; the detail tool fetches one full public opportunity by id, slug, or
+view_link.
 
 ## How Poke users install it
 
