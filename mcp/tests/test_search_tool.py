@@ -4,6 +4,7 @@ from mcp.server.fastmcp import FastMCP
 
 from app.tools.search import (
     _normalize,
+    _prepare_batch_queries,
     _slug_or_id_from_input,
     normalize_opportunity_type,
     register,
@@ -134,9 +135,11 @@ class SearchToolNormalizationTests(unittest.TestCase):
         register(mcp)
 
         search_tool = mcp._tool_manager.get_tool("search_opportunities")
+        batch_tool = mcp._tool_manager.get_tool("batch_search_opportunities")
         get_tool = mcp._tool_manager.get_tool("get_opportunity")
 
         search_props = search_tool.parameters["properties"]
+        batch_props = batch_tool.parameters["properties"]
         get_props = get_tool.parameters["properties"]
         for field in [
             "query",
@@ -156,6 +159,32 @@ class SearchToolNormalizationTests(unittest.TestCase):
             self.assertTrue(search_props[field]["description"])
         self.assertIn("description", get_props["slug_or_id"])
         self.assertIn("bounty", search_props["type"]["anyOf"][0]["enum"])
+        self.assertIn("description", batch_props["queries"])
+        self.assertIn("array", batch_props["queries"]["type"])
+        self.assertNotEqual(search_props["query"]["anyOf"][0].get("type"), "array")
+
+    def test_prepare_batch_queries_trims_dedupes_and_caps(self):
+        queries = _prepare_batch_queries(
+            [
+                "  remote rust jobs  ",
+                "REMOTE RUST JOBS",
+                "",
+                "grants",
+                "hackathons",
+                "fellowships",
+                "scholarships",
+                "events",
+            ]
+        )
+
+        self.assertEqual(
+            queries,
+            ["remote rust jobs", "grants", "hackathons", "fellowships", "scholarships"],
+        )
+
+    def test_prepare_batch_queries_rejects_empty_list_after_trimming(self):
+        with self.assertRaises(ValueError):
+            _prepare_batch_queries(["  ", ""])
 
 
 if __name__ == "__main__":

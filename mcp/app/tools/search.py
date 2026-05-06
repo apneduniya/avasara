@@ -52,6 +52,8 @@ OpportunityType = Literal[
 ]
 Deadline = Literal["day", "week", "month", "year"]
 SortBy = Literal["relevance", "trending", "newest", "deadline"]
+MAX_BATCH_QUERIES = 5
+MAX_BATCH_QUERY_CHARS = 120
 
 SAFE_OPPORTUNITY_FIELDS = [
     "id",
@@ -156,6 +158,88 @@ def _client_ip(ctx: Context | None) -> str | None:
     return getattr(client, "host", None) if client else None
 
 
+def _prepare_batch_queries(queries: list[str]) -> list[str]:
+    prepared: list[str] = []
+    seen: set[str] = set()
+
+    for raw_query in queries:
+        query = raw_query.strip()[:MAX_BATCH_QUERY_CHARS]
+        if not query:
+            continue
+
+        key = query.casefold()
+        if key in seen:
+            continue
+
+        prepared.append(query)
+        seen.add(key)
+
+        if len(prepared) == MAX_BATCH_QUERIES:
+            break
+
+    if not prepared:
+        raise ValueError("queries must contain at least one non-empty query")
+
+    return prepared
+
+
+async def _search_avasara(
+    *,
+    query: str | None,
+    type_: str | None,
+    location: str | None,
+    remote: bool,
+    skills: list[str] | None,
+    min_reward: float | None,
+    max_reward: float | None,
+    deadline: str | None,
+    expired: bool,
+    sort_by: str,
+    currency: str | None,
+    limit: int,
+) -> list[dict[str, Any]]:
+    clamped_limit = max(1, min(20, limit))
+    cache_key = (
+        query or "",
+        type_ or "",
+        location or "",
+        remote,
+        tuple(skills or []),
+        min_reward,
+        max_reward,
+        deadline or "",
+        expired,
+        sort_by,
+        currency or "",
+        clamped_limit,
+    )
+    cached = search_cache.get(cache_key)
+    if cached is not None:
+        return cached
+
+    client = get_client()
+    rows = await client.search_opportunities(
+        query=query,
+        type_=type_,
+        location=location,
+        remote=remote,
+        skills=skills,
+        min_reward=min_reward,
+        max_reward=max_reward,
+        deadline=deadline,
+        expired=expired,
+        sort_by=sort_by,
+        currency=currency,
+        limit=clamped_limit,
+    )
+    normalized = [_normalize(r) for r in rows]
+    # Skip caching empty results so a transient API error / 404 / cold cache
+    # doesn't poison the next 60s of identical queries.
+    if normalized:
+        search_cache.set(cache_key, normalized)
+    return normalized
+
+
 def register(mcp: FastMCP) -> None:
     @mcp.tool()
     async def search_opportunities(
@@ -230,27 +314,7 @@ def register(mcp: FastMCP) -> None:
         # log_query_event is best-effort and swallows its own exceptions.
         asyncio.create_task(log_query_event(hashed, query, normalized_type, location))
 
-        clamped_limit = max(1, min(20, limit))
-        cache_key = (
-            query or "",
-            normalized_type or "",
-            location or "",
-            remote,
-            tuple(skills or []),
-            min_reward,
-            max_reward,
-            deadline or "",
-            expired,
-            sort_by,
-            currency or "",
-            clamped_limit,
-        )
-        cached = search_cache.get(cache_key)
-        if cached is not None:
-            return cached
-
-        client = get_client()
-        rows = await client.search_opportunities(
+        return await _search_avasara(
             query=query,
             type_=normalized_type,
             location=location,
@@ -262,14 +326,91 @@ def register(mcp: FastMCP) -> None:
             expired=expired,
             sort_by=sort_by,
             currency=currency,
-            limit=clamped_limit,
+            limit=limit,
         )
-        normalized = [_normalize(r) for r in rows]
-        # Skip caching empty results so a transient API error / 404 / cold cache
-        # doesn't poison the next 60s of identical queries.
-        if normalized:
-            search_cache.set(cache_key, normalized)
-        return normalized
+
+    @mcp.tool()
+    async def batch_search_opportunities(
+        ctx: Context,
+        queries: Annotated[
+            list[str],
+            Field(
+                description=(
+                    "Independent search texts to run in parallel. Executes up to 5 unique non-empty "
+                    "queries after trimming each query to 120 characters."
+                )
+            ),
+        ],
+        type: Annotated[
+            OpportunityType | None,
+            Field(
+                description=(
+                    "Opportunity type or category shared by every query. Supports job, internship, "
+                    "freelance, hackathon, scholarship, fellowship, grant, events, other, plus aliases "
+                    "bounty, bounties, event, project, and projects."
+                )
+            ),
+        ] = None,
+        location: Annotated[
+            str | None,
+            Field(description="Location text shared by every query, such as India, Bengaluru, London, or remote."),
+        ] = None,
+        remote: Annotated[
+            bool,
+            Field(description="When true, only return remote or location-unspecified opportunities."),
+        ] = False,
+        skills: Annotated[
+            list[str] | None,
+            Field(description="Skills to match against extracted opportunity skills for every query."),
+        ] = None,
+        limit_per_query: Annotated[
+            int,
+            Field(description="Maximum results per query. Clamped to the range 1 through 10."),
+        ] = 5,
+    ) -> dict[str, list[dict[str, Any]]]:
+        """Run a small read-only batch of Avasara opportunity searches grouped by query."""
+        ip = _client_ip(ctx)
+        hashed = hash_ip(ip)
+
+        try:
+            bucket.consume(hashed)
+        except RateLimited as e:
+            raise RuntimeError(str(e))
+
+        prepared_queries = _prepare_batch_queries(queries)
+        normalized_type = normalize_opportunity_type(type)
+        clamped_limit = max(1, min(10, limit_per_query))
+
+        for prepared_query in prepared_queries:
+            breadcrumb(prepared_query, normalized_type, location)
+            asyncio.create_task(log_query_event(hashed, prepared_query, normalized_type, location))
+
+        results = await asyncio.gather(
+            *[
+                _search_avasara(
+                    query=prepared_query,
+                    type_=normalized_type,
+                    location=location,
+                    remote=remote,
+                    skills=skills,
+                    min_reward=None,
+                    max_reward=None,
+                    deadline=None,
+                    expired=False,
+                    sort_by="relevance",
+                    currency=None,
+                    limit=clamped_limit,
+                )
+                for prepared_query in prepared_queries
+            ]
+        )
+
+        return {
+            "results_by_query": [
+                {"query": prepared_query, "results": query_results}
+                for prepared_query, query_results in zip(prepared_queries, results, strict=True)
+            ]
+        }
 
     @mcp.tool()
     async def get_opportunity(

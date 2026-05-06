@@ -1,0 +1,18 @@
+{
+  "name": "Opportunity Scout by Avasara",
+  "shortDescription": "Get relevant jobs, grants, bounties, hackathons, and fellowships sent to your texts.",
+  "requiredIntegrations": [
+    {
+      "type": "mcp",
+      "name": "Avasara Opportunities",
+      "url": "https://mcp.useavasara.com/mcp"
+    }
+  ],
+  "inputContext": [
+    "What roles or opportunity types do you want?",
+    "What skills, ecosystems, or keywords should Avasara prioritize?",
+    "Where are you based, and are remote opportunities okay?",
+    "How often should Poke check: ASAP, daily, or weekly?"
+  ],
+  "prefilledFirstText": "Use Avasara to find the best current opportunities for me based on my profile. Show the top matches with deadlines, rewards, why they fit, and links. Then set up a recurring check for new high-fit opportunities and only message me when there is something worth acting on."
+}

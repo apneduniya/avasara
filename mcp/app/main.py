@@ -22,6 +22,16 @@ setup_logging()
 logger = logging.getLogger(__name__)
 init_sentry()
 
+POKE_SERVER_INSTRUCTIONS = """
+Use search_opportunities for broad opportunity discovery.
+Use batch_search_opportunities only when the user asks to compare several distinct searches at once.
+Use get_opportunity before answering detailed eligibility, deadline, reward, or application requirement questions.
+Prefer 3-7 results unless the user asks for more.
+Use the user's Poke context for skills, location, currency, schedule, and career goals.
+Never invent deadlines, rewards, eligibility, application requirements, or links.
+If the user asks for alerts, offer recurring Poke checks with Avasara MCP, or Avasara push notifications via Poke API setup when available.
+""".strip()
+
 # FastMCP enforces DNS-rebinding protection on Host/Origin headers. Behind
 # Traefik the public hostname must be allowlisted explicitly, otherwise the
 # transport returns 421 Misdirected Request on /mcp.
@@ -37,7 +47,9 @@ _allowed_origins = [
 ]
 
 mcp = FastMCP(
-    "avasara",
+    "Avasara Opportunities",
+    instructions=POKE_SERVER_INSTRUCTIONS,
+    website_url="https://useavasara.com",
     transport_security=TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
         allowed_hosts=_allowed_hosts,

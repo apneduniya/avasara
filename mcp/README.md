@@ -7,16 +7,37 @@ This is a **distribution experiment** — see the design doc at
 `~/.gstack/projects/apneduniya-avasara/` for the rationale, kill criterion, and
 v2 trigger.
 
-## What it exposes
+## What It Exposes
 
-Two tools:
+Three public, read-only tools:
 
 - `search_opportunities(query, type, location, remote, skills, min_reward, max_reward, deadline, expired, sort_by, currency, limit)`
+- `batch_search_opportunities(queries, type, location, remote, skills, limit_per_query)`
 - `get_opportunity(slug_or_id)`
 
-No auth. No personalization. No bookmarks. Search returns rich public comparison
-fields; the detail tool fetches one full public opportunity by id, slug, or
-view_link.
+Keep `search_opportunities.query` as one string. Use `batch_search_opportunities`
+only for a small set of independent searches; it trims, dedupes, and executes at
+most five queries.
+
+No auth. No personalization. No bookmarks. Search returns rich public
+comparison fields; the detail tool fetches one full public opportunity by id,
+slug, or view_link.
+
+## Poke Integration
+
+Integration name: `Avasara Opportunities`
+
+Description: Find high-fit jobs, internships, grants, bounties, hackathons,
+scholarships, fellowships, and events from Avasara.
+
+Tags: `Developer`, `Students`, `Productivity`, `Career`, `Grants`
+
+Required MCP server: `https://mcp.useavasara.com/mcp`
+
+Auth default: no auth for public search.
+
+See [mcp/poke/README.md](poke/README.md) for the recipe package and notification
+strategy.
 
 ## How Poke users install it
 
