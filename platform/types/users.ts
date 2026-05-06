@@ -13,13 +13,15 @@ export interface VideoEditorsProfile {
 }
 
 export interface OpportunityDeliveryChannel {
-  preferred_channel?: "telegram" | "whatsapp" | null;
+  preferred_channel?: "telegram" | "whatsapp" | "poke" | null;
   is_telegram?: boolean;
   telegram_username?: string | null;
   telegram_chat_id?: number | null;
   is_whatsapp?: boolean;
   whatsapp_phone_number?: string | null;
   whatsapp_verified?: boolean;
+  is_poke?: boolean;
+  poke_key_hint?: string | null;
   is_email?: boolean;
   has_delivery_channel_connected_before?: boolean;
 }

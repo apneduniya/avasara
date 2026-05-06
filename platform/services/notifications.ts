@@ -2,7 +2,7 @@ import { ApiResponse } from "@/types/api";
 import { buildApiResponse } from "@/utils/build-api-response";
 import { callBackendApi } from "@/utils/backend-api";
 import { BackendApiEndpoint } from "@/data/backend-api-endpoints";
-import { INotificationPreferences, IUpdateNotificationPreferencesRequest, IDeliveryChannelStatus } from "@/types/notifications";
+import { INotificationPreferences, IUpdateNotificationPreferencesRequest, IDeliveryChannelStatus, IPokeConnectionResponse } from "@/types/notifications";
 
 export class NotificationsService {
   async getPreferences(): Promise<ApiResponse<INotificationPreferences>> {
@@ -108,6 +108,59 @@ export class NotificationsService {
       return buildApiResponse({
         success: false,
         error: error instanceof Error ? error.message : "Failed to get Telegram bot link",
+      });
+    }
+  }
+
+  async connectPoke(apiKey: string): Promise<ApiResponse<IPokeConnectionResponse>> {
+    try {
+      const response = await callBackendApi<IPokeConnectionResponse>({
+        endpoint: BackendApiEndpoint.NOTIFICATIONS_POKE_CONNECT,
+        method: "POST",
+        data: { api_key: apiKey },
+      });
+
+      if (!response.success) {
+        return buildApiResponse({
+          success: false,
+          error: response.error || "Failed to connect Poke",
+        });
+      }
+
+      return buildApiResponse({
+        success: true,
+        data: response.data,
+      });
+    } catch (error) {
+      return buildApiResponse({
+        success: false,
+        error: error instanceof Error ? error.message : "Failed to connect Poke",
+      });
+    }
+  }
+
+  async disconnectPoke(): Promise<ApiResponse<IPokeConnectionResponse>> {
+    try {
+      const response = await callBackendApi<IPokeConnectionResponse>({
+        endpoint: BackendApiEndpoint.NOTIFICATIONS_POKE_DISCONNECT,
+        method: "DELETE",
+      });
+
+      if (!response.success) {
+        return buildApiResponse({
+          success: false,
+          error: response.error || "Failed to disconnect Poke",
+        });
+      }
+
+      return buildApiResponse({
+        success: true,
+        data: response.data,
+      });
+    } catch (error) {
+      return buildApiResponse({
+        success: false,
+        error: error instanceof Error ? error.message : "Failed to disconnect Poke",
       });
     }
   }

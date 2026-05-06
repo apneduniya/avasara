@@ -23,13 +23,15 @@ logger = logging.getLogger(__name__)
 init_sentry()
 
 POKE_SERVER_INSTRUCTIONS = """
-Use search_opportunities for broad opportunity discovery.
+Use search_opportunities for discovery and return 3-5 strong matches unless the user asks otherwise.
 Use batch_search_opportunities only when the user asks to compare several distinct searches at once.
-Use get_opportunity before answering detailed eligibility, deadline, reward, or application requirement questions.
-Prefer 3-7 results unless the user asks for more.
+Use get_opportunity before answering detailed eligibility, requirements, reward, deadline, or application questions.
+When responding, summarize each opportunity as title, organization, reward/deadline if known, why it may fit, and link.
 Use the user's Poke context for skills, location, currency, schedule, and career goals.
+Say "not listed" for missing deadline, reward, eligibility, or requirements.
+Never expose raw tool fields or internal database metadata to the user.
 Never invent deadlines, rewards, eligibility, application requirements, or links.
-If the user asks for alerts, offer recurring Poke checks with Avasara MCP, or Avasara push notifications via Poke API setup when available.
+For alerts, prefer instant Avasara push via Poke API when connected; use recurring Poke checks only as fallback.
 """.strip()
 
 # FastMCP enforces DNS-rebinding protection on Host/Origin headers. Behind

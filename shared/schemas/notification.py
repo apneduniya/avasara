@@ -1,5 +1,5 @@
 from enum import Enum
-from typing import Literal, Optional, Dict
+from typing import Literal, Optional
 from pydantic import BaseModel
 from shared.schemas.users_profile import OpportunityDeliveryChannel
 
@@ -8,11 +8,22 @@ class ChannelStatus(str, Enum):
     ACTIVE = "active"
     CONNECTED = "connected"
     NOT_CONNECTED = "not_connected"
+    ERROR = "error"
 
 class DeliveryChannelStatusResponse(BaseModel):
     """Response schema for individual channel statuses."""
     telegram: ChannelStatus
     whatsapp: ChannelStatus
+    poke: ChannelStatus
+
+
+class PokeConnectRequest(BaseModel):
+    api_key: str
+
+
+class PokeConnectionResponse(BaseModel):
+    status: ChannelStatus
+    key_hint: str | None = None
 
 class NotificationPreferencesResponse(BaseModel):
     """Response schema for notification preferences."""

@@ -63,6 +63,32 @@ export function useNotificationPreferences() {
     },
   });
 
+  const connectPokeMutation = useMutation({
+    mutationFn: (apiKey: string) => notificationsService.connectPoke(apiKey),
+    onSuccess: (response) => {
+      if (response.success) {
+        queryClient.invalidateQueries({ queryKey: notificationsKeys.preferences() });
+        queryClient.invalidateQueries({ queryKey: notificationsKeys.channelsStatus() });
+        if (userId) {
+          queryClient.invalidateQueries({ queryKey: authKeys.profile(userId) });
+        }
+      }
+    },
+  });
+
+  const disconnectPokeMutation = useMutation({
+    mutationFn: () => notificationsService.disconnectPoke(),
+    onSuccess: (response) => {
+      if (response.success) {
+        queryClient.invalidateQueries({ queryKey: notificationsKeys.preferences() });
+        queryClient.invalidateQueries({ queryKey: notificationsKeys.channelsStatus() });
+        if (userId) {
+          queryClient.invalidateQueries({ queryKey: authKeys.profile(userId) });
+        }
+      }
+    },
+  });
+
   const getTelegramBotLink = async () => {
     const response = await notificationsService.getTelegramBotLink();
     if (!response.success) throw new Error(response.error);
@@ -76,6 +102,10 @@ export function useNotificationPreferences() {
     error: preferencesError || statusError,
     updatePreferences: updateMutation.mutateAsync,
     isUpdating: updateMutation.isPending,
+    connectPoke: connectPokeMutation.mutateAsync,
+    disconnectPoke: disconnectPokeMutation.mutateAsync,
+    isPokeConnecting: connectPokeMutation.isPending,
+    isPokeDisconnecting: disconnectPokeMutation.isPending,
     getTelegramBotLink,
     refetch: refetchPreferences,
     refetchStatus,

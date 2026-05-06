@@ -20,7 +20,7 @@ class CompactFormat(BaseOpportunityFormatter):
     """Formatter for creating concise, scannable opportunity notifications."""
     
     format_id = "compact"
-    supported_platforms = ["telegram", "whatsapp"]
+    supported_platforms = ["telegram", "whatsapp", "poke"]
     
     def _build_message_lines(
         self,
@@ -100,4 +100,3 @@ class CompactFormat(BaseOpportunityFormatter):
             await self._cache_message(cache_key, formatted_message, tracking_params, opportunity.id or 0)
         
         return formatted_message, tracking_params
-

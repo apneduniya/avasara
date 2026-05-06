@@ -80,6 +80,11 @@ class Config(BaseSettings):
     MSG91_WHATSAPP_INTEGRATED_NUMBER: str = ""  # Business WA number, digits with country code (e.g. 9180...)
     MSG91_WHATSAPP_REQUEST_TIMEOUT_S: float = 30.0
     WHATSAPP_INBOUND_WEBHOOK_SECRET: str = ""  # If set, require matching X-Avasara-Webhook-Secret header or webhook_secret query param
+
+    # Poke API push notification beta
+    POKE_API_BASE_URL: str = "https://poke.com/api/v1"
+    POKE_CREDENTIAL_ENCRYPTION_KEY: str = ""
+    POKE_CONNECT_SEND_TEST_MESSAGE: bool = True
     
     # Discord Monitoring Configuration
     DISCORD_MONITORING_WEBHOOK_URL: str = ""
@@ -213,4 +218,3 @@ class Config(BaseSettings):
 
 
 config = Config()
-

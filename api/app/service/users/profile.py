@@ -1,4 +1,4 @@
-from typing import List, Dict, Any
+from typing import List, Any
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import BackgroundTasks
 from app.core.logging import logger
@@ -7,6 +7,7 @@ from app.repository.users_profile import UsersProfileRepository
 from app.service.core.queue_publisher import QueuePublisher
 from shared.constants.timestamp import utc_now
 from datetime import timedelta
+from sqlalchemy.orm.attributes import flag_modified
 
 
 class UserProfileAlreadyExistsError(Exception):
@@ -184,22 +185,27 @@ class UsersProfileService:
         Returns:
             Normalized delivery channel data
         """
-        # Ensure only one channel is enabled at a time
+        # Ensure only one primary push channel is enabled at a time
         is_telegram = channel_data.get('is_telegram', False)
         is_whatsapp = channel_data.get('is_whatsapp', False)
+        is_poke = channel_data.get('is_poke', False)
 
-        # If both are set, prefer the one that was explicitly enabled in the update
-        if is_telegram and is_whatsapp:
-            # Check if this is a new selection (value is True, not just inherited)
-            # For now, we'll default to telegram if both are somehow set
-            logger.warning("Both Telegram and WhatsApp channels enabled, defaulting to single channel logic")
-            is_whatsapp = False  # Default to telegram if both set
+        enabled = [name for name, flag in [("telegram", is_telegram), ("whatsapp", is_whatsapp), ("poke", is_poke)] if flag]
+        if len(enabled) > 1:
+            preferred = channel_data.get('preferred_channel')
+            selected = preferred if preferred in enabled else enabled[-1]
+            logger.warning("Multiple delivery channels enabled, keeping preferred channel %s active", selected)
+            is_telegram = selected == "telegram"
+            is_whatsapp = selected == "whatsapp"
+            is_poke = selected == "poke"
 
         # Set preferred_channel based on enabled channel
         if is_telegram:
             channel_data['preferred_channel'] = 'telegram'
         elif is_whatsapp:
             channel_data['preferred_channel'] = 'whatsapp'
+        elif is_poke:
+            channel_data['preferred_channel'] = 'poke'
         else:
             # No channel enabled, keep existing preferred_channel or set to None
             if 'preferred_channel' not in channel_data:
@@ -210,6 +216,8 @@ class UsersProfileService:
             channel_data['is_telegram'] = False
         if not is_whatsapp:
             channel_data['is_whatsapp'] = False
+        if not is_poke:
+            channel_data['is_poke'] = False
 
         return channel_data
 
@@ -263,9 +271,12 @@ class UsersProfileService:
                     # Check WhatsApp
                     if update_channel.get('is_whatsapp', False) and not existing_channel_info.get('is_whatsapp', False):
                         newly_connected_channels.append('whatsapp')
-
                     # If connecting for the first time, mark as onboarded in the channel JSON
-                    if not was_already_onboarded and (update_channel.get('is_telegram', False) or update_channel.get('is_whatsapp', False)):
+                    if not was_already_onboarded and (
+                        update_channel.get('is_telegram', False)
+                        or update_channel.get('is_whatsapp', False)
+                        or update_channel.get('is_poke', False)
+                    ):
                         update_channel['has_delivery_channel_connected_before'] = True # type: ignore
                         update_dict['opportunity_delivery_channel'] = update_channel
 
@@ -432,4 +443,52 @@ class UsersProfileService:
             return True, "Current location updated successfully"
         except Exception as e:
             logger.error(f"Error updating current location for user {user_id}: {e}", exc_info=True)
+            raise
+
+    async def set_poke_delivery_channel(
+        self,
+        user_id: str,
+        *,
+        enabled: bool,
+        key_hint: str | None = None,
+        session: AsyncSession | None = None,
+    ) -> UserProfileSchema:
+        """Enable or disable Poke in the delivery-channel JSON without storing secrets."""
+        try:
+            user_profile = await self.users_profile_repository.get_by_user_id(user_id, session=session)
+            if not user_profile:
+                raise UserProfileNotFoundError()
+
+            channel = user_profile.opportunity_delivery_channel
+            channel_data: dict[str, Any] = dict(channel) if isinstance(channel, dict) else {}
+
+            if enabled:
+                channel_data.update(
+                    {
+                        "is_poke": True,
+                        "poke_key_hint": key_hint,
+                        "preferred_channel": "poke",
+                        "is_telegram": False,
+                        "is_whatsapp": False,
+                        "has_delivery_channel_connected_before": True,
+                    }
+                )
+                if not getattr(user_profile, 'onboarding_completed', False):
+                    setattr(user_profile, "onboarding_completed", True)
+                    setattr(user_profile, "onboarding_completed_at", utc_now())
+            else:
+                channel_data["is_poke"] = False
+                channel_data["poke_key_hint"] = None
+                if channel_data.get("preferred_channel") == "poke":
+                    channel_data["preferred_channel"] = None
+
+            setattr(user_profile, "opportunity_delivery_channel", channel_data)
+            flag_modified(user_profile, "opportunity_delivery_channel")
+            await self.users_profile_repository.save(user_profile, session=session)
+
+            updated_schema = UserProfileSchema.from_orm_entity(user_profile)
+            updated_schema.onboarding_status = True
+            return updated_schema
+        except Exception as e:
+            logger.error(f"Error setting Poke delivery channel for user {user_id}: {e}", exc_info=True)
             raise

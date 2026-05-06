@@ -1,6 +1,8 @@
 import asyncio
 import logging
+import os
 from typing import Annotated, Any, Literal
+from datetime import datetime
 from urllib.parse import urlparse
 
 from mcp.server.fastmcp import Context, FastMCP
@@ -135,6 +137,181 @@ def _normalize(opp: dict[str, Any]) -> dict[str, Any]:
     return normalized
 
 
+def _first_text(*values: Any, fallback: str = "not listed") -> str:
+    for value in values:
+        if isinstance(value, str) and value.strip():
+            return sanitize_text(value) or ""
+        if value is not None and not isinstance(value, (dict, list)):
+            return sanitize_text(str(value)) or ""
+    return fallback
+
+
+def _listify(value: Any) -> list[str]:
+    if isinstance(value, list):
+        return [sanitize_text(str(item)) or "" for item in value if str(item).strip()]
+    if isinstance(value, str) and value.strip():
+        return [sanitize_text(value) or ""]
+    return []
+
+
+def _details_dict(opp: dict[str, Any]) -> dict[str, Any]:
+    details = opp.get("details")
+    if isinstance(details, dict):
+        return _sanitize_value(details)
+    return {}
+
+
+def _public_ref(opp: dict[str, Any]) -> str:
+    slug = opp.get("slug")
+    if isinstance(slug, str) and slug.strip():
+        return sanitize_text(slug) or ""
+    return sanitize_text(str(opp.get("id") or "unknown")) or ""
+
+
+def _public_link(opp: dict[str, Any]) -> str:
+    view_link = opp.get("view_link")
+    if isinstance(view_link, str) and view_link.strip():
+        return sanitize_text(view_link) or ""
+
+    frontend_url = os.getenv("FRONTEND_URL", "https://useavasara.com").rstrip("/")
+    return f"{frontend_url}/opportunities/{_public_ref(opp)}"
+
+
+def _format_deadline(value: Any) -> str:
+    if not value:
+        return "not listed"
+    if isinstance(value, datetime):
+        return value.date().isoformat()
+    if isinstance(value, str):
+        cleaned = sanitize_text(value)
+        try:
+            parsed = datetime.fromisoformat(cleaned.replace("Z", "+00:00") if cleaned else "")
+            return parsed.date().isoformat()
+        except ValueError:
+            return cleaned or ""
+    return sanitize_text(str(value)) or ""
+
+
+def _format_reward(opp: dict[str, Any]) -> str:
+    formatted = opp.get("formatted_reward_amount")
+    reward_type = opp.get("reward_type")
+    if isinstance(formatted, str) and formatted.strip():
+        reward = sanitize_text(formatted)
+        if isinstance(reward_type, str) and reward_type.strip():
+            return f"{reward} {sanitize_text(reward_type) or ""}"
+        return reward or ""
+
+    amount = opp.get("reward_amount")
+    currency = opp.get("currency")
+    if amount is None:
+        return "not listed"
+    amount_text = f"{amount:,.0f}" if isinstance(amount, (int, float)) else sanitize_text(str(amount)) or ""
+    if isinstance(currency, str) and currency.strip():
+        amount_text = f"{(sanitize_text(currency) or "").upper()} {amount_text}"
+    if isinstance(reward_type, str) and reward_type.strip():
+        return f"{amount_text} {sanitize_text(reward_type) or ""}"
+    return amount_text
+
+
+def _skills(opp: dict[str, Any], *, limit: int | None = 8) -> list[str]:
+    seen: set[str] = set()
+    skills: list[str] = []
+    for raw in [*(_listify(opp.get("key_skills"))), *(_listify(opp.get("technical_skills")))]:
+        key = raw.casefold()
+        if not key or key in seen:
+            continue
+        skills.append(raw)
+        seen.add(key)
+        if limit and len(skills) >= limit:
+            break
+    return skills
+
+
+def _fit_signals(opp: dict[str, Any]) -> list[str]:
+    signals: list[str] = []
+    details = _details_dict(opp)
+    for value in [
+        details.get("experience_level"),
+        details.get("employment_type"),
+        opp.get("opportunity_type"),
+        *_skills(opp, limit=3),
+    ]:
+        text = (sanitize_text(str(value)) or "").replace("-", " ").strip() if value else ""
+        if text and text.casefold() not in {s.casefold() for s in signals}:
+            signals.append(text)
+        if len(signals) >= 3:
+            break
+    return signals
+
+
+def _compact_opportunity(opp: dict[str, Any]) -> dict[str, Any]:
+    normalized = _normalize(opp)
+    return {
+        "ref": _public_ref(normalized),
+        "title": _first_text(normalized.get("title")),
+        "organization": _first_text(normalized.get("company_name"), normalized.get("platform_name")),
+        "type": _first_text(normalized.get("opportunity_type")),
+        "location": _first_text(normalized.get("location")),
+        "reward": _format_reward(normalized),
+        "deadline": _format_deadline(normalized.get("deadline")),
+        "skills": _skills(normalized),
+        "summary": _first_text(normalized.get("description")),
+        "fit_signals": _fit_signals(normalized),
+        "link": _public_link(normalized),
+    }
+
+
+def _detail_opportunity(opp: dict[str, Any]) -> dict[str, Any]:
+    normalized = _normalize(opp)
+    details = _details_dict(normalized)
+    deadline = _format_deadline(normalized.get("deadline"))
+    reward = _format_reward(normalized)
+
+    requirements = (
+        _listify(details.get("requirements"))
+        + _listify(details.get("eligibility_criteria"))
+        + _listify(details.get("academic_requirement"))
+        + _listify(details.get("required_documents"))
+    )
+    responsibilities = (
+        _listify(details.get("responsibilities"))
+        + _listify(details.get("deliverables"))
+        + _listify(details.get("required_milestones"))
+        + _listify(details.get("reporting_requirements"))
+        + _listify(details.get("selection_process"))
+        + _listify(details.get("agenda_highlights"))
+        + _listify(details.get("funding_purpose"))
+        + _listify(details.get("project_scope"))
+        + _listify(details.get("judging_criteria"))
+        + _listify(details.get("themes"))
+        + _listify(details.get("key_highlights"))
+    )
+    nice_to_have = _listify(details.get("nice_to_have"))
+
+    notes: list[str] = []
+    if deadline == "not listed":
+        notes.append("Deadline not listed by source")
+    if reward == "not listed":
+        notes.append("Reward not listed by source")
+
+    return {
+        "ref": _public_ref(normalized),
+        "title": _first_text(normalized.get("title")),
+        "organization": _first_text(normalized.get("company_name"), normalized.get("platform_name")),
+        "type": _first_text(normalized.get("opportunity_type")),
+        "summary": _first_text(normalized.get("description")),
+        "location": _first_text(normalized.get("location")),
+        "reward": reward,
+        "deadline": deadline,
+        "skills": _skills(normalized, limit=None),
+        "requirements": requirements or ["not listed"],
+        "responsibilities": responsibilities or ["not listed"],
+        "nice_to_have": nice_to_have or ["not listed"],
+        "application_notes": notes or ["not listed"],
+        "link": _public_link(normalized),
+    }
+
+
 def _slug_or_id_from_input(slug_or_id: str) -> str:
     parsed = urlparse(slug_or_id.strip())
     if parsed.scheme and parsed.netloc:
@@ -198,7 +375,7 @@ async def _search_avasara(
     currency: str | None,
     limit: int,
 ) -> list[dict[str, Any]]:
-    clamped_limit = max(1, min(20, limit))
+    clamped_limit = max(1, min(10, limit))
     cache_key = (
         query or "",
         type_ or "",
@@ -232,7 +409,7 @@ async def _search_avasara(
         currency=currency,
         limit=clamped_limit,
     )
-    normalized = [_normalize(r) for r in rows]
+    normalized = [_compact_opportunity(r) for r in rows]
     # Skip caching empty results so a transient API error / 404 / cold cache
     # doesn't poison the next 60s of identical queries.
     if normalized:
@@ -296,10 +473,10 @@ def register(mcp: FastMCP) -> None:
         ] = None,
         limit: Annotated[
             int,
-            Field(description="Maximum number of results to return. Clamped to the range 1 through 20."),
-        ] = 10,
+            Field(description="Maximum number of compact results to return. Clamped to the range 1 through 10."),
+        ] = 5,
     ) -> list[dict[str, Any]]:
-        """Search Avasara for opportunities with rich comparison fields."""
+        """Search Avasara for compact, action-oriented opportunity summaries."""
         ip = _client_ip(ctx)
         hashed = hash_ip(ip)
 
@@ -365,8 +542,8 @@ def register(mcp: FastMCP) -> None:
         ] = None,
         limit_per_query: Annotated[
             int,
-            Field(description="Maximum results per query. Clamped to the range 1 through 10."),
-        ] = 5,
+            Field(description="Maximum compact results per query. Clamped to the range 1 through 5."),
+        ] = 3,
     ) -> dict[str, list[dict[str, Any]]]:
         """Run a small read-only batch of Avasara opportunity searches grouped by query."""
         ip = _client_ip(ctx)
@@ -379,7 +556,7 @@ def register(mcp: FastMCP) -> None:
 
         prepared_queries = _prepare_batch_queries(queries)
         normalized_type = normalize_opportunity_type(type)
-        clamped_limit = max(1, min(10, limit_per_query))
+        clamped_limit = max(1, min(5, limit_per_query))
 
         for prepared_query in prepared_queries:
             breadcrumb(prepared_query, normalized_type, location)
@@ -434,4 +611,4 @@ def register(mcp: FastMCP) -> None:
 
         client = get_client()
         row = await client.get_opportunity(lookup)
-        return _normalize(row) if row else None
+        return _detail_opportunity(row) if row else None

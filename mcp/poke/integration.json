@@ -1,28 +1,6 @@
 {
-  "name": "Avasara Opportunities",
-  "description": "Find high-fit jobs, internships, grants, bounties, hackathons, scholarships, fellowships, and events from Avasara.",
-  "tags": [
-    "Developer",
-    "Students",
-    "Productivity",
-    "Career",
-    "Grants"
-  ],
-  "requiredIntegrations": [
-    {
-      "type": "mcp",
-      "name": "Avasara MCP",
-      "url": "https://mcp.useavasara.com/mcp",
-      "auth": "none"
-    }
-  ],
-  "serverInstructions": [
-    "Use search_opportunities for broad discovery.",
-    "Use batch_search_opportunities only when comparing several distinct searches.",
-    "Use get_opportunity before answering detailed eligibility, deadline, reward, or application requirement questions.",
-    "Prefer 3-7 results unless the user asks for more.",
-    "Use the user's Poke context for skills, location, currency, schedule, and career goals.",
-    "Never invent deadlines, rewards, eligibility, application requirements, or links.",
-    "If the user asks for alerts, offer recurring Poke checks with Avasara MCP, or Avasara push notifications via Poke API setup when available."
-  ]
+  "name": "Avasara",
+  "serverUrl": "https://mcp.useavasara.com/mcp",
+  "shortDescription": "Real-time opportunity scout for high-fit jobs, grants, bounties, hackathons, fellowships, and scholarships.",
+  "description": "Avasara helps you discover and act on opportunities that match your skills, location, goals, and timing. Use it in Poke to find current roles, grants, bounties, hackathons, fellowships, scholarships, and events, then get instant alerts when Avasara finds something worth acting on."
 }
