@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from typing import Literal
 
@@ -64,7 +65,9 @@ def register(mcp: FastMCP) -> None:
             raise RuntimeError(str(e))
 
         breadcrumb(query, type, location)
-        await log_query_event(hashed, query, type, location)
+        # Fire-and-forget: telemetry write must not add latency to the tool response.
+        # log_query_event is best-effort and swallows its own exceptions.
+        asyncio.create_task(log_query_event(hashed, query, type, location))
 
         clamped_limit = max(1, min(20, limit))
         cache_key = (query or "", type or "", location or "", remote, sort_by, clamped_limit)
@@ -82,5 +85,8 @@ def register(mcp: FastMCP) -> None:
             limit=clamped_limit,
         )
         normalized = [_normalize(r) for r in rows]
-        search_cache.set(cache_key, normalized)
+        # Skip caching empty results so a transient API error / 404 / cold cache
+        # doesn't poison the next 60s of identical queries.
+        if normalized:
+            search_cache.set(cache_key, normalized)
         return normalized

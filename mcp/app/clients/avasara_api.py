@@ -38,7 +38,7 @@ class AvasaraAPIClient:
             params["location"] = location
 
         try:
-            resp = await self._client.get("/opportunity/search", params=params)
+            resp = await self._client.get("/opportunities/search", params=params)
             resp.raise_for_status()
         except httpx.HTTPError as e:
             logger.warning("avasara /opportunity/search failed: %s", e)
