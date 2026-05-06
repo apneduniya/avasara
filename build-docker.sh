@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Build script for Docker images
-# Usage: ./build-docker.sh [server|telegram-bot|all]
+# Usage: ./build-docker.sh [server|telegram-bot|mcp|all]
 
 set -e
 
@@ -26,9 +26,19 @@ build_telegram_bot() {
     echo "✅ Telegram bot image built successfully"
 }
 
+build_mcp() {
+    echo "🔨 Building mcp Docker image..."
+    docker build \
+        -t avasara-mcp:latest \
+        -f mcp/Dockerfile \
+        .
+    echo "✅ MCP image built successfully"
+}
+
 build_all() {
     build_server
     build_telegram_bot
+    build_mcp
     echo ""
     echo "🎉 All images built successfully!"
     echo ""
@@ -43,11 +53,14 @@ case "${1:-all}" in
     telegram-bot)
         build_telegram_bot
         ;;
+    mcp)
+        build_mcp
+        ;;
     all)
         build_all
         ;;
     *)
-        echo "Usage: $0 [server|telegram-bot|all]"
+        echo "Usage: $0 [server|telegram-bot|mcp|all]"
         exit 1
         ;;
 esac

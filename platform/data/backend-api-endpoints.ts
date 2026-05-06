@@ -17,4 +17,6 @@ export enum BackendApiEndpoint {
   NOTIFICATIONS_PREFERENCES = "/notifications/preferences",
   NOTIFICATIONS_CHANNELS_STATUS = "/notifications/channels/status",
   NOTIFICATIONS_TELEGRAM_BOT_LINK = "/notifications/telegram/bot-link",
+  NOTIFICATIONS_POKE_CONNECT = "/notifications/poke/connect",
+  NOTIFICATIONS_POKE_DISCONNECT = "/notifications/poke/disconnect",
 }

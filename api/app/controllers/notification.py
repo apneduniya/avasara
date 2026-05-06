@@ -12,13 +12,18 @@ from shared.schemas.notification import (
     NotificationPreferencesResponse, 
     UpdateNotificationPreferencesRequest,
     ChannelStatus,
-    DeliveryChannelStatusResponse
+    DeliveryChannelStatusResponse,
+    PokeConnectRequest,
+    PokeConnectionResponse,
 )
 from shared.schemas.users_profile import PartialUserProfileUpdate, UpdateTelegramChatIdRequest, OpportunityDeliveryChannel
 from app.type_defs.base import BackendAPIResponse
 from app.service.users.profile import UsersProfileService, UserProfileNotFoundError
+from app.repository.user_poke_credential import UserPokeCredentialRepository
+from app.service.notification.poke import PokeAPIClient, PokeAPIError
 from infra.config import config
 from infra.postgres import get_db
+from shared.utils.poke_credentials import PokeCredentialConfigError, encrypt_poke_api_key, poke_key_hint
 
 
 notification_router = APIRouter()
@@ -28,6 +33,8 @@ notification_router = APIRouter()
 class NotificationController:
     def __init__(self):
         self.users_profile_service = UsersProfileService()
+        self.poke_credentials = UserPokeCredentialRepository()
+        self.poke_api = PokeAPIClient()
 
     @notification_router.get("/preferences", response_model=BackendAPIResponse[NotificationPreferencesResponse])
     @authenticated_rate_limit(requests=60, period=60)
@@ -139,16 +146,108 @@ class NotificationController:
             if is_whatsapp_connected:
                 whatsapp_status = ChannelStatus.ACTIVE if preferred == "whatsapp" else ChannelStatus.CONNECTED
 
+            poke_credential = await self.poke_credentials.get_by_user_id(authenticated_user_id, session=db)
+            poke_status = ChannelStatus.NOT_CONNECTED
+            if poke_credential and getattr(poke_credential, 'status', None) == "active":
+                poke_status = ChannelStatus.ACTIVE if preferred == "poke" and channel_info.is_poke else ChannelStatus.CONNECTED
+            elif poke_credential and getattr(poke_credential, 'status', None) == "error":
+                poke_status = ChannelStatus.ERROR
+
             return BackendAPIResponse(
                 success=True,
                 message="Channel statuses fetched successfully",
                 data=DeliveryChannelStatusResponse(
                     telegram=telegram_status,
-                    whatsapp=whatsapp_status
+                    whatsapp=whatsapp_status,
+                    poke=poke_status,
                 )
             )
         except Exception as e:
             logger.error(f"Error getting channel statuses: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail="Internal server error")
+
+    @notification_router.post("/poke/connect", response_model=BackendAPIResponse[PokeConnectionResponse])
+    @authenticated_rate_limit(requests=10, period=60)
+    async def connect_poke(
+        self,
+        connect_request: PokeConnectRequest,
+        request: Request,
+        response: Response,
+        authenticated_user_id: str = Depends(get_current_user_id),
+        db: AsyncSession = Depends(get_db),
+    ):
+        """Connect a user-provided Poke V2 API key for instant push alerts."""
+        api_key = connect_request.api_key.strip()
+        if not api_key:
+            raise HTTPException(status_code=400, detail="Poke API key is required")
+
+        try:
+            hint = poke_key_hint(api_key)
+            encrypted = encrypt_poke_api_key(api_key)
+
+            if config.POKE_CONNECT_SEND_TEST_MESSAGE:
+                await self.poke_api.send_connect_test_message(api_key=api_key)
+
+            await self.poke_credentials.upsert_active(
+                user_id=authenticated_user_id,
+                encrypted_api_key=encrypted,
+                key_hint=hint,
+                session=db,
+            )
+            await self.users_profile_service.set_poke_delivery_channel(
+                authenticated_user_id,
+                enabled=True,
+                key_hint=hint,
+                session=db,
+            )
+
+            return BackendAPIResponse(
+                success=True,
+                message="Poke connected successfully",
+                data=PokeConnectionResponse(status=ChannelStatus.ACTIVE, key_hint=hint),
+            )
+        except PokeCredentialConfigError:
+            logger.error("POKE_CREDENTIAL_ENCRYPTION_KEY is not configured")
+            raise HTTPException(status_code=500, detail="Poke credential encryption is not configured")
+        except PokeAPIError as e:
+            logger.warning("Poke connect test failed: %s", e)
+            if e.status_code in {401, 403}:
+                raise HTTPException(status_code=400, detail="Poke API key was rejected")
+            if e.status_code == 429:
+                raise HTTPException(status_code=429, detail="Poke API rate limit reached")
+            raise HTTPException(status_code=502, detail="Unable to verify Poke API key")
+        except UserProfileNotFoundError:
+            raise HTTPException(status_code=404, detail="User profile not found")
+        except Exception as e:
+            logger.error(f"Error connecting Poke: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail="Internal server error")
+
+    @notification_router.delete("/poke/disconnect", response_model=BackendAPIResponse[PokeConnectionResponse])
+    @authenticated_rate_limit(requests=10, period=60)
+    async def disconnect_poke(
+        self,
+        request: Request,
+        response: Response,
+        authenticated_user_id: str = Depends(get_current_user_id),
+        db: AsyncSession = Depends(get_db),
+    ):
+        """Revoke the stored Poke credential and remove Poke as active channel."""
+        try:
+            await self.poke_credentials.mark_revoked(authenticated_user_id, session=db)
+            await self.users_profile_service.set_poke_delivery_channel(
+                authenticated_user_id,
+                enabled=False,
+                session=db,
+            )
+            return BackendAPIResponse(
+                success=True,
+                message="Poke disconnected successfully",
+                data=PokeConnectionResponse(status=ChannelStatus.NOT_CONNECTED),
+            )
+        except UserProfileNotFoundError:
+            raise HTTPException(status_code=404, detail="User profile not found")
+        except Exception as e:
+            logger.error(f"Error disconnecting Poke: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail="Internal server error")
 
     @notification_router.get("/telegram/bot-link", response_model=BackendAPIResponse[str])

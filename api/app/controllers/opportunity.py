@@ -672,7 +672,13 @@ class OpportunityController:
                 logger.warning(f"Opportunity not found for slug_or_id: {slug_or_id}")
                 raise HTTPException(status_code=404, detail="Opportunity not found")
 
+            view_link = get_custom_opportunity_link(
+                opportunity_id=cast(int, opportunity.id),
+                title=cast(str, opportunity.title),
+                slug=cast(str, opportunity.slug) or ""
+            )
             opp_data = opportunity.model_dump(exclude={"know_more_link"})
+            opp_data["view_link"] = view_link
             opportunity_schema = SingleOpportunityResponse.model_validate(opp_data)
             
             return BackendAPIResponse(

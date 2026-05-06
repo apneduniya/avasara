@@ -1,0 +1,35 @@
+---
+description: Scraper, ranker, notifier, background-tasks, and telegram-bot worker patterns
+globs: scraper/**/*.py,ranker/**/*.py,notifier/**/*.py,background-tasks/**/*.py,telegram-bot/**/*.py
+alwaysApply: false
+---
+
+# Python workers
+
+**Scraper**
+
+- Register platforms in `scraper/app/main.py` `RESOURCE_HUBS_REGISTRY`.
+- All scrape execution paths should call `execute_scrape_pipeline` in `scraper/app/service/pipeline.py` (scheduler + `ScrapeConsumer`).
+- Resource hubs implement the `ResourceHub` contract (`fetch`, dedupe, `generate_opportunity`).
+
+**Ranker**
+
+- Entry: `RankConsumer.process_message` — branch on `recompute_type` for user recompute vs opportunity ranking.
+- Uses `RankingService`, `OpportunityMatcher`, repositories; publishes to `NOTIFICATION_INTENT` with `RabbitMQMessage`.
+
+**Notifier**
+
+- Consumes `notification.intent`; delivery adapters in `app/delivery/`; respect `app/policies/` (e.g. budget, rate limiting).
+
+**Background-tasks**
+
+- One consumer module per queue under `app/consumers/`; wire in `app/main.py`. Use `RankingTriggerService` when republishing rank work.
+
+**Telegram bot**
+
+- `app/main.py` starts polling and background `ServerConsumer` for `opportunity_notifications`; bot should stay resilient if RabbitMQ is down (log and continue pattern).
+
+**Shared**
+
+- Logging: each app’s `app/core/logging.py` / `setup_logging` pattern.
+- Config: always `from infra.config import config` (pydantic-settings, `.env`).

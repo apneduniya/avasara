@@ -1,0 +1,12 @@
+{
+  "name": "Avasara Opportunity Scout",
+  "description": "Find current opportunities that fit you, then get texted only when there is something worth acting on.",
+  "context": [
+    "What kinds of opportunities should Avasara watch for: jobs, internships, grants, bounties, hackathons, fellowships, scholarships, events, or a mix?",
+    "What roles, skills, ecosystems, tools, or keywords should matter most?",
+    "Where are you based, and are remote or relocation-friendly opportunities okay?",
+    "What makes an opportunity worth interrupting you for: reward, deadline urgency, company, seniority, funding size, or fit score?",
+    "Do you want instant alerts for strong matches and a quieter digest for maybes?"
+  ],
+  "prefilledFirstText": "Use Avasara to find the best current opportunities for me. Show the top matches with reward or deadline if known, why each one fits, and links. Then help me turn on instant Avasara alerts for only high-confidence matches; use scheduled checks only as a fallback."
+}

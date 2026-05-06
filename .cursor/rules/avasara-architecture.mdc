@@ -1,0 +1,25 @@
+---
+description: Avasara monorepo layout, runtime services, and data stores
+alwaysApply: true
+---
+
+# Monorepo architecture
+
+**Layout**
+
+- `api/` — FastAPI HTTP API only (no scrapers/schedulers in lifespan). PostgreSQL (async SQLAlchemy), Redis (cache/rate limit), RabbitMQ publish on demand.
+- `platform/` — Next.js 16 App Router frontend (React 19). Talks to `api` via `NEXT_PUBLIC_API_BASE_URL` and shared axios client in `platform/utils/backend-api.ts` (Better Auth session token via `/api/auth/get-session-token`).
+- `scraper/` — Resource hubs + APScheduler jobs + `ScrapeConsumer` (RabbitMQ). Core scrape logic: `scraper/app/service/pipeline.py` (`execute_scrape_pipeline`) — single source for consumer and scheduler.
+- `ranker/` — Consumes `rank.opportunity`, matcher + ranking persistence, publishes `notification.intent`. Trending scheduler when `APSCHEDULER_ENABLED`.
+- `notifier/` — Consumes `notification.intent`, policies/budget, delivers (e.g. Telegram/WhatsApp), publishes `opportunity_notifications`.
+- `telegram-bot/` — aiogram polling + consumes `opportunity_notifications` for outbound messages.
+- `background-tasks/` — `background.process_feedback`, `background.recompute_for_user`, `background.welcome_match` consumers; can republish to `rank.opportunity` with priorities via `RankingTriggerService`.
+- `shared/` — Pydantic schemas, SQLAlchemy models, queue payloads (`shared/queues`), queue name constants (`shared/events`), cross-service types.
+- `infra/` — Config (`infra/config.py` pydantic-settings), Postgres, Redis, RabbitMQ client, monitoring helpers.
+- `alembic/` — DB migrations (source of truth for schema changes).
+
+**Principles**
+
+- **Service boundaries**: API handles HTTP; long work is async via queues. Do not run scraper/ranker loops inside `api`.
+- **Shared contracts**: New cross-service messages = add payload in `shared/queues/__init__.py` and routing key in `shared/events/__init__.py` (never hardcode queue strings in one service only).
+- **Matcher vs ranker**: Opportunity→users = matcher (notifications). User→opportunities = ranker (feeds). See `docs/MATCHER_VS_RANKER.md`.

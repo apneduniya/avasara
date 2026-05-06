@@ -8,6 +8,7 @@ from infra.rabbitmq import RabbitMQClient
 from .base import BaseDeliveryHandler
 from .telegram import TelegramDeliveryHandler
 from .whatsapp import WhatsAppDeliveryHandler
+from .poke import PokeDeliveryHandler
 from app.service.monitoring import NotifierMonitor
 
 logger = logging.getLogger(__name__)
@@ -21,6 +22,7 @@ class DeliveryDispatcher:
         self.handlers: Dict[str, BaseDeliveryHandler] = {
             'telegram': TelegramDeliveryHandler(rabbitmq),
             'whatsapp': WhatsAppDeliveryHandler(rabbitmq),
+            'poke': PokeDeliveryHandler(),
         }
 
     async def dispatch(

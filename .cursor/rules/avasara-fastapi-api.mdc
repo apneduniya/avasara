@@ -1,0 +1,27 @@
+---
+description: FastAPI API service layering, auth, cache, and cross-cutting concerns
+globs: api/**/*.py
+alwaysApply: false
+---
+
+# API service (`api/`)
+
+**Layers**
+
+- `app/controllers/` — `APIRouter` + `fastapi_restful.cbv` class-based handlers. Thin: validate, call services, map responses. Use `Depends(get_db)`, `get_current_user_id` / `get_optional_user_id` from `app/core/auth.py`.
+- `app/service/` — Business logic, orchestration, optional `QueuePublisher` / cache helpers.
+- `app/repository/` — SQLAlchemy async data access; extend `app/repository/base.py` patterns (`BaseRepository`, session via infra).
+- `shared/` + `infra/` — Imported as libraries (`PYTHONPATH` includes `/shared` and `/infra` in Docker).
+
+**Cross-cutting**
+
+- Exceptions: `app/exception_config.py` + global handlers in `app/main.py`.
+- Rate limits: `app/core/rate_limit.py` decorators on routes.
+- Cache: `app/core/cache.py` (`@cached`, `invalidate_cache`) — respect `request.state.skip_cache` patterns where used.
+- Metrics / Sentry: gated by `infra.config.config` flags.
+
+**Do / don’t**
+
+- Do use `BackendAPIResponse` / existing response schemas for consistency.
+- Don’t add background scraper loops or long-running consumers here; publish to queues instead.
+- New endpoints that trigger async work should use existing publishers in `app/service/core/queue_publisher.py` (or the same patterns).

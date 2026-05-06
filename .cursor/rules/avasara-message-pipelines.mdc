@@ -1,0 +1,30 @@
+---
+description: RabbitMQ queues, payloads, and end-to-end async pipelines
+alwaysApply: true
+---
+
+# Message pipelines (RabbitMQ)
+
+**Routing keys** live in `shared/events/__init__.py`. **Payload models** in `shared/queues/__init__.py`. Exchange defaults: `infra/config.py` (`RABBITMQ_EXCHANGE_NAME`, direct exchange). DLQ names end with `_dlq`.
+
+**Primary flows**
+
+1. **Ingest**  
+   Scheduler or publisher → `scrape.resource_hub` (`ScrapeResourceHubPayload`) → **scraper** → `execute_scrape_pipeline` (fetch → dedupe → LLM generation → `OpportunityService.save_multiple`) → publish `rank.opportunity` (`RankOpportunityPayload`).
+
+2. **Match & notify**  
+   `rank.opportunity` → **ranker** (`RankConsumer`): standard messages use `RankOpportunityPayload`; `recompute_type: user_specific` uses `RecomputeForUserPayload`. Matcher + ranking → publish `notification.intent` (`NotificationIntentPayload`).
+
+3. **Format & deliver**  
+   `notification.intent` → **notifier** → rate limits / formatters → `opportunity_notifications` (`OpportunityNotificationPayload`) → **telegram-bot** consumer.
+
+4. **Background**  
+   - `background.process_feedback` (`ProcessFeedbackPayload`) → feedback persistence / side effects.  
+   - `background.recompute_for_user` (`RecomputeForUserPayload`) → may publish to `rank.opportunity` for user-specific recompute.  
+   - `background.welcome_match` (`WelcomeMatchPayload`) → notifier welcome flow.
+
+**Priorities**  
+`background-tasks/app/service/ranking_trigger.py` sets RabbitMQ message priority for rank jobs (profile vs feedback vs scrape, etc.). Keep new publishers consistent with existing priority scheme.
+
+**Rule of thumb**  
+API or workers publish with `RabbitMQMessage` + shared payload; consumers validate with the same Pydantic models.

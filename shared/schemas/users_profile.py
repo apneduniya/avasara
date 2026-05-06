@@ -10,7 +10,7 @@ class OpportunityDeliveryChannel(BaseModel):
     Opportunity delivery channel. This is the channel through which the user will receive notifications about opportunities.
     """
     # Channel selection (single choice)
-    preferred_channel: Literal["telegram", "whatsapp"] | None = None  # 'telegram' or 'whatsapp'
+    preferred_channel: Literal["telegram", "whatsapp", "poke"] | None = None  # active notification channel
 
     # Telegram configuration
     is_telegram: Optional[bool] = False
@@ -21,6 +21,10 @@ class OpportunityDeliveryChannel(BaseModel):
     is_whatsapp: Optional[bool] = False
     whatsapp_phone_number: Optional[str] = None
     whatsapp_verified: Optional[bool] = False
+
+    # Poke configuration. Secrets are stored in user_poke_credentials, never here.
+    is_poke: Optional[bool] = False
+    poke_key_hint: Optional[str] = None
 
     # Email configuration
     is_email: Optional[bool] = True
@@ -307,5 +311,4 @@ class UpdateUserLocationRequest(BaseModel):
     country: str
     latitude: Optional[str] = None
     longitude: Optional[str] = None
-
 

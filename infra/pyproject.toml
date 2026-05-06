@@ -21,7 +21,7 @@ requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["infra", "infra.postgres", "infra.rabbitmq", "infra.redis_client", "infra.observability", "infra.currency", "infra.scheduler", "infra.monitoring", "infra.geoapify"]
+packages = ["infra", "infra.postgres", "infra.rabbitmq", "infra.redis_client", "infra.observability", "infra.currency", "infra.scheduler", "infra.monitoring", "infra.geoapify", "infra.whatsapp"]
 
 [tool.setuptools.package-dir]
 infra = "."

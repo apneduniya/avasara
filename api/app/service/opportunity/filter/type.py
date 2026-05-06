@@ -1,11 +1,16 @@
 
 from app.core.logging import logger
+from shared.types.opportunity import OPPORTUNITY_TYPES
 
 
-# Mapping from user-friendly type categories to actual opportunity_type values
+# Mapping from user-friendly type categories and aliases to actual opportunity_type values.
 OPPORTUNITY_TYPE_MAPPING: dict[str, list[str]] = {
+    **{opportunity_type: [opportunity_type] for opportunity_type in OPPORTUNITY_TYPES},
+    "bounty": ["freelance"],
     "bounties": ["freelance"],
+    "project": ["job", "internship", "fellowship"],
     "projects": ["job", "internship", "fellowship"],
+    "event": ["events"],
     "grants": ["grant", "scholarship"],
     "events": ["events"],
 }
@@ -13,8 +18,8 @@ OPPORTUNITY_TYPE_MAPPING: dict[str, list[str]] = {
 
 def get_opportunity_types_for_category(category: str | None) -> list[str] | None:
     """
-    Resolve a user-friendly category like 'bounties', 'projects', 'grants', 'events'
-    into a list of actual opportunity_type values from the schema.
+    Resolve exact opportunity types or user-friendly categories like 'bounty',
+    'projects', 'grants', and 'events' into actual opportunity_type values.
 
     Returns None if the category is None/empty/invalid so callers can skip
     adding any type filter.
@@ -33,4 +38,3 @@ def get_opportunity_types_for_category(category: str | None) -> list[str] | None
         return None
 
     return types
-
