@@ -193,6 +193,46 @@ services:
     depends_on:
       - api
 
+  # MCP Server (Poke / Model Context Protocol)
+  mcp:
+    build:
+      context: .
+      dockerfile: mcp/Dockerfile
+    container_name: avasara-mcp
+    env_file:
+      - .env
+    environment:
+      PYTHONPATH: /app:/shared:/infra
+      AVASARA_API_BASE_URL: http://api:8000
+      MCP_PORT: "8000"
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.2'
+          memory: 128M
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/healthz || nc -z localhost 8000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+    networks:
+      - monitoring
+    depends_on:
+      - api
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.mcp.rule=Host(`mcp.useavasara.com`)"
+      - "traefik.http.routers.mcp.tls=true"
+      # First deploy: switch to letsencrypt-staging to verify the cert chain.
+      # Cutover: change to letsencrypt and redeploy to mint a trusted cert.
+      - "traefik.http.routers.mcp.tls.certresolver=letsencrypt"
+      - "traefik.http.services.avasara-mcp.loadbalancer.server.port=8000"
+
   traefik:
     image: traefik:v3.6
     deploy:
