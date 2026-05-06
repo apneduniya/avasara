@@ -85,6 +85,7 @@ class Config(BaseSettings):
     POKE_API_BASE_URL: str = "https://poke.com/api/v1"
     POKE_CREDENTIAL_ENCRYPTION_KEY: str = ""
     POKE_CONNECT_SEND_TEST_MESSAGE: bool = True
+    POKE_RECIPE_URL: str = "https://poke.com/r/bmHg8Q0ARJu"
     
     # Discord Monitoring Configuration
     DISCORD_MONITORING_WEBHOOK_URL: str = ""

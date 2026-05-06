@@ -55,7 +55,13 @@ class PokeAPIClient:
         return await self.send_api_message(
             api_key=api_key,
             payload={
-                "message": "Avasara connected. You'll get instant high-fit opportunity alerts here.",
+                "message": (
+                    "Avasara is now connected to your Poke and will push instant "
+                    "high-fit opportunity alerts here. "
+                    "Send me a short confirmation in one or two sentences, and "
+                    f"tell me to start the Avasara recipe at {config.POKE_RECIPE_URL} "
+                    "to get going."
+                ),
                 "source": "avasara_connect",
                 "notification_id": str(uuid4()),
             },
