@@ -10,6 +10,7 @@ import os
 
 import uvicorn
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
@@ -21,7 +22,28 @@ setup_logging()
 logger = logging.getLogger(__name__)
 init_sentry()
 
-mcp = FastMCP("avasara")
+# FastMCP enforces DNS-rebinding protection on Host/Origin headers. Behind
+# Traefik the public hostname must be allowlisted explicitly, otherwise the
+# transport returns 421 Misdirected Request on /mcp.
+_allowed_hosts = [
+    h.strip()
+    for h in os.getenv("MCP_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+    if h.strip()
+]
+_allowed_origins = [
+    o.strip()
+    for o in os.getenv("MCP_ALLOWED_ORIGINS", "").split(",")
+    if o.strip()
+]
+
+mcp = FastMCP(
+    "avasara",
+    transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=_allowed_hosts,
+        allowed_origins=_allowed_origins,
+    ),
+)
 search.register(mcp)
 
 

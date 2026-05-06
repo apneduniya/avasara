@@ -205,6 +205,8 @@ services:
       PYTHONPATH: /app:/shared:/infra
       AVASARA_API_BASE_URL: http://api:8000
       MCP_PORT: "8000"
+      MCP_ALLOWED_HOSTS: "mcp.useavasara.com,localhost,127.0.0.1"
+      MCP_ALLOWED_ORIGINS: "https://mcp.useavasara.com"
     deploy:
       resources:
         limits:
