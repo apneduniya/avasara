@@ -146,7 +146,7 @@ dependencies = [
     "pydantic-settings==2.10.1",
     "pygments==2.19.2",
     "pyjwt==2.10.1",
-    "pynacl==1.6.0",
+    "pynacl==1.6.2",
     "pypdfium2==4.30.0",
     "pyperclip==1.9.0",
     "pypika==0.48.9",
