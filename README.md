@@ -22,7 +22,7 @@
 
 [![Watch the demo video](https://i.vimeocdn.com/video/2008512123-7fd3492cb683e1ee2b72c798b648d6f217a2a3eb1210f5d79ac7d32a80ab2de8-d?mw=1200)](https://player.vimeo.com/video/1074352352?h=6996007093)
 
-*The first version, from the hackathon where it started.*
+*An early demo. The app has changed a lot since.*
 
 ## 📙 Features
 
@@ -96,7 +96,7 @@ npm run dev
 
 ## 🙏 Acknowledgements
 
-- [Edu Chain](https://educhain.xyz/), whose team helped when the first version got stuck.
+- [Edu Chain](https://educhain.xyz/), whose team helped early on.
 - [@leen-neel](https://github.com/leen-neel) for work on the landing page.
 
 ## 🧾 License
