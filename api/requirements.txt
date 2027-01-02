@@ -665,7 +665,7 @@ python-dotenv==1.1.1
     #   litellm
     #   pydantic-settings
     #   uvicorn
-python-multipart==0.0.20
+python-multipart==0.0.22
     # via avasara (.././pyproject.toml)
 pyvis==0.3.2
     # via
