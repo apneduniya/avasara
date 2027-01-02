@@ -184,7 +184,7 @@ fastapi==0.116.1
     #   fastapi-restful
 fastapi-restful==0.6.0
     # via avasara (.././pyproject.toml)
-filelock==3.19.1
+filelock==4.3.0
     # via
     #   avasara (.././pyproject.toml)
     #   huggingface-hub
